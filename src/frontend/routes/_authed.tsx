@@ -1,10 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { AppShell } from "@features/app/app-shell"
+import { AppShell } from "@components/layout/app-shell"
+import { resolveHomeSlug } from "@features/workspaces/lib/home"
 import { needsDisplayName } from "@lib/auth/profile"
 
 export const Route = createFileRoute("/_authed")({
-  beforeLoad: ({ context, location }) => {
+  beforeLoad: async ({ context, location }) => {
     if (!context.session) {
       throw redirect({
         to: "/sign-in",
@@ -19,8 +20,19 @@ export const Route = createFileRoute("/_authed")({
       if (!onWelcome) {
         throw redirect({ to: "/welcome" })
       }
-    } else if (onWelcome) {
-      throw redirect({ to: "/businesses" })
+      return { session: context.session }
+    }
+
+    const slug = await resolveHomeSlug(context.queryClient)
+    if (!slug) {
+      if (!onWelcome) {
+        throw redirect({ to: "/welcome" })
+      }
+      return { session: context.session }
+    }
+
+    if (onWelcome) {
+      throw redirect({ to: "/$slug", params: { slug } })
     }
 
     return { session: context.session }

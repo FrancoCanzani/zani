@@ -2,12 +2,21 @@ import { z } from "zod"
 
 export const inviteRoleSchema = z.enum(["member", "admin"])
 
+export const workspaceSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(48)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+
 export const createWorkspaceBodySchema = z.object({
   name: z.string().trim().min(1).max(80),
 })
 
 export const updateWorkspaceBodySchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
+  slug: workspaceSlugSchema.optional(),
 })
 
 export const createInviteBodySchema = z.object({

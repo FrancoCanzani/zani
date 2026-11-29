@@ -16,6 +16,7 @@ import {
   createWorkspaceBodySchema,
   parseWorkspaceRole,
 } from "./lib/schema"
+import { uniqueWorkspaceSlug } from "./lib/slug"
 
 export const post = new Hono<AppEnv>()
   .post(
@@ -31,7 +32,7 @@ export const post = new Hono<AppEnv>()
       const created = {
         id: workspaceId,
         name: body.name,
-        slug: workspaceId,
+        slug: await uniqueWorkspaceSlug(db, body.name),
         plan: "free",
         createdAt: now,
         updatedAt: now,

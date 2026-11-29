@@ -81,6 +81,36 @@ export function workspaceInvitesQueryOptions(slug: string) {
   })
 }
 
+export async function createWorkspace(name: string) {
+  const response = await api.workspaces.$post({
+    json: { name },
+  })
+  if (!response.ok) {
+    throw new Error("Could not create the workspace.")
+  }
+  return requireJson<{ workspace: Workspace }>(response, "workspace")
+}
+
+export async function updateWorkspace(
+  slug: string,
+  body: { name?: string; slug?: string }
+) {
+  const response = await api.workspaces[":slug"].$patch({
+    param: { slug },
+    json: body,
+  })
+  if (response.status === 409) {
+    throw new Error("That URL is taken.")
+  }
+  if (response.status === 403) {
+    throw new Error("You cannot rename this workspace.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not rename the workspace.")
+  }
+  return requireJson<{ workspace: Workspace }>(response, "workspace")
+}
+
 export async function sendInvite(
   slug: string,
   body: { email: string; role: "member" | "admin" }

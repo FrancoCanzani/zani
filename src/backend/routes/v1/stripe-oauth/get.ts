@@ -38,16 +38,16 @@ export const get = new Hono<AppEnv>().get(
       ? await readState(c.env.BETTER_AUTH_SECRET, query.state)
       : null
     if (!state || state.userId !== session.user.id) {
-      return c.redirect("/businesses")
+      return c.redirect("/")
     }
-
-    const settings = `/businesses/${encodeURIComponent(state.slug)}/sites/${encodeURIComponent(state.siteId)}/settings`
-    const back = (result: "connected" | "denied" | "error") =>
-      c.redirect(`${settings}?stripe=${result}#revenue`)
 
     const db = createDb(c.env)
     const [membership] = await db
-      .select({ role: workspaceMember.role, siteId: site.id })
+      .select({
+        role: workspaceMember.role,
+        siteId: site.id,
+        domain: site.domain,
+      })
       .from(workspaceMember)
       .innerJoin(workspace, eq(workspaceMember.workspaceId, workspace.id))
       .innerJoin(site, eq(site.workspaceId, workspace.id))
@@ -61,8 +61,12 @@ export const get = new Hono<AppEnv>().get(
       .limit(1)
     const role = membership ? parseWorkspaceRole(membership.role) : null
     if (!membership || !role || !canManageBusiness(role)) {
-      return c.redirect("/businesses")
+      return c.redirect("/")
     }
+
+    const settings = `/${encodeURIComponent(state.slug)}/${encodeURIComponent(membership.domain)}/settings`
+    const back = (result: "connected" | "denied" | "error") =>
+      c.redirect(`${settings}?stripe=${result}#revenue`)
 
     if (query.error || !query.code) {
       return back("denied")

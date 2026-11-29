@@ -12,23 +12,21 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AuthedSlugRouteRouteImport } from './routes/_authed/$slug/route'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
+import { Route as AuthedNewWorkspaceRouteImport } from './routes/_authed/new-workspace'
 import { Route as AuthedWelcomeRouteImport } from './routes/_authed/welcome'
-import { Route as AuthedBusinessesIndexRouteImport } from './routes/_authed/businesses/index'
-import { Route as AuthedBusinessesSlugRouteRouteImport } from './routes/_authed/businesses/$slug/route'
-import { Route as AuthedBusinessesNewRouteImport } from './routes/_authed/businesses/new'
+import { Route as AuthedSlugIndexRouteImport } from './routes/_authed/$slug/index'
+import { Route as AuthedSlugSiteIdRouteImport } from './routes/_authed/$slug/$siteId'
+import { Route as AuthedSlugNewRouteImport } from './routes/_authed/$slug/new'
+import { Route as AuthedSlugSettingsRouteImport } from './routes/_authed/$slug/settings'
 import { Route as AuthedInvitesTokenRouteImport } from './routes/_authed/invites/$token'
-import { Route as AuthedBusinessesSlugShellRouteImport } from './routes/_authed/businesses/$slug/_shell'
-import { Route as AuthedBusinessesSlugShellIndexRouteImport } from './routes/_authed/businesses/$slug/_shell/index'
-import { Route as AuthedBusinessesSlugShellManageRouteImport } from './routes/_authed/businesses/$slug/_shell/manage'
-import { Route as AuthedBusinessesSlugShellSettingsRouteImport } from './routes/_authed/businesses/$slug/_shell/settings'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdDashboardRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId._dashboard'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdSettingsRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId.settings'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId._dashboard.index'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId._dashboard.activity'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId._dashboard.attribution'
-import { Route as AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRouteImport } from './routes/_authed/businesses/$slug/_shell/sites/$siteId._dashboard.revenue'
+import { Route as AuthedSlugSiteIdDashboardRouteImport } from './routes/_authed/$slug/$siteId._dashboard'
+import { Route as AuthedSlugSiteIdSettingsRouteImport } from './routes/_authed/$slug/$siteId.settings'
+import { Route as AuthedSlugSiteIdDashboardIndexRouteImport } from './routes/_authed/$slug/$siteId._dashboard.index'
+import { Route as AuthedSlugSiteIdDashboardActivityRouteImport } from './routes/_authed/$slug/$siteId._dashboard.activity'
+import { Route as AuthedSlugSiteIdDashboardAttributionRouteImport } from './routes/_authed/$slug/$siteId._dashboard.attribution'
+import { Route as AuthedSlugSiteIdDashboardRevenueRouteImport } from './routes/_authed/$slug/$siteId._dashboard.revenue'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -44,9 +42,19 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedSlugRouteRoute = AuthedSlugRouteRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedAccountRoute = AuthedAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedNewWorkspaceRoute = AuthedNewWorkspaceRouteImport.update({
+  id: '/new-workspace',
+  path: '/new-workspace',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedWelcomeRoute = AuthedWelcomeRouteImport.update({
@@ -54,210 +62,177 @@ const AuthedWelcomeRoute = AuthedWelcomeRouteImport.update({
   path: '/welcome',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedBusinessesIndexRoute = AuthedBusinessesIndexRouteImport.update({
-  id: '/businesses/',
-  path: '/businesses/',
-  getParentRoute: () => AuthedRoute,
+const AuthedSlugIndexRoute = AuthedSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedSlugRouteRoute,
 } as any)
-const AuthedBusinessesSlugRouteRoute =
-  AuthedBusinessesSlugRouteRouteImport.update({
-    id: '/businesses/$slug',
-    path: '/businesses/$slug',
-    getParentRoute: () => AuthedRoute,
-  } as any)
-const AuthedBusinessesNewRoute = AuthedBusinessesNewRouteImport.update({
-  id: '/businesses/new',
-  path: '/businesses/new',
-  getParentRoute: () => AuthedRoute,
+const AuthedSlugSiteIdRoute = AuthedSlugSiteIdRouteImport.update({
+  id: '/$siteId',
+  path: '/$siteId',
+  getParentRoute: () => AuthedSlugRouteRoute,
+} as any)
+const AuthedSlugNewRoute = AuthedSlugNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AuthedSlugRouteRoute,
+} as any)
+const AuthedSlugSettingsRoute = AuthedSlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthedSlugRouteRoute,
 } as any)
 const AuthedInvitesTokenRoute = AuthedInvitesTokenRouteImport.update({
   id: '/invites/$token',
   path: '/invites/$token',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedBusinessesSlugShellRoute =
-  AuthedBusinessesSlugShellRouteImport.update({
-    id: '/_shell',
-    getParentRoute: () => AuthedBusinessesSlugRouteRoute,
-  } as any)
-const AuthedBusinessesSlugShellIndexRoute =
-  AuthedBusinessesSlugShellIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthedBusinessesSlugShellRoute,
-  } as any)
-const AuthedBusinessesSlugShellManageRoute =
-  AuthedBusinessesSlugShellManageRouteImport.update({
-    id: '/manage',
-    path: '/manage',
-    getParentRoute: () => AuthedBusinessesSlugShellRoute,
-  } as any)
-const AuthedBusinessesSlugShellSettingsRoute =
-  AuthedBusinessesSlugShellSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AuthedBusinessesSlugShellRoute,
-  } as any)
-const AuthedBusinessesSlugShellSitesSiteIdRoute =
-  AuthedBusinessesSlugShellSitesSiteIdRouteImport.update({
-    id: '/sites/$siteId',
-    path: '/sites/$siteId',
-    getParentRoute: () => AuthedBusinessesSlugShellRoute,
-  } as any)
-const AuthedBusinessesSlugShellSitesSiteIdDashboardRoute =
-  AuthedBusinessesSlugShellSitesSiteIdDashboardRouteImport.update({
+const AuthedSlugSiteIdDashboardRoute =
+  AuthedSlugSiteIdDashboardRouteImport.update({
     id: '/_dashboard',
-    getParentRoute: () => AuthedBusinessesSlugShellSitesSiteIdRoute,
+    getParentRoute: () => AuthedSlugSiteIdRoute,
   } as any)
-const AuthedBusinessesSlugShellSitesSiteIdSettingsRoute =
-  AuthedBusinessesSlugShellSitesSiteIdSettingsRouteImport.update({
+const AuthedSlugSiteIdSettingsRoute =
+  AuthedSlugSiteIdSettingsRouteImport.update({
     id: '/settings',
     path: '/settings',
-    getParentRoute: () => AuthedBusinessesSlugShellSitesSiteIdRoute,
+    getParentRoute: () => AuthedSlugSiteIdRoute,
   } as any)
-const AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute =
-  AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRouteImport.update({
+const AuthedSlugSiteIdDashboardIndexRoute =
+  AuthedSlugSiteIdDashboardIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => AuthedBusinessesSlugShellSitesSiteIdDashboardRoute,
+    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
-const AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute =
-  AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRouteImport.update({
+const AuthedSlugSiteIdDashboardActivityRoute =
+  AuthedSlugSiteIdDashboardActivityRouteImport.update({
     id: '/activity',
     path: '/activity',
-    getParentRoute: () => AuthedBusinessesSlugShellSitesSiteIdDashboardRoute,
+    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
-const AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute =
-  AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRouteImport.update({
+const AuthedSlugSiteIdDashboardAttributionRoute =
+  AuthedSlugSiteIdDashboardAttributionRouteImport.update({
     id: '/attribution',
     path: '/attribution',
-    getParentRoute: () => AuthedBusinessesSlugShellSitesSiteIdDashboardRoute,
+    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
-const AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute =
-  AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRouteImport.update({
+const AuthedSlugSiteIdDashboardRevenueRoute =
+  AuthedSlugSiteIdDashboardRevenueRouteImport.update({
     id: '/revenue',
     path: '/revenue',
-    getParentRoute: () => AuthedBusinessesSlugShellSitesSiteIdDashboardRoute,
+    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
+  '/$slug': typeof AuthedSlugRouteRouteWithChildren
   '/account': typeof AuthedAccountRoute
+  '/new-workspace': typeof AuthedNewWorkspaceRoute
   '/welcome': typeof AuthedWelcomeRoute
-  '/businesses/$slug': typeof AuthedBusinessesSlugRouteRouteWithChildren
-  '/businesses/new': typeof AuthedBusinessesNewRoute
+  '/$slug/$siteId': typeof AuthedSlugSiteIdRouteWithChildren
+  '/$slug/new': typeof AuthedSlugNewRoute
+  '/$slug/settings': typeof AuthedSlugSettingsRoute
   '/invites/$token': typeof AuthedInvitesTokenRoute
-  '/businesses/': typeof AuthedBusinessesIndexRoute
-  '/businesses/$slug/manage': typeof AuthedBusinessesSlugShellManageRoute
-  '/businesses/$slug/settings': typeof AuthedBusinessesSlugShellSettingsRoute
-  '/businesses/$slug/': typeof AuthedBusinessesSlugShellIndexRoute
-  '/businesses/$slug/sites/$siteId': typeof AuthedBusinessesSlugShellSitesSiteIdRouteWithChildren
-  '/businesses/$slug/sites/$siteId/settings': typeof AuthedBusinessesSlugShellSitesSiteIdSettingsRoute
-  '/businesses/$slug/sites/$siteId/activity': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute
-  '/businesses/$slug/sites/$siteId/attribution': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute
-  '/businesses/$slug/sites/$siteId/revenue': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute
-  '/businesses/$slug/sites/$siteId/': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute
+  '/$slug/': typeof AuthedSlugIndexRoute
+  '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
+  '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
+  '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
+  '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
+  '/$slug/$siteId/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AuthedAccountRoute
+  '/new-workspace': typeof AuthedNewWorkspaceRoute
   '/welcome': typeof AuthedWelcomeRoute
-  '/businesses/$slug': typeof AuthedBusinessesSlugShellIndexRoute
-  '/businesses/new': typeof AuthedBusinessesNewRoute
+  '/$slug/$siteId': typeof AuthedSlugSiteIdDashboardIndexRoute
+  '/$slug/new': typeof AuthedSlugNewRoute
+  '/$slug/settings': typeof AuthedSlugSettingsRoute
   '/invites/$token': typeof AuthedInvitesTokenRoute
-  '/businesses': typeof AuthedBusinessesIndexRoute
-  '/businesses/$slug/manage': typeof AuthedBusinessesSlugShellManageRoute
-  '/businesses/$slug/settings': typeof AuthedBusinessesSlugShellSettingsRoute
-  '/businesses/$slug/sites/$siteId': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute
-  '/businesses/$slug/sites/$siteId/settings': typeof AuthedBusinessesSlugShellSitesSiteIdSettingsRoute
-  '/businesses/$slug/sites/$siteId/activity': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute
-  '/businesses/$slug/sites/$siteId/attribution': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute
-  '/businesses/$slug/sites/$siteId/revenue': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute
+  '/$slug': typeof AuthedSlugIndexRoute
+  '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
+  '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
+  '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
+  '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
+  '/_authed/$slug': typeof AuthedSlugRouteRouteWithChildren
   '/_authed/account': typeof AuthedAccountRoute
+  '/_authed/new-workspace': typeof AuthedNewWorkspaceRoute
   '/_authed/welcome': typeof AuthedWelcomeRoute
-  '/_authed/businesses/$slug': typeof AuthedBusinessesSlugRouteRouteWithChildren
-  '/_authed/businesses/new': typeof AuthedBusinessesNewRoute
+  '/_authed/$slug/$siteId': typeof AuthedSlugSiteIdRouteWithChildren
+  '/_authed/$slug/new': typeof AuthedSlugNewRoute
+  '/_authed/$slug/settings': typeof AuthedSlugSettingsRoute
   '/_authed/invites/$token': typeof AuthedInvitesTokenRoute
-  '/_authed/businesses/': typeof AuthedBusinessesIndexRoute
-  '/_authed/businesses/$slug/_shell': typeof AuthedBusinessesSlugShellRouteWithChildren
-  '/_authed/businesses/$slug/_shell/manage': typeof AuthedBusinessesSlugShellManageRoute
-  '/_authed/businesses/$slug/_shell/settings': typeof AuthedBusinessesSlugShellSettingsRoute
-  '/_authed/businesses/$slug/_shell/': typeof AuthedBusinessesSlugShellIndexRoute
-  '/_authed/businesses/$slug/_shell/sites/$siteId': typeof AuthedBusinessesSlugShellSitesSiteIdRouteWithChildren
-  '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRouteWithChildren
-  '/_authed/businesses/$slug/_shell/sites/$siteId/settings': typeof AuthedBusinessesSlugShellSitesSiteIdSettingsRoute
-  '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/activity': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute
-  '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/attribution': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute
-  '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/revenue': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute
-  '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/': typeof AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute
+  '/_authed/$slug/': typeof AuthedSlugIndexRoute
+  '/_authed/$slug/$siteId/_dashboard': typeof AuthedSlugSiteIdDashboardRouteWithChildren
+  '/_authed/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
+  '/_authed/$slug/$siteId/_dashboard/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
+  '/_authed/$slug/$siteId/_dashboard/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
+  '/_authed/$slug/$siteId/_dashboard/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
+  '/_authed/$slug/$siteId/_dashboard/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/sign-in'
+    | '/$slug'
     | '/account'
+    | '/new-workspace'
     | '/welcome'
-    | '/businesses/$slug'
-    | '/businesses/new'
+    | '/$slug/$siteId'
+    | '/$slug/new'
+    | '/$slug/settings'
     | '/invites/$token'
-    | '/businesses/'
-    | '/businesses/$slug/manage'
-    | '/businesses/$slug/settings'
-    | '/businesses/$slug/'
-    | '/businesses/$slug/sites/$siteId'
-    | '/businesses/$slug/sites/$siteId/settings'
-    | '/businesses/$slug/sites/$siteId/activity'
-    | '/businesses/$slug/sites/$siteId/attribution'
-    | '/businesses/$slug/sites/$siteId/revenue'
-    | '/businesses/$slug/sites/$siteId/'
+    | '/$slug/'
+    | '/$slug/$siteId/settings'
+    | '/$slug/$siteId/activity'
+    | '/$slug/$siteId/attribution'
+    | '/$slug/$siteId/revenue'
+    | '/$slug/$siteId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/sign-in'
     | '/account'
+    | '/new-workspace'
     | '/welcome'
-    | '/businesses/$slug'
-    | '/businesses/new'
+    | '/$slug/$siteId'
+    | '/$slug/new'
+    | '/$slug/settings'
     | '/invites/$token'
-    | '/businesses'
-    | '/businesses/$slug/manage'
-    | '/businesses/$slug/settings'
-    | '/businesses/$slug/sites/$siteId'
-    | '/businesses/$slug/sites/$siteId/settings'
-    | '/businesses/$slug/sites/$siteId/activity'
-    | '/businesses/$slug/sites/$siteId/attribution'
-    | '/businesses/$slug/sites/$siteId/revenue'
+    | '/$slug'
+    | '/$slug/$siteId/settings'
+    | '/$slug/$siteId/activity'
+    | '/$slug/$siteId/attribution'
+    | '/$slug/$siteId/revenue'
   id:
     | '__root__'
     | '/'
     | '/_authed'
     | '/sign-in'
+    | '/_authed/$slug'
     | '/_authed/account'
+    | '/_authed/new-workspace'
     | '/_authed/welcome'
-    | '/_authed/businesses/$slug'
-    | '/_authed/businesses/new'
+    | '/_authed/$slug/$siteId'
+    | '/_authed/$slug/new'
+    | '/_authed/$slug/settings'
     | '/_authed/invites/$token'
-    | '/_authed/businesses/'
-    | '/_authed/businesses/$slug/_shell'
-    | '/_authed/businesses/$slug/_shell/manage'
-    | '/_authed/businesses/$slug/_shell/settings'
-    | '/_authed/businesses/$slug/_shell/'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId/settings'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/activity'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/attribution'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/revenue'
-    | '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/'
+    | '/_authed/$slug/'
+    | '/_authed/$slug/$siteId/_dashboard'
+    | '/_authed/$slug/$siteId/settings'
+    | '/_authed/$slug/$siteId/_dashboard/activity'
+    | '/_authed/$slug/$siteId/_dashboard/attribution'
+    | '/_authed/$slug/$siteId/_dashboard/revenue'
+    | '/_authed/$slug/$siteId/_dashboard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -289,11 +264,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/$slug': {
+      id: '/_authed/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof AuthedSlugRouteRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/account': {
       id: '/_authed/account'
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthedAccountRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/new-workspace': {
+      id: '/_authed/new-workspace'
+      path: '/new-workspace'
+      fullPath: '/new-workspace'
+      preLoaderRoute: typeof AuthedNewWorkspaceRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/welcome': {
@@ -303,26 +292,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedWelcomeRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/businesses/': {
-      id: '/_authed/businesses/'
-      path: '/businesses'
-      fullPath: '/businesses/'
-      preLoaderRoute: typeof AuthedBusinessesIndexRouteImport
-      parentRoute: typeof AuthedRoute
+    '/_authed/$slug/': {
+      id: '/_authed/$slug/'
+      path: '/'
+      fullPath: '/$slug/'
+      preLoaderRoute: typeof AuthedSlugIndexRouteImport
+      parentRoute: typeof AuthedSlugRouteRoute
     }
-    '/_authed/businesses/$slug': {
-      id: '/_authed/businesses/$slug'
-      path: '/businesses/$slug'
-      fullPath: '/businesses/$slug'
-      preLoaderRoute: typeof AuthedBusinessesSlugRouteRouteImport
-      parentRoute: typeof AuthedRoute
+    '/_authed/$slug/$siteId': {
+      id: '/_authed/$slug/$siteId'
+      path: '/$siteId'
+      fullPath: '/$slug/$siteId'
+      preLoaderRoute: typeof AuthedSlugSiteIdRouteImport
+      parentRoute: typeof AuthedSlugRouteRoute
     }
-    '/_authed/businesses/new': {
-      id: '/_authed/businesses/new'
-      path: '/businesses/new'
-      fullPath: '/businesses/new'
-      preLoaderRoute: typeof AuthedBusinessesNewRouteImport
-      parentRoute: typeof AuthedRoute
+    '/_authed/$slug/new': {
+      id: '/_authed/$slug/new'
+      path: '/new'
+      fullPath: '/$slug/new'
+      preLoaderRoute: typeof AuthedSlugNewRouteImport
+      parentRoute: typeof AuthedSlugRouteRoute
+    }
+    '/_authed/$slug/settings': {
+      id: '/_authed/$slug/settings'
+      path: '/settings'
+      fullPath: '/$slug/settings'
+      preLoaderRoute: typeof AuthedSlugSettingsRouteImport
+      parentRoute: typeof AuthedSlugRouteRoute
     }
     '/_authed/invites/$token': {
       id: '/_authed/invites/$token'
@@ -331,180 +327,119 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedInvitesTokenRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/businesses/$slug/_shell': {
-      id: '/_authed/businesses/$slug/_shell'
+    '/_authed/$slug/$siteId/_dashboard': {
+      id: '/_authed/$slug/$siteId/_dashboard'
       path: ''
-      fullPath: '/businesses/$slug'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellRouteImport
-      parentRoute: typeof AuthedBusinessesSlugRouteRoute
+      fullPath: '/$slug/$siteId'
+      preLoaderRoute: typeof AuthedSlugSiteIdDashboardRouteImport
+      parentRoute: typeof AuthedSlugSiteIdRoute
     }
-    '/_authed/businesses/$slug/_shell/': {
-      id: '/_authed/businesses/$slug/_shell/'
-      path: '/'
-      fullPath: '/businesses/$slug/'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellIndexRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellRoute
-    }
-    '/_authed/businesses/$slug/_shell/manage': {
-      id: '/_authed/businesses/$slug/_shell/manage'
-      path: '/manage'
-      fullPath: '/businesses/$slug/manage'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellManageRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellRoute
-    }
-    '/_authed/businesses/$slug/_shell/settings': {
-      id: '/_authed/businesses/$slug/_shell/settings'
+    '/_authed/$slug/$siteId/settings': {
+      id: '/_authed/$slug/$siteId/settings'
       path: '/settings'
-      fullPath: '/businesses/$slug/settings'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSettingsRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellRoute
+      fullPath: '/$slug/$siteId/settings'
+      preLoaderRoute: typeof AuthedSlugSiteIdSettingsRouteImport
+      parentRoute: typeof AuthedSlugSiteIdRoute
     }
-    '/_authed/businesses/$slug/_shell/sites/$siteId': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId'
-      path: '/sites/$siteId'
-      fullPath: '/businesses/$slug/sites/$siteId'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellRoute
-    }
-    '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard'
-      path: ''
-      fullPath: '/businesses/$slug/sites/$siteId'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellSitesSiteIdRoute
-    }
-    '/_authed/businesses/$slug/_shell/sites/$siteId/settings': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId/settings'
-      path: '/settings'
-      fullPath: '/businesses/$slug/sites/$siteId/settings'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdSettingsRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellSitesSiteIdRoute
-    }
-    '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/'
+    '/_authed/$slug/$siteId/_dashboard/': {
+      id: '/_authed/$slug/$siteId/_dashboard/'
       path: '/'
-      fullPath: '/businesses/$slug/sites/$siteId/'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRoute
+      fullPath: '/$slug/$siteId/'
+      preLoaderRoute: typeof AuthedSlugSiteIdDashboardIndexRouteImport
+      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
-    '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/activity': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/activity'
+    '/_authed/$slug/$siteId/_dashboard/activity': {
+      id: '/_authed/$slug/$siteId/_dashboard/activity'
       path: '/activity'
-      fullPath: '/businesses/$slug/sites/$siteId/activity'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRoute
+      fullPath: '/$slug/$siteId/activity'
+      preLoaderRoute: typeof AuthedSlugSiteIdDashboardActivityRouteImport
+      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
-    '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/attribution': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/attribution'
+    '/_authed/$slug/$siteId/_dashboard/attribution': {
+      id: '/_authed/$slug/$siteId/_dashboard/attribution'
       path: '/attribution'
-      fullPath: '/businesses/$slug/sites/$siteId/attribution'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRoute
+      fullPath: '/$slug/$siteId/attribution'
+      preLoaderRoute: typeof AuthedSlugSiteIdDashboardAttributionRouteImport
+      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
-    '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/revenue': {
-      id: '/_authed/businesses/$slug/_shell/sites/$siteId/_dashboard/revenue'
+    '/_authed/$slug/$siteId/_dashboard/revenue': {
+      id: '/_authed/$slug/$siteId/_dashboard/revenue'
       path: '/revenue'
-      fullPath: '/businesses/$slug/sites/$siteId/revenue'
-      preLoaderRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRouteImport
-      parentRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRoute
+      fullPath: '/$slug/$siteId/revenue'
+      preLoaderRoute: typeof AuthedSlugSiteIdDashboardRevenueRouteImport
+      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
   }
 }
 
-interface AuthedBusinessesSlugShellSitesSiteIdDashboardRouteChildren {
-  AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute
-  AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute
-  AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute
-  AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute
+interface AuthedSlugSiteIdDashboardRouteChildren {
+  AuthedSlugSiteIdDashboardActivityRoute: typeof AuthedSlugSiteIdDashboardActivityRoute
+  AuthedSlugSiteIdDashboardAttributionRoute: typeof AuthedSlugSiteIdDashboardAttributionRoute
+  AuthedSlugSiteIdDashboardRevenueRoute: typeof AuthedSlugSiteIdDashboardRevenueRoute
+  AuthedSlugSiteIdDashboardIndexRoute: typeof AuthedSlugSiteIdDashboardIndexRoute
 }
 
-const AuthedBusinessesSlugShellSitesSiteIdDashboardRouteChildren: AuthedBusinessesSlugShellSitesSiteIdDashboardRouteChildren =
+const AuthedSlugSiteIdDashboardRouteChildren: AuthedSlugSiteIdDashboardRouteChildren =
   {
-    AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute:
-      AuthedBusinessesSlugShellSitesSiteIdDashboardActivityRoute,
-    AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute:
-      AuthedBusinessesSlugShellSitesSiteIdDashboardAttributionRoute,
-    AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute:
-      AuthedBusinessesSlugShellSitesSiteIdDashboardRevenueRoute,
-    AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute:
-      AuthedBusinessesSlugShellSitesSiteIdDashboardIndexRoute,
+    AuthedSlugSiteIdDashboardActivityRoute:
+      AuthedSlugSiteIdDashboardActivityRoute,
+    AuthedSlugSiteIdDashboardAttributionRoute:
+      AuthedSlugSiteIdDashboardAttributionRoute,
+    AuthedSlugSiteIdDashboardRevenueRoute:
+      AuthedSlugSiteIdDashboardRevenueRoute,
+    AuthedSlugSiteIdDashboardIndexRoute: AuthedSlugSiteIdDashboardIndexRoute,
   }
 
-const AuthedBusinessesSlugShellSitesSiteIdDashboardRouteWithChildren =
-  AuthedBusinessesSlugShellSitesSiteIdDashboardRoute._addFileChildren(
-    AuthedBusinessesSlugShellSitesSiteIdDashboardRouteChildren,
+const AuthedSlugSiteIdDashboardRouteWithChildren =
+  AuthedSlugSiteIdDashboardRoute._addFileChildren(
+    AuthedSlugSiteIdDashboardRouteChildren,
   )
 
-interface AuthedBusinessesSlugShellSitesSiteIdRouteChildren {
-  AuthedBusinessesSlugShellSitesSiteIdDashboardRoute: typeof AuthedBusinessesSlugShellSitesSiteIdDashboardRouteWithChildren
-  AuthedBusinessesSlugShellSitesSiteIdSettingsRoute: typeof AuthedBusinessesSlugShellSitesSiteIdSettingsRoute
+interface AuthedSlugSiteIdRouteChildren {
+  AuthedSlugSiteIdDashboardRoute: typeof AuthedSlugSiteIdDashboardRouteWithChildren
+  AuthedSlugSiteIdSettingsRoute: typeof AuthedSlugSiteIdSettingsRoute
 }
 
-const AuthedBusinessesSlugShellSitesSiteIdRouteChildren: AuthedBusinessesSlugShellSitesSiteIdRouteChildren =
-  {
-    AuthedBusinessesSlugShellSitesSiteIdDashboardRoute:
-      AuthedBusinessesSlugShellSitesSiteIdDashboardRouteWithChildren,
-    AuthedBusinessesSlugShellSitesSiteIdSettingsRoute:
-      AuthedBusinessesSlugShellSitesSiteIdSettingsRoute,
-  }
-
-const AuthedBusinessesSlugShellSitesSiteIdRouteWithChildren =
-  AuthedBusinessesSlugShellSitesSiteIdRoute._addFileChildren(
-    AuthedBusinessesSlugShellSitesSiteIdRouteChildren,
-  )
-
-interface AuthedBusinessesSlugShellRouteChildren {
-  AuthedBusinessesSlugShellManageRoute: typeof AuthedBusinessesSlugShellManageRoute
-  AuthedBusinessesSlugShellSettingsRoute: typeof AuthedBusinessesSlugShellSettingsRoute
-  AuthedBusinessesSlugShellIndexRoute: typeof AuthedBusinessesSlugShellIndexRoute
-  AuthedBusinessesSlugShellSitesSiteIdRoute: typeof AuthedBusinessesSlugShellSitesSiteIdRouteWithChildren
+const AuthedSlugSiteIdRouteChildren: AuthedSlugSiteIdRouteChildren = {
+  AuthedSlugSiteIdDashboardRoute: AuthedSlugSiteIdDashboardRouteWithChildren,
+  AuthedSlugSiteIdSettingsRoute: AuthedSlugSiteIdSettingsRoute,
 }
 
-const AuthedBusinessesSlugShellRouteChildren: AuthedBusinessesSlugShellRouteChildren =
-  {
-    AuthedBusinessesSlugShellManageRoute: AuthedBusinessesSlugShellManageRoute,
-    AuthedBusinessesSlugShellSettingsRoute:
-      AuthedBusinessesSlugShellSettingsRoute,
-    AuthedBusinessesSlugShellIndexRoute: AuthedBusinessesSlugShellIndexRoute,
-    AuthedBusinessesSlugShellSitesSiteIdRoute:
-      AuthedBusinessesSlugShellSitesSiteIdRouteWithChildren,
-  }
+const AuthedSlugSiteIdRouteWithChildren =
+  AuthedSlugSiteIdRoute._addFileChildren(AuthedSlugSiteIdRouteChildren)
 
-const AuthedBusinessesSlugShellRouteWithChildren =
-  AuthedBusinessesSlugShellRoute._addFileChildren(
-    AuthedBusinessesSlugShellRouteChildren,
-  )
-
-interface AuthedBusinessesSlugRouteRouteChildren {
-  AuthedBusinessesSlugShellRoute: typeof AuthedBusinessesSlugShellRouteWithChildren
+interface AuthedSlugRouteRouteChildren {
+  AuthedSlugSiteIdRoute: typeof AuthedSlugSiteIdRouteWithChildren
+  AuthedSlugNewRoute: typeof AuthedSlugNewRoute
+  AuthedSlugSettingsRoute: typeof AuthedSlugSettingsRoute
+  AuthedSlugIndexRoute: typeof AuthedSlugIndexRoute
 }
 
-const AuthedBusinessesSlugRouteRouteChildren: AuthedBusinessesSlugRouteRouteChildren =
-  {
-    AuthedBusinessesSlugShellRoute: AuthedBusinessesSlugShellRouteWithChildren,
-  }
+const AuthedSlugRouteRouteChildren: AuthedSlugRouteRouteChildren = {
+  AuthedSlugSiteIdRoute: AuthedSlugSiteIdRouteWithChildren,
+  AuthedSlugNewRoute: AuthedSlugNewRoute,
+  AuthedSlugSettingsRoute: AuthedSlugSettingsRoute,
+  AuthedSlugIndexRoute: AuthedSlugIndexRoute,
+}
 
-const AuthedBusinessesSlugRouteRouteWithChildren =
-  AuthedBusinessesSlugRouteRoute._addFileChildren(
-    AuthedBusinessesSlugRouteRouteChildren,
-  )
+const AuthedSlugRouteRouteWithChildren = AuthedSlugRouteRoute._addFileChildren(
+  AuthedSlugRouteRouteChildren,
+)
 
 interface AuthedRouteChildren {
+  AuthedSlugRouteRoute: typeof AuthedSlugRouteRouteWithChildren
   AuthedAccountRoute: typeof AuthedAccountRoute
+  AuthedNewWorkspaceRoute: typeof AuthedNewWorkspaceRoute
   AuthedWelcomeRoute: typeof AuthedWelcomeRoute
-  AuthedBusinessesSlugRouteRoute: typeof AuthedBusinessesSlugRouteRouteWithChildren
-  AuthedBusinessesNewRoute: typeof AuthedBusinessesNewRoute
   AuthedInvitesTokenRoute: typeof AuthedInvitesTokenRoute
-  AuthedBusinessesIndexRoute: typeof AuthedBusinessesIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedSlugRouteRoute: AuthedSlugRouteRouteWithChildren,
   AuthedAccountRoute: AuthedAccountRoute,
+  AuthedNewWorkspaceRoute: AuthedNewWorkspaceRoute,
   AuthedWelcomeRoute: AuthedWelcomeRoute,
-  AuthedBusinessesSlugRouteRoute: AuthedBusinessesSlugRouteRouteWithChildren,
-  AuthedBusinessesNewRoute: AuthedBusinessesNewRoute,
   AuthedInvitesTokenRoute: AuthedInvitesTokenRoute,
-  AuthedBusinessesIndexRoute: AuthedBusinessesIndexRoute,
 }
 
 const AuthedRouteWithChildren =

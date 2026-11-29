@@ -18,6 +18,7 @@ import {
   updateWorkspaceBodySchema,
 } from "./lib/schema"
 import { serializeWorkspace } from "./lib/serialize"
+import { isReservedSlug } from "./lib/slug"
 
 export const patch = new Hono<AppEnv>()
   .patch(
@@ -35,11 +36,31 @@ export const patch = new Hono<AppEnv>()
       const body = c.req.valid("json")
       const db = createDb(c.env)
       const updatedAt = nowMs()
+      const next: { name?: string; slug?: string; updatedAt: number } = {
+        updatedAt,
+      }
 
-      if (body.name !== undefined) {
+      if (body.name !== undefined) next.name = body.name
+
+      if (body.slug !== undefined && body.slug !== current.workspace.slug) {
+        if (isReservedSlug(body.slug)) {
+          return c.json({ error: "taken" as const }, 409)
+        }
+        const [taken] = await db
+          .select({ id: workspace.id })
+          .from(workspace)
+          .where(eq(workspace.slug, body.slug))
+          .limit(1)
+        if (taken && taken.id !== current.workspace.id) {
+          return c.json({ error: "taken" as const }, 409)
+        }
+        next.slug = body.slug
+      }
+
+      if (next.name !== undefined || next.slug !== undefined) {
         await db
           .update(workspace)
-          .set({ name: body.name, updatedAt })
+          .set(next)
           .where(eq(workspace.id, current.workspace.id))
       }
 

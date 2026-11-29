@@ -5,12 +5,12 @@ import {
   type StatsFilters,
   type StatsRange,
 } from "@features/sites/api"
-import type { Breakdown } from "@features/sites/panels"
+import type { Breakdown } from "@features/sites/lib/panels"
 import type {
   AttributionDimension,
   FilterKey,
   Touch,
-} from "@features/sites/search"
+} from "@features/sites/lib/search"
 import { api, requireJson } from "@lib/api"
 
 export type RevenuePoint = {

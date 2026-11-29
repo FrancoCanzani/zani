@@ -7,7 +7,7 @@ import {
 
 import { api, requireJson } from "@lib/api"
 
-import { defaultPanelBreakdowns, type Breakdown } from "./panels"
+import { defaultPanelBreakdowns, type Breakdown } from "./lib/panels"
 import {
   filtersFromSearch,
   liveTickMs,
@@ -15,7 +15,7 @@ import {
   type FilterKey,
   type Grain,
   type StatsSearch,
-} from "./search"
+} from "./lib/search"
 
 export type Site = {
   id: string
@@ -23,6 +23,13 @@ export type Site = {
   domain: string
   createdAt: number
   revokedAt: number | null
+}
+
+export function matchSite(sites: Site[], key: string) {
+  const matches = sites.filter(
+    (site) => site.domain === key || site.id === key
+  )
+  return matches.find((site) => site.revokedAt === null) ?? matches[0]
 }
 
 export type StatsPoint = {
@@ -66,29 +73,6 @@ type StatsQuery = {
 }
 
 const statsStaleMs = 30_000
-
-export function accountSitesQueryOptions() {
-  return queryOptions({
-    queryKey: ["account-sites"] as const,
-    queryFn: async () => {
-      const { workspaces } = await requireJson<{
-        workspaces: Array<{ slug: string }>
-      }>(await api.workspaces.$get(), "workspaces")
-      const groups = await Promise.all(
-        workspaces.map(async (workspace) => {
-          const { sites } = await requireJson<{ sites: Site[] }>(
-            await api.workspaces[":slug"].sites.$get({
-              param: { slug: workspace.slug },
-            }),
-            "sites"
-          )
-          return sites.map((site) => ({ ...site, slug: workspace.slug }))
-        })
-      )
-      return groups.flat()
-    },
-  })
-}
 
 export type SiteSummary = {
   siteId: string
@@ -222,6 +206,18 @@ export async function updateSite(
     throw new Error("Could not save the site.")
   }
   return requireJson<{ site: Site }>(response, "site")
+}
+
+export async function deleteSite(slug: string, siteId: string) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].$delete({
+    param: { slug, siteId },
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot delete this site.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not delete the site.")
+  }
 }
 
 export async function revokeSite(slug: string, siteId: string) {

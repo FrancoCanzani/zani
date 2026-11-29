@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
 
-import { SignInPage } from "@features/auth/sign-in-page"
+import { SignInPage } from "@features/auth/components/sign-in-page"
 import { safeInternalPath } from "@lib/safe-internal-path"
 
 const signInSearchSchema = z.object({

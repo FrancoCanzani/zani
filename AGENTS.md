@@ -77,7 +77,7 @@ Auth, workspace, site, event, visitor identity, Stripe connection/customer, MRR 
 
 Do not implement billing for this product, PDF export, or invoicing unless the current task asks for them.
 
-Workspace is the tenant. UI copy says **site**. Code, API, and URLs may still say workspace or business. A workspace is created with the first site and is not named in the UI. URLs stay `/businesses/$slug`. Auth flow: sign in → `/welcome` if display name empty → `/businesses` (sites) → add a site. Load session, workspace lists, and membership through TanStack Router `beforeLoad` / `loader` plus `queryClient.query({ ...options, staleTime: "static" })` — do not fetch with `useEffect`.
+Workspace is the tenant. Onboarding asks for a display name, then a workspace name. The workspace URL is a slug from that name (`/example`, `/example-2` when taken), not the id. `/$slug` lists that workspace’s sites. A site is `/$slug/$domain`. Workspace settings are `/$slug/settings` and can change the slug. Auth flow: sign in → `/welcome` if the display name or a workspace is missing → `/$slug`. Load session, workspace lists, and membership through TanStack Router `beforeLoad` / `loader` plus `queryClient.query({ ...options, staleTime: "static" })` — do not fetch with `useEffect`.
 
 Do not seed, insert, or copy data — real or fake — unless asked.
 

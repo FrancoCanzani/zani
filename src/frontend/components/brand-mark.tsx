@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { cn } from "@lib/utils"
 
 type BrandMarkProps = {
-  to?: "/" | "/businesses"
+  to?: "/"
   className?: string
 }
 

@@ -27,7 +27,7 @@ Stripe keys, OAuth tokens, and webhook secrets are encrypted with a key derived 
 
 In development, **Simulate data** on a site fills six months of pageviews, about 440 signups across sources, about 80 customers, and their MRR history.
 
-Flow: sign in → `/welcome` (name) → `/businesses` (sites) → add a site → install `/script.js` → call `zani.identify(userId)` after signup → connect Stripe in site settings. A site page is `/businesses/$slug/sites/$siteId`; traffic and revenue share that dashboard. Invite links are `/invites/$token`.
+Flow: sign in → `/welcome` (your name, then a workspace name) → `/$slug` (that workspace’s sites) → add a site → install `/script.js` → call `zani.identify(userId)` after signup → connect Stripe in site settings. A site page is `/$slug/$siteId`; traffic and revenue share that dashboard. Workspace settings are `/$slug/settings`. Invite links are `/invites/$token`.
 
 ## Stack
 
@@ -55,7 +55,7 @@ Identify with the same user id or email you put on the Stripe customer (`metadat
 
 ## Revenue
 
-On `/businesses/$slug/revenue`:
+On `/$slug/$siteId/revenue`:
 
 1. Connect a Stripe **restricted or secret key** plus a webhook signing secret (`whsec_…`). Keys are encrypted at rest.
 2. Point Stripe webhooks at the endpoint shown after connect (`customer.*`, `customer.subscription.*`, `invoice.paid`).
@@ -82,7 +82,7 @@ Smoke checks:
 - App: [http://localhost:5173](http://localhost:5173)
 - Sign in: [http://localhost:5173/sign-in](http://localhost:5173/sign-in)
 - Welcome (name): [http://localhost:5173/welcome](http://localhost:5173/welcome)
-- Sites: [http://localhost:5173/businesses](http://localhost:5173/businesses)
+- Sites: [http://localhost:5173](http://localhost:5173) redirects to the last workspace
 - Health: [http://localhost:5173/api/v1/health](http://localhost:5173/api/v1/health)
 
 D1 (`DB`) and Email (`EMAIL`) are local Wrangler bindings. Generate migrations with `bun run db:generate`; apply locally with `bun run db:migrate:dev` when ready. No remote Cloudflare resources are required for day-to-day work.

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, or } from "drizzle-orm"
 import type { MiddlewareHandler } from "hono"
 
 import { workspace, workspaceMember } from "../db/schema"
@@ -15,7 +15,7 @@ export const requireWorkspaceMember: MiddlewareHandler<AppEnv> = async (
   }
 
   const db = createDb(c.env)
-  const [membership] = await db
+  const rows = await db
     .select({
       membership: workspaceMember,
       workspace,
@@ -23,9 +23,14 @@ export const requireWorkspaceMember: MiddlewareHandler<AppEnv> = async (
     .from(workspaceMember)
     .innerJoin(workspace, eq(workspaceMember.workspaceId, workspace.id))
     .where(
-      and(eq(workspace.slug, slug), eq(workspaceMember.userId, c.var.user.id))
+      and(
+        or(eq(workspace.slug, slug), eq(workspace.id, slug)),
+        eq(workspaceMember.userId, c.var.user.id)
+      )
     )
-    .limit(1)
+
+  const membership =
+    rows.find((row) => row.workspace.slug === slug) ?? rows[0]
 
   if (!membership) {
     return c.json({ error: "not_found" as const }, 404)

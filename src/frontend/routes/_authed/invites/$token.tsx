@@ -2,8 +2,8 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router"
 
 import { pendingScreen } from "@components/pending-screen"
 
-import { InviteResultPage } from "@features/invites/invite-result-page"
-import { writeLastWorkspaceSlug } from "@features/workspaces/last-workspace"
+import { InviteResultPage } from "@features/invites/components/invite-result-page"
+import { writeLastWorkspaceSlug } from "@features/workspaces/lib/last-workspace"
 import { api } from "@lib/api"
 
 type InviteLoaderResult =
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_authed/invites/$token")({
     const body = await response.json()
     writeLastWorkspaceSlug(body.workspace.slug)
     throw redirect({
-      to: "/businesses/$slug",
+      to: "/$slug",
       params: { slug: body.workspace.slug },
     })
   },

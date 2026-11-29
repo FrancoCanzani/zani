@@ -15,6 +15,7 @@ import type { AppEnv } from "../../../types"
 import { workspaceFromContext } from "./lib/context"
 import { canInvite, parseWorkspaceRole } from "./lib/schema"
 import { serializeWorkspace } from "./lib/serialize"
+import { ensureReadableSlug } from "./lib/slug"
 
 export const get = new Hono<AppEnv>()
   .get("/", requireSession, async (c) => {
@@ -33,7 +34,15 @@ export const get = new Hono<AppEnv>()
       .where(eq(workspaceMember.userId, c.var.user.id))
       .orderBy(desc(workspace.createdAt))
 
-    return c.json({ workspaces: rows }, 200)
+    const workspaces: Array<(typeof rows)[number]> = []
+    for (const row of rows) {
+      workspaces.push({
+        ...row,
+        slug: await ensureReadableSlug(db, row),
+      })
+    }
+
+    return c.json({ workspaces }, 200)
   })
   .get("/:slug/members", requireSession, requireWorkspaceMember, async (c) => {
     const current = workspaceFromContext(c.var)
@@ -73,12 +82,14 @@ export const get = new Hono<AppEnv>()
 
     return c.json({ invites }, 200)
   })
-  .get("/:slug", requireSession, requireWorkspaceMember, (c) => {
+  .get("/:slug", requireSession, requireWorkspaceMember, async (c) => {
     const current = workspaceFromContext(c.var)
+    const db = createDb(c.env)
+    const slug = await ensureReadableSlug(db, current.workspace)
     return c.json(
       {
         workspace: serializeWorkspace(
-          current.workspace,
+          { ...current.workspace, slug },
           current.membership.role
         ),
       },

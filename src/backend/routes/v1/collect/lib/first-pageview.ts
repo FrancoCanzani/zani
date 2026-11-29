@@ -53,7 +53,7 @@ export async function notifyFirstPageview(
     .where(eq(workspaceMember.workspaceId, input.site.workspaceId))
 
   for (const member of members) {
-    const url = `${env.BETTER_AUTH_URL}/businesses/${member.slug}/sites/${input.site.id}`
+    const url = `${env.BETTER_AUTH_URL}/${member.slug}/${input.site.domain}`
     await sendAppEmail(env, undefined, {
       to: member.email,
       subject: `${input.site.name} recorded its first pageview`,
