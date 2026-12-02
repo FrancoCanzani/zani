@@ -10,7 +10,12 @@ import { Input } from "@components/ui/input"
 
 import { fieldErrors } from "@lib/utils"
 
-import { updateWorkspace, workspaceQueryOptions } from "../api"
+import {
+  updateWorkspace,
+  workspaceQueryOptions,
+  workspacesQueryOptions,
+  type Workspace,
+} from "../api"
 import { writeLastWorkspaceSlug } from "../lib/last-workspace"
 import { PeoplePanel } from "./people-panel"
 import { canManageBusiness, parseWorkspaceRole } from "../lib/role"
@@ -47,9 +52,23 @@ export function WorkspaceSettingsPage() {
     onSuccess: async (result) => {
       const next = result.workspace.slug
       writeLastWorkspaceSlug(next)
-      await queryClient.invalidateQueries({ queryKey: ["workspace", slug] })
-      await queryClient.invalidateQueries({ queryKey: ["workspace", next] })
-      await queryClient.invalidateQueries({ queryKey: ["workspaces"] })
+      queryClient.setQueryData(["workspace", next], {
+        workspace: result.workspace,
+      })
+      if (next !== slug) {
+        queryClient.removeQueries({ queryKey: ["workspace", slug] })
+      }
+      queryClient.setQueryData(
+        workspacesQueryOptions().queryKey,
+        (previous: { workspaces: Workspace[] } | undefined) => {
+          if (!previous) return { workspaces: [result.workspace] }
+          return {
+            workspaces: previous.workspaces.map((row) =>
+              row.id === result.workspace.id ? result.workspace : row
+            ),
+          }
+        }
+      )
       if (next !== slug) {
         await router.navigate({
           to: "/$slug/settings",

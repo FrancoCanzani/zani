@@ -8,11 +8,21 @@ import { matchSite, sitesQueryOptions } from "@features/sites/api"
 export const Route = createFileRoute("/_authed/$slug/$siteId")({
   notFoundComponent: NotFoundScreen,
   loader: async ({ context, params, location }) => {
-    const { sites } = await context.queryClient.query({
-      ...sitesQueryOptions(params.slug),
-      staleTime: "static",
-    })
-    const site = matchSite(sites, params.siteId)
+    const loadSites = () =>
+      context.queryClient.query({
+        ...sitesQueryOptions(params.slug),
+        staleTime: "static",
+      })
+
+    let { sites } = await loadSites()
+    let site = matchSite(sites, params.siteId)
+    if (!site) {
+      context.queryClient.removeQueries({
+        queryKey: sitesQueryOptions(params.slug).queryKey,
+      })
+      ;({ sites } = await loadSites())
+      site = matchSite(sites, params.siteId)
+    }
     if (!site) throw notFound()
     if (params.siteId === site.domain) return
 

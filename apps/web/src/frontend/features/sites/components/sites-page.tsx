@@ -316,8 +316,8 @@ export function SitesPage() {
     mutationFn: (site: Site) => revokeSite(slug, site.id),
     onSuccess: async () => {
       setPending(null)
-      await queryClient.invalidateQueries({ queryKey: ["sites", slug] })
-      await queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] })
+      queryClient.removeQueries({ queryKey: ["sites", slug] })
+      queryClient.removeQueries({ queryKey: ["sites-summary", slug] })
       toast.success("Site paused.")
     },
     onError: (error) => {
@@ -330,8 +330,8 @@ export function SitesPage() {
     onSuccess: async () => {
       setPending(null)
       setDeleteConfirm("")
-      await queryClient.invalidateQueries({ queryKey: ["sites", slug] })
-      await queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] })
+      queryClient.removeQueries({ queryKey: ["sites", slug] })
+      queryClient.removeQueries({ queryKey: ["sites-summary", slug] })
       toast.success("Site deleted.")
     },
     onError: (error) => {

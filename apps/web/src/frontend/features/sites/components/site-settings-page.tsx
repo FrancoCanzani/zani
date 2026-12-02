@@ -76,11 +76,10 @@ async function refreshSite(
   slug: string,
   siteId: string
 ) {
-  await queryClient.invalidateQueries({ queryKey: ["sites", slug] })
-  await queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] })
-  await queryClient.invalidateQueries({
-    queryKey: ["site-stats", slug, siteId],
-  })
+  // removeQueries so loaders using staleTime: "static" refetch.
+  queryClient.removeQueries({ queryKey: ["sites", slug] })
+  queryClient.removeQueries({ queryKey: ["sites-summary", slug] })
+  queryClient.removeQueries({ queryKey: ["site-stats", slug, siteId] })
 }
 
 export function SiteSettingsPage() {

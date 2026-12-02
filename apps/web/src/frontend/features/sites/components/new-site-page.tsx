@@ -10,7 +10,7 @@ import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
 
-import { createSite } from "@features/sites/api"
+import { createSite, sitesQueryOptions, type Site } from "@features/sites/api"
 import { rememberWriteKey } from "@features/sites/lib/write-key"
 import { writeLastWorkspaceSlug } from "@features/workspaces/lib/last-workspace"
 import { fieldErrors } from "@lib/utils"
@@ -55,28 +55,42 @@ export function NewSitePage() {
       rememberWriteKey(result.site.id, result.writeKey)
       return {
         slug,
+        site: result.site,
         siteId: result.site.domain,
         name: result.site.name,
-        domain: value.domain.trim(),
+        domain: result.site.domain,
         writeKey: result.writeKey,
       }
     },
     onSuccess: async (result) => {
-      setCreated(result)
-      await queryClient.invalidateQueries({ queryKey: ["sites", result.slug] })
-      await queryClient.invalidateQueries({
-        queryKey: ["sites-summary", result.slug],
+      setCreated({
+        slug: result.slug,
+        siteId: result.siteId,
+        name: result.name,
+        domain: result.domain,
+        writeKey: result.writeKey,
       })
+      // staleTime: "static" ignores invalidateQueries — seed so Open site works.
+      queryClient.setQueryData(
+        sitesQueryOptions(result.slug).queryKey,
+        (previous: { sites: Site[] } | undefined) => ({
+          sites: [...(previous?.sites ?? []), result.site],
+        })
+      )
+      queryClient.removeQueries({ queryKey: ["sites-summary", result.slug] })
     },
     onError: (error) => {
       toast.error(error.message)
     },
   })
 
+  const host =
+    typeof window === "undefined" ? "" : window.location.hostname || "localhost"
+
   const form = useForm({
     defaultValues: {
       name: "",
-      domain: "",
+      domain: host,
     },
     validators: {
       onSubmit: siteSchema,
@@ -97,7 +111,7 @@ export function NewSitePage() {
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         {created
           ? "Paste this into your agent."
-          : "The domain is the hostname visitors use."}
+          : "Must match the browser hostname that loads the script (this origin’s host for local or tunnel testing)."}
       </p>
 
       {created ? (
@@ -142,7 +156,7 @@ export function NewSitePage() {
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
-                    placeholder="example.com…"
+                    placeholder={host || "example.com"}
                   />
                   <FieldError errors={fieldErrors(field.state.meta.errors)} />
                 </Field>

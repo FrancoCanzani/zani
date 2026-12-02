@@ -12,7 +12,11 @@ import { authClient } from "@lib/auth/client"
 import { sessionQueryOptions } from "@lib/auth/session"
 import { fieldErrors } from "@lib/utils"
 
-import { createWorkspace, workspacesQueryOptions } from "../api"
+import {
+  createWorkspace,
+  workspacesQueryOptions,
+  type Workspace,
+} from "../api"
 import { readLastWorkspaceSlug, writeLastWorkspaceSlug } from "../lib/last-workspace"
 
 const nameSchema = z.object({
@@ -56,7 +60,15 @@ export function NewWorkspacePage({
       try {
         const { workspace } = await createWorkspace(value.name.trim())
         writeLastWorkspaceSlug(workspace.slug)
-        await queryClient.invalidateQueries({ queryKey: ["workspaces"] })
+        // staleTime: "static" ignores invalidateQueries — seed cache so welcome
+        // beforeLoad does not keep treating the list as empty.
+        queryClient.setQueryData(
+          workspacesQueryOptions().queryKey,
+          (previous: { workspaces: Workspace[] } | undefined) => ({
+            workspaces: [...(previous?.workspaces ?? []), workspace],
+          })
+        )
+        queryClient.setQueryData(["workspace", workspace.slug], { workspace })
         await router.navigate({
           to: "/$slug",
           params: { slug: workspace.slug },
@@ -128,7 +140,9 @@ export function NewWorkspacePage({
           <form.Field name="name">
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor={field.name}>Name</FieldLabel>
+                <FieldLabel htmlFor={field.name}>
+                  {onboarding ? "Workspace name" : "Name"}
+                </FieldLabel>
                 <Input
                   id={field.name}
                   name={field.name}
