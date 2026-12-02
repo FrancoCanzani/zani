@@ -23,8 +23,6 @@ Playground itself is intentionally development-only on the server (`playgroundEn
 | `BETTER_AUTH_URL` | Wrangler `vars` | Must match the public tunnel origin (scheme + host). |
 | `ENVIRONMENT` | Wrangler `vars` | `"development"` enables OTP console logging, Playground, and **dev sign-in**. |
 | `EMAIL_FROM` | Wrangler `vars` | Used when mail is sent; ignored when OTPs are logged in development. |
-| `STRIPE_SECRET_KEY` | secrets | Can be a placeholder if Stripe is unused for the test. |
-| `STRIPE_CLIENT_ID` | vars | Optional for Connect. |
 | D1 `DB` | binding | Local Miniflare state is fine for a short test. |
 | R2 `RECORDINGS` | binding | Needed for session replay. |
 | `EMAIL` | binding | Present even if development skips sending. |
@@ -58,7 +56,7 @@ bun run demo   # http://localhost:5180
 - [ ] Dashboard routes require a signed-in session.
 - [ ] Recording list/detail/events require workspace membership.
 - [ ] Heatmaps require workspace membership.
-- [ ] Collect / script / health / stripe webhooks remain the only public write/read surfaces for tracking.
+- [ ] Collect / script / health / recordings remain the only public write/read surfaces for tracking.
 - [ ] Playground runner endpoints require a one-time `x-runner-token` (hashed, single-claim, ~2h). Do not paste tokens into shared chat.
 - [ ] API errors return stable codes (`unauthorized`, `not_found`, …), not stack traces or secrets.
 - [ ] Collect origin checks still reject write keys used from the wrong site domain.

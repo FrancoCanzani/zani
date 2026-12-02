@@ -70,7 +70,6 @@ Script attribute remains `data-key` (same as before the SDK extraction). Public 
 
 ```js
 zani.track("signup", { plan: "pro" })
-zani.identify(userId, { email })
 zani.agent.identify({
   provider: "openai",
   runtime: "browser",
@@ -79,7 +78,7 @@ zani.agent.identify({
 })
 ```
 
-Visitor IDs still persist in `localStorage` under `zani_aid` / `zani_ft` / `zani_lt`.
+Visitor IDs still persist in `localStorage` under `zani_aid` / `zani_ft`.
 
 `agent.identify` posts to `/api/v1/collect` with Origin + write key. Marked unverified self-report unless the UA already matches a known signature.
 

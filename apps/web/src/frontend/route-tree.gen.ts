@@ -27,10 +27,8 @@ import { Route as AuthedSlugSiteIdSettingsRouteImport } from './routes/_authed/$
 import { Route as AuthedSlugSiteIdDashboardIndexRouteImport } from './routes/_authed/$slug/$siteId._dashboard.index'
 import { Route as AuthedSlugSiteIdDashboardActivityRouteImport } from './routes/_authed/$slug/$siteId._dashboard.activity'
 import { Route as AuthedSlugSiteIdDashboardActorsRouteImport } from './routes/_authed/$slug/$siteId._dashboard.actors'
-import { Route as AuthedSlugSiteIdDashboardAttributionRouteImport } from './routes/_authed/$slug/$siteId._dashboard.attribution'
 import { Route as AuthedSlugSiteIdDashboardHeatmapsRouteImport } from './routes/_authed/$slug/$siteId._dashboard.heatmaps'
 import { Route as AuthedSlugSiteIdDashboardReplayRouteImport } from './routes/_authed/$slug/$siteId._dashboard.replay'
-import { Route as AuthedSlugSiteIdDashboardRevenueRouteImport } from './routes/_authed/$slug/$siteId._dashboard.revenue'
 import { Route as AuthedSlugSiteIdPlaygroundSimulationIdRouteImport } from './routes/_authed/$slug/$siteId.playground.$simulationId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -127,12 +125,6 @@ const AuthedSlugSiteIdDashboardActorsRoute =
     path: '/actors',
     getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
-const AuthedSlugSiteIdDashboardAttributionRoute =
-  AuthedSlugSiteIdDashboardAttributionRouteImport.update({
-    id: '/attribution',
-    path: '/attribution',
-    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
-  } as any)
 const AuthedSlugSiteIdDashboardHeatmapsRoute =
   AuthedSlugSiteIdDashboardHeatmapsRouteImport.update({
     id: '/heatmaps',
@@ -143,12 +135,6 @@ const AuthedSlugSiteIdDashboardReplayRoute =
   AuthedSlugSiteIdDashboardReplayRouteImport.update({
     id: '/replay',
     path: '/replay',
-    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
-  } as any)
-const AuthedSlugSiteIdDashboardRevenueRoute =
-  AuthedSlugSiteIdDashboardRevenueRouteImport.update({
-    id: '/revenue',
-    path: '/revenue',
     getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
 const AuthedSlugSiteIdPlaygroundSimulationIdRoute =
@@ -174,10 +160,8 @@ export interface FileRoutesByFullPath {
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
-  '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/$slug/$siteId/heatmaps': typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   '/$slug/$siteId/replay': typeof AuthedSlugSiteIdDashboardReplayRoute
-  '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
   '/$slug/$siteId/playground/$simulationId': typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
   '/$slug/$siteId/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
@@ -196,10 +180,8 @@ export interface FileRoutesByTo {
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
-  '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/$slug/$siteId/heatmaps': typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   '/$slug/$siteId/replay': typeof AuthedSlugSiteIdDashboardReplayRoute
-  '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
   '/$slug/$siteId/playground/$simulationId': typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
 }
 export interface FileRoutesById {
@@ -221,10 +203,8 @@ export interface FileRoutesById {
   '/_authed/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/_authed/$slug/$siteId/_dashboard/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/_authed/$slug/$siteId/_dashboard/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
-  '/_authed/$slug/$siteId/_dashboard/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/_authed/$slug/$siteId/_dashboard/heatmaps': typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   '/_authed/$slug/$siteId/_dashboard/replay': typeof AuthedSlugSiteIdDashboardReplayRoute
-  '/_authed/$slug/$siteId/_dashboard/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
   '/_authed/$slug/$siteId/playground/$simulationId': typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
   '/_authed/$slug/$siteId/_dashboard/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
@@ -246,10 +226,8 @@ export interface FileRouteTypes {
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
     | '/$slug/$siteId/actors'
-    | '/$slug/$siteId/attribution'
     | '/$slug/$siteId/heatmaps'
     | '/$slug/$siteId/replay'
-    | '/$slug/$siteId/revenue'
     | '/$slug/$siteId/playground/$simulationId'
     | '/$slug/$siteId/'
   fileRoutesByTo: FileRoutesByTo
@@ -268,10 +246,8 @@ export interface FileRouteTypes {
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
     | '/$slug/$siteId/actors'
-    | '/$slug/$siteId/attribution'
     | '/$slug/$siteId/heatmaps'
     | '/$slug/$siteId/replay'
-    | '/$slug/$siteId/revenue'
     | '/$slug/$siteId/playground/$simulationId'
   id:
     | '__root__'
@@ -292,10 +268,8 @@ export interface FileRouteTypes {
     | '/_authed/$slug/$siteId/settings'
     | '/_authed/$slug/$siteId/_dashboard/activity'
     | '/_authed/$slug/$siteId/_dashboard/actors'
-    | '/_authed/$slug/$siteId/_dashboard/attribution'
     | '/_authed/$slug/$siteId/_dashboard/heatmaps'
     | '/_authed/$slug/$siteId/_dashboard/replay'
-    | '/_authed/$slug/$siteId/_dashboard/revenue'
     | '/_authed/$slug/$siteId/playground/$simulationId'
     | '/_authed/$slug/$siteId/_dashboard/'
   fileRoutesById: FileRoutesById
@@ -434,13 +408,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSlugSiteIdDashboardActorsRouteImport
       parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
-    '/_authed/$slug/$siteId/_dashboard/attribution': {
-      id: '/_authed/$slug/$siteId/_dashboard/attribution'
-      path: '/attribution'
-      fullPath: '/$slug/$siteId/attribution'
-      preLoaderRoute: typeof AuthedSlugSiteIdDashboardAttributionRouteImport
-      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
-    }
     '/_authed/$slug/$siteId/_dashboard/heatmaps': {
       id: '/_authed/$slug/$siteId/_dashboard/heatmaps'
       path: '/heatmaps'
@@ -453,13 +420,6 @@ declare module '@tanstack/react-router' {
       path: '/replay'
       fullPath: '/$slug/$siteId/replay'
       preLoaderRoute: typeof AuthedSlugSiteIdDashboardReplayRouteImport
-      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
-    }
-    '/_authed/$slug/$siteId/_dashboard/revenue': {
-      id: '/_authed/$slug/$siteId/_dashboard/revenue'
-      path: '/revenue'
-      fullPath: '/$slug/$siteId/revenue'
-      preLoaderRoute: typeof AuthedSlugSiteIdDashboardRevenueRouteImport
       parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
     '/_authed/$slug/$siteId/playground/$simulationId': {
@@ -475,10 +435,8 @@ declare module '@tanstack/react-router' {
 interface AuthedSlugSiteIdDashboardRouteChildren {
   AuthedSlugSiteIdDashboardActivityRoute: typeof AuthedSlugSiteIdDashboardActivityRoute
   AuthedSlugSiteIdDashboardActorsRoute: typeof AuthedSlugSiteIdDashboardActorsRoute
-  AuthedSlugSiteIdDashboardAttributionRoute: typeof AuthedSlugSiteIdDashboardAttributionRoute
   AuthedSlugSiteIdDashboardHeatmapsRoute: typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   AuthedSlugSiteIdDashboardReplayRoute: typeof AuthedSlugSiteIdDashboardReplayRoute
-  AuthedSlugSiteIdDashboardRevenueRoute: typeof AuthedSlugSiteIdDashboardRevenueRoute
   AuthedSlugSiteIdDashboardIndexRoute: typeof AuthedSlugSiteIdDashboardIndexRoute
 }
 
@@ -487,13 +445,9 @@ const AuthedSlugSiteIdDashboardRouteChildren: AuthedSlugSiteIdDashboardRouteChil
     AuthedSlugSiteIdDashboardActivityRoute:
       AuthedSlugSiteIdDashboardActivityRoute,
     AuthedSlugSiteIdDashboardActorsRoute: AuthedSlugSiteIdDashboardActorsRoute,
-    AuthedSlugSiteIdDashboardAttributionRoute:
-      AuthedSlugSiteIdDashboardAttributionRoute,
     AuthedSlugSiteIdDashboardHeatmapsRoute:
       AuthedSlugSiteIdDashboardHeatmapsRoute,
     AuthedSlugSiteIdDashboardReplayRoute: AuthedSlugSiteIdDashboardReplayRoute,
-    AuthedSlugSiteIdDashboardRevenueRoute:
-      AuthedSlugSiteIdDashboardRevenueRoute,
     AuthedSlugSiteIdDashboardIndexRoute: AuthedSlugSiteIdDashboardIndexRoute,
   }
 

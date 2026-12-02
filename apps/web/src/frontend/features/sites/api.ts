@@ -246,7 +246,6 @@ export type SiteSummary = {
   siteId: string
   visitors: number
   previousVisitors: number
-  mrr: { currency: string; value: number; previous: number } | null
 }
 
 export function sitesSummaryQueryOptions(slug: string) {
@@ -575,9 +574,8 @@ export type SiteSetup = {
   firstPageviewPath: string | null
   lastPageviewAt: number | null
   signups: number
-  firstIdentifyAt: number | null
-  lastIdentifyAt: number | null
-  linkedCustomers: number
+  firstSignupAt: number | null
+  lastSignupAt: number | null
 }
 
 export function siteSetupQueryOptions(slug: string, siteId: string) {
@@ -608,7 +606,7 @@ export async function simulateSiteViews(slug: string, siteId: string) {
   if (!response.ok) {
     throw new Error("Could not simulate views.")
   }
-  return requireJson<{ inserted: number; signups: number; customers: number }>(
+  return requireJson<{ inserted: number; signups: number }>(
     response,
     "inserted"
   )
@@ -948,7 +946,7 @@ export function siteOnlineQueryOptions(slug: string, siteId: string) {
   })
 }
 
-export const activityTypes = ["all", "pageviews", "signups", "revenue"] as const
+export const activityTypes = ["all", "pageviews", "signups"] as const
 
 export type ActivityType = (typeof activityTypes)[number]
 
@@ -975,18 +973,6 @@ export type ActivityItem =
       landing: string
       country: string
       firstSeenAt: number
-    }
-  | {
-      kind: "revenue"
-      id: string
-      at: number
-      movement: "new" | "expansion" | "contraction" | "churn" | "reactivation"
-      amount: number
-      mrrAfter: number
-      currency: string
-      customer: string
-      firstSource: string | null
-      firstSeenAt: number | null
     }
 
 type ActivityPage = { items: ActivityItem[]; nextBefore: number | null }

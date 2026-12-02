@@ -558,8 +558,8 @@ function ConversionsSection({
         </div>
       </div>
       <p className="text-[12px] text-muted-foreground">
-        Stripe revenue stays on Revenue and Attribution — actor conversion
-        tables count eligible journeys only.
+        Actor conversion tables use site conversion definitions and count eligible
+        journeys only.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-2">
