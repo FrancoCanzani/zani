@@ -127,6 +127,23 @@ export function HeatmapsPage() {
         description="Click density and scroll depth over a live preview of the page. Pointer clicks with reliable coordinates appear on the map."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={includeSimulated ? "secondary" : "outline"}
+              aria-pressed={includeSimulated}
+              title="Playground and Simulate data are hidden by default."
+              onClick={() =>
+                patchSearch({
+                  simulated: includeSimulated ? undefined : true,
+                  ...(includeSimulated
+                    ? { simulation_id: undefined, path: undefined }
+                    : {}),
+                })
+              }
+            >
+              {includeSimulated ? "Simulated included" : "Include simulated"}
+            </Button>
             <Select
               value={actorType || "all"}
               onValueChange={(value) =>
@@ -201,10 +218,30 @@ export function HeatmapsPage() {
             </div>
             <div className="max-h-[min(70vh,640px)] space-y-1 overflow-y-auto p-2">
               {pages.length === 0 && !pagesQuery.isLoading ? (
-                <p className="rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
-                  No click or scroll interactions in this range. Enable
-                  interaction tracking on the site SDK.
-                </p>
+                <div className="space-y-3 rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
+                  {includeSimulated ? (
+                    <p>
+                      No click or scroll interactions in this range. Run a
+                      Playground browser scenario, or enable interaction
+                      tracking on the live site.
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        No live interactions in this range. Playground traffic
+                        is hidden until you include simulated data.
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => patchSearch({ simulated: true })}
+                      >
+                        Include simulated
+                      </Button>
+                    </>
+                  )}
+                </div>
               ) : null}
               {pagesQuery.isLoading ? (
                 <p className="px-2 py-4 text-sm text-muted-foreground">
