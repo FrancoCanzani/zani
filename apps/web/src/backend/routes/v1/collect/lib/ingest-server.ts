@@ -163,7 +163,7 @@ export async function ingestServerEvent(
 
   const props = [...baseProps]
   for (const prop of identityProps) {
-    if (props.length >= 8) break
+    if (props.length >= 16) break
     if (props.some((row) => row.key === prop.key)) continue
     props.push(prop)
   }

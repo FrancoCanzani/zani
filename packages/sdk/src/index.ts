@@ -1,4 +1,5 @@
 export { createClient } from "./client"
+export type { AutoTrackFlags, AutoTrackOptions } from "./auto-track"
 export type {
   AgentIdentifyInput,
   IdentifyTraits,

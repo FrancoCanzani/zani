@@ -4,7 +4,7 @@ const namePattern = /^[a-z0-9_-]{1,32}$/
 const screenPattern = /^\d{2,5}x\d{2,5}$/
 const cityPattern = /^[\p{L}\p{N} .'-]{1,80}$/u
 const propKeyPattern = /^[a-z0-9_]{1,64}$/
-const maxPropKeys = 8
+const maxPropKeys = 16
 const maxPropValueLength = 255
 const pageviewName = "pageview"
 
@@ -69,13 +69,15 @@ export function normalizeProps(
   name: string,
   props: CollectBody["props"]
 ): NormalizedProp[] {
-  if (name === pageviewName || props === undefined) return []
+  if (props === undefined) return []
 
   const rows: NormalizedProp[] = []
   for (const [rawKey, rawValue] of Object.entries(props)) {
     if (rows.length >= maxPropKeys) break
     const key = normalizePropKey(rawKey)
     if (!key) continue
+    // Pageviews only keep compact navigation metadata.
+    if (name === pageviewName && key !== "nav") continue
     const value = normalizePropValue(rawValue)
     if (value === null) continue
     rows.push({ key, value })

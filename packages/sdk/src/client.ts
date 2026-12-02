@@ -4,6 +4,7 @@ import type {
   TouchPoint,
 } from "@zani-analytics/shared"
 
+import { installAutoTracking } from "./auto-track"
 import type {
   AgentIdentifyInput,
   IdentifyTraits,
@@ -257,12 +258,33 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
     post(collectUrl, body)
   }
 
-  const trackPage = () => {
+  let navSource = "load"
+  const trackPage = (source?: string) => {
     const next = pagePath()
     if (next === path) return
     const referrer = path ? location.origin + path : document.referrer
     path = next
-    send("pageview", referrer)
+    const from = source || navSource
+    navSource = "load"
+    const props: Record<string, string | number | boolean | undefined> = {
+      nav: from,
+    }
+    if (from === "load") {
+      try {
+        const nav = performance.getEntriesByType("navigation")[0] as
+          | PerformanceNavigationTiming
+          | undefined
+        if (nav) {
+          props.nav_type = nav.type
+          if (Number.isFinite(nav.responseStart)) {
+            props.ttfb = Math.round(nav.responseStart)
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    send("pageview", referrer, normalizeProps(props))
   }
 
   const track = (name: string, props?: PropMap) => {
@@ -389,26 +411,29 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
     const replace = history.replaceState.bind(history)
     history.pushState = function (...args: Parameters<History["pushState"]>) {
       const result = push(...args)
-      trackPage()
+      trackPage("pushstate")
       return result
     }
     history.replaceState = function (
       ...args: Parameters<History["replaceState"]>
     ) {
       const result = replace(...args)
-      trackPage()
+      trackPage("replacestate")
       return result
     }
-    addEventListener("popstate", trackPage)
-    addEventListener("hashchange", trackPage)
+    addEventListener("popstate", () => trackPage("popstate"))
+    addEventListener("hashchange", () => trackPage("hashchange"))
     captureUtms()
     recordLastTouch()
-    trackPage()
+    trackPage("load")
   }
+
+  const stopAutoTrack = installAutoTracking(track, options.autoTrack)
 
   return {
     track,
     identify,
     agent: { identify: identifyAgent },
+    stopAutoTrack,
   }
 }

@@ -47,20 +47,42 @@ function markCurrentNav() {
   }
 }
 
-function installSdk() {
+let sdkReady: Promise<void> | undefined
+
+function installSdk(): Promise<void> {
+  if (sdkReady) return sdkReady
   if (!writeKey) {
     console.warn(
       "[lumenboard] VITE_ZANI_WRITE_KEY is missing. Run `bun run --cwd apps/demo setup`."
     )
-    return
+    sdkReady = Promise.resolve()
+    return sdkReady
   }
-  if (document.querySelector(`script[data-zani-sdk="1"]`)) return
-  const script = document.createElement("script")
-  script.defer = true
-  script.src = scriptUrl
-  script.dataset.key = writeKey
-  script.dataset.zaniSdk = "1"
-  document.head.appendChild(script)
+  const existing = document.querySelector(`script[data-zani-sdk="1"]`)
+  if (existing instanceof HTMLScriptElement) {
+    sdkReady = new Promise((resolve) => {
+      if (window.zani) {
+        resolve()
+        return
+      }
+      existing.addEventListener("load", () => resolve(), { once: true })
+      existing.addEventListener("error", () => resolve(), { once: true })
+    })
+    return sdkReady
+  }
+  sdkReady = new Promise((resolve) => {
+    const script = document.createElement("script")
+    script.defer = true
+    script.src = scriptUrl
+    script.dataset.key = writeKey
+    script.dataset.zaniSdk = "1"
+    // Demo enables full automatic interaction tracking for Playground validation.
+    script.dataset.interactions = "all"
+    script.addEventListener("load", () => resolve(), { once: true })
+    script.addEventListener("error", () => resolve(), { once: true })
+    document.head.appendChild(script)
+  })
+  return sdkReady
 }
 
 function wireCtas() {
@@ -193,6 +215,8 @@ function wireSignup() {
 
     window.zani?.identify(`user_${email}`, { email })
     track("signup_completed", { plan })
+    // Explicit app-level success — auto form tracking never infers this alone.
+    track("form_success", { form: "signup-form", confirmed: true, plan })
     if (status) {
       status.className = "banner banner-ok"
       status.hidden = false
@@ -205,8 +229,11 @@ function wireSignup() {
 
 function wireLabFailures() {
   if (document.body.dataset.page === "js-error") {
-    queueMicrotask(() => {
-      throw new Error("Deterministic Lumenboard demo JS error")
+    // Throw after the SDK script installs error listeners.
+    void installSdk().then(() => {
+      setTimeout(() => {
+        throw new Error("Deterministic Lumenboard demo JS error")
+      }, 50)
     })
   }
 
@@ -238,7 +265,7 @@ function wireDownload() {
   })
 }
 
-installSdk()
+void installSdk()
 markCurrentNav()
 wireCtas()
 wireDropdowns()

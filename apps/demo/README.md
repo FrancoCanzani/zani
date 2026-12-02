@@ -45,6 +45,8 @@ VITE_ZANI_SITE_ID=...
 
 Collect origin checks require the Zani site domain to be exactly `localhost` when browsing `http://localhost:5180`.
 
+The demo loads the SDK with `data-interactions="all"` so automatic clicks, outbound links, scroll, forms, downloads, errors, and vitals are recorded alongside custom events.
+
 Simulation IDs are injected by the Playwright runner (trusted active-simulation check on the Worker). The demo does not fabricate D1 events.
 
 ## Pages

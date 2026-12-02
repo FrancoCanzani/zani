@@ -1,10 +1,12 @@
+import type { EventPropValue } from "@zani-analytics/shared"
+
 import type { PropMap } from "./types"
 
 export const namePattern = /^[a-z0-9_-]{1,32}$/
 export const propKeyPattern = /^[a-z0-9_]{1,64}$/
 export const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-export const maxPropKeys = 8
+export const maxPropKeys = 16
 export const maxPropValueLength = 255
 export const aidKey = "zani_aid"
 export const sidKey = "zani_sid"
@@ -56,6 +58,7 @@ export function normalizeProps(input: unknown): PropMap | undefined {
   let count = 0
   for (const [rawKey, rawValue] of Object.entries(input)) {
     if (count >= maxPropKeys) break
+    if (rawValue === undefined) continue
     const keyName = String(rawKey).trim().toLowerCase()
     if (!propKeyPattern.test(keyName)) continue
     if (rawValue === null) {
@@ -89,6 +92,17 @@ export function normalizeProps(input: unknown): PropMap | undefined {
     count += 1
   }
   return count > 0 ? props : undefined
+}
+
+export function compactProps(
+  input: Record<string, EventPropValue | undefined>
+): PropMap {
+  const props: PropMap = {}
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined) continue
+    props[key] = value
+  }
+  return props
 }
 
 export function readUtm(name: string): string {

@@ -192,7 +192,7 @@ export const post = new Hono<AppEnv>().post(
 
     const mergedProps = [...props]
     for (const prop of identityProps) {
-      if (mergedProps.length >= 8) break
+      if (mergedProps.length >= 16) break
       if (mergedProps.some((row) => row.key === prop.key)) continue
       mergedProps.push(prop)
     }
