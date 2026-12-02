@@ -108,11 +108,23 @@ export const post = new Hono<AppEnv>().post(
       return c.json({ error: "unauthorized" as const }, 401)
     }
 
-    if (!originAllowed(originHost(c.req.header("origin")), matched.domain)) {
+    const body = c.req.valid("json")
+    const simulationId = await resolveAcceptedSimulationId(
+      db,
+      matched.id,
+      body.simulationId
+    )
+    // Playground Browser Run hits collect from the current tunnel/host; do not
+    // force site.domain to match while an active simulation is driving traffic.
+    const playgroundOriginBypass =
+      c.env.ENVIRONMENT === "development" && simulationId !== ""
+    if (
+      !playgroundOriginBypass &&
+      !originAllowed(originHost(c.req.header("origin")), matched.domain)
+    ) {
       return c.json({ error: "origin" as const, domain: matched.domain }, 403)
     }
 
-    const body = c.req.valid("json")
     const userAgent = c.req.header("user-agent") ?? ""
     const now = Date.now()
 
@@ -196,12 +208,6 @@ export const post = new Hono<AppEnv>().post(
       if (mergedProps.some((row) => row.key === prop.key)) continue
       mergedProps.push(prop)
     }
-
-    const simulationId = await resolveAcceptedSimulationId(
-      db,
-      matched.id,
-      body.simulationId
-    )
 
     await db.insert(event).values({
       id: eventId,

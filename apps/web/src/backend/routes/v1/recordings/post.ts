@@ -9,7 +9,6 @@ import {
 import { createDb } from "../../../lib/db"
 import { newId, nowMs } from "../../../lib/utils"
 import type { AppEnv } from "../../../types"
-import { resolveAcceptedSimulationId } from "../collect/lib/resolve-simulation"
 
 import {
   enrichFromAnalyticsSession,
@@ -34,7 +33,12 @@ export const post = new Hono<AppEnv>().post(
     const resolved = await resolveSiteFromWriteKey(
       db,
       writeKey,
-      c.req.header("origin")
+      c.req.header("origin"),
+      {
+        environment: c.env.ENVIRONMENT,
+        simulationId:
+          body.action === "start" ? body.simulationId : undefined,
+      }
     )
     if ("error" in resolved) {
       if (resolved.error === "origin") {
@@ -72,11 +76,7 @@ export const post = new Hono<AppEnv>().post(
         return c.json({ error: "not_replayable" as const }, 400)
       }
 
-      const simulationId = await resolveAcceptedSimulationId(
-        db,
-        matched.id,
-        body.simulationId
-      )
+      const simulationId = resolved.simulationId
 
       const actorType =
         sessionMeta?.actorType ||

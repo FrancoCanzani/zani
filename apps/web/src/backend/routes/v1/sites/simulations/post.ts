@@ -4,7 +4,6 @@ import { Hono } from "hono"
 
 import { siteSimulation } from "../../../../db/schema"
 import { createDb } from "../../../../lib/db"
-import { sha256Hex } from "../../../../lib/utils"
 import { requireSession } from "../../../../middleware/session"
 import { requireWorkspaceMember } from "../../../../middleware/workspace"
 import type { AppEnv } from "../../../../types"
@@ -19,6 +18,7 @@ import {
 } from "../lib/simulations/execute"
 import { createSimulationBodySchema } from "../lib/simulations/schema"
 import { serializeSimulation } from "../lib/simulations/serialize"
+import { resolvePlaygroundWriteKey } from "../lib/simulations/write-key"
 import { DEMO_PREFIX } from "../../../playground-demo"
 
 export const post = new Hono<AppEnv>()
@@ -51,23 +51,20 @@ export const post = new Hono<AppEnv>()
         return c.json({ error: "unknown_scenario" as const }, 400)
       }
 
-      let writeKey: string | null = null
-      if (body.writeKey) {
-        const hash = await sha256Hex(body.writeKey)
-        if (hash !== matched.writeKeyHash) {
-          return c.json({ error: "invalid_write_key" as const }, 400)
-        }
-        writeKey = body.writeKey
-      }
+      const isBrowserMode =
+        scenario.mode === "human" || scenario.mode === "browser_agent"
+      const writeKey = isBrowserMode
+        ? await resolvePlaygroundWriteKey(db, matched, body.writeKey)
+        : null
 
       const requestOrigin = new URL(c.req.url).origin
       const defaultBaseUrl = `${requestOrigin}${DEMO_PREFIX}`
       const created = await createSimulationRecord(db, matched, {
         scenario,
-        runs: body.runs,
-        speedMs: body.speedMs,
+        runs: body.runs ?? 1,
+        speedMs: body.speedMs ?? 250,
         baseUrl: body.baseUrl?.trim() || defaultBaseUrl,
-        preferLocalRunner: body.preferLocalRunner,
+        preferLocalRunner: body.preferLocalRunner === true,
       })
 
       if (!created.needsRunner && created.isBrowserMode) {
@@ -109,6 +106,7 @@ export const post = new Hono<AppEnv>()
             siteDomain: matched.domain,
           }),
           baseUrl: created.baseUrl,
+          writeKey: writeKey ?? undefined,
         },
         201
       )
@@ -156,11 +154,16 @@ export const post = new Hono<AppEnv>()
       }
 
       const requestOrigin = new URL(c.req.url).origin
+      const isBrowserMode =
+        scenario.mode === "human" || scenario.mode === "browser_agent"
+      const writeKey = isBrowserMode
+        ? await resolvePlaygroundWriteKey(db, matched, undefined)
+        : null
       const created = await createSimulationRecord(db, matched, {
         scenario,
         runs: previous.runs,
         speedMs: previous.speedMs,
-        baseUrl: previous.baseUrl || `${requestOrigin}${DEMO_PREFIX}`,
+        baseUrl: `${requestOrigin}${DEMO_PREFIX}`,
         preferLocalRunner: false,
       })
 
@@ -175,7 +178,7 @@ export const post = new Hono<AppEnv>()
             {
               baseUrl: created.baseUrl,
               apiOrigin: requestOrigin,
-              writeKey: null,
+              writeKey,
             }
           ).catch((error: unknown) => {
             console.error("playground browser simulation failed", error)
@@ -204,6 +207,7 @@ export const post = new Hono<AppEnv>()
           }),
           baseUrl: created.baseUrl,
           previousSimulationId: previous.id,
+          writeKey: writeKey ?? undefined,
         },
         201
       )

@@ -795,6 +795,7 @@ export async function startPlaygroundSimulation(
   return requireJson<{
     simulation: PlaygroundSimulation
     baseUrl: string
+    writeKey?: string
   }>(response, "simulation")
 }
 
@@ -861,6 +862,7 @@ export async function rerunPlaygroundSimulation(
     simulation: PlaygroundSimulation
     baseUrl: string
     previousSimulationId: string
+    writeKey?: string
   }>(response, "simulation")
 }
 

@@ -26,28 +26,11 @@ bun run --cwd apps/web dev
 
 `apps/web` launches Vite through Node and prep-builds the embedded Lumenboard demo into `public/__playground__/demo`.
 
-Open a site whose **domain matches the browser Origin host** (`localhost` for local, or the tunnel hostname). Playground → Start. Browser scenarios open Live View on the detail page.
-
-Default target URL is `http://localhost:5173/__playground__/demo` (same origin as Zani). That works with Cloudflare quick tunnels without a second process.
-
-Optional: still run the standalone demo on `:5180` and point base URL there.
-
-```bash
-bun run --cwd apps/demo setup   # site domain must be localhost
-bun run demo                    # http://localhost:5180
-```
-
-Pass a remembered write key from the dashboard session when starting so Browser Run can inject `/script.js` if the demo build was not pre-keyed.
+Open any site → Playground → pick a scenario → **Run scenario**. Browser modes open the detail page and drive the embedded demo on this origin. Write keys and collect Origin checks are handled for the active run — no domain sync, demo URL, or local runner.
 
 ### Worker modes (crawler / server)
 
-Start from the UI. No extra process. Requires `ENVIRONMENT=development`.
-
-### Browser modes via local CLI (optional)
-
-1. Start a simulation with **Use local Playwright CLI**.
-2. Copy the runner command.
-3. Run it in another terminal after `bun run --cwd apps/playground install:browsers`.
+Same one-click path. Requires `ENVIRONMENT=development`.
 
 ## Scenarios
 

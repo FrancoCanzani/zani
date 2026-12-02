@@ -11,6 +11,7 @@ import { Badge } from "@components/ui/badge"
 import { Button } from "@components/ui/button"
 import { formatRelative } from "@lib/utils"
 
+import { rememberWriteKey } from "../lib/write-key"
 import {
   playgroundSimulationQueryOptions,
   rerunPlaygroundSimulation,
@@ -160,6 +161,9 @@ export function PlaygroundDetailPage() {
   const rerun = useMutation({
     mutationFn: () => rerunPlaygroundSimulation(slug, siteId, simulationId),
     onSuccess: async (result) => {
+      if (result.writeKey) {
+        rememberWriteKey(result.simulation.siteId, result.writeKey)
+      }
       toast.success("Started a new run")
       await queryClient.invalidateQueries({
         queryKey: ["playground-simulations", slug, siteId],
