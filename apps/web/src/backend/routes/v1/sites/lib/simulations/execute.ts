@@ -228,7 +228,12 @@ export async function executeWorkerSimulation(
             await sleep(Math.max(0, action.ms))
             break
           case "abandon":
-            errors.push(action.note || "abandoned")
+            diagnostics.push({
+              stage: "scenario_execution",
+              level: "info",
+              message: action.note || "abandoned",
+              at: Date.now(),
+            })
             break
           case "http_get": {
             const result = await runHttpGet(baseUrl, action.path, action.userAgent)

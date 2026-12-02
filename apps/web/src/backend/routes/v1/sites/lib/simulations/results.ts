@@ -165,23 +165,32 @@ export async function buildSimulationResult(
     })
   }
   if (scenario?.expected.actorType) {
-    const actual = dominantActor?.actorType ?? ""
+    const seen = actorRows
+      .filter((row) => Number(row.events) > 0)
+      .map((row) => row.actorType)
+    const ok = seen.includes(scenario.expected.actorType)
     checks.push({
       name: "actorType",
       expected: scenario.expected.actorType,
-      actual: actual || "none",
-      verdict: actual === scenario.expected.actorType ? "passed" : "failed",
+      actual: ok
+        ? scenario.expected.actorType
+        : seen.join(", ") || "none",
+      verdict: ok ? "passed" : "failed",
     })
   }
   if (scenario?.expected.actorProvider) {
-    const actual = dominantActor?.actorProvider ?? ""
+    const providers = actorRows
+      .filter((row) => Number(row.events) > 0)
+      .map((row) => row.actorProvider || "")
+    const matched =
+      providers.find((value) =>
+        providerMatches(value, scenario.expected.actorProvider || "")
+      ) || ""
     checks.push({
       name: "actorProvider",
       expected: scenario.expected.actorProvider,
-      actual: actual || "none",
-      verdict: providerMatches(actual, scenario.expected.actorProvider)
-        ? "passed"
-        : "failed",
+      actual: matched || providers.filter(Boolean).join(", ") || "none",
+      verdict: matched ? "passed" : "failed",
     })
   }
   if (conversionEvent) {

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumenboard — Roadmaps teams actually follow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body data-page="home">
+    <header class="site-header">
+      <div class="shell nav">
+        <a class="brand" href="/" data-testid="brand-home"><span class="brand-mark" aria-hidden="true"></span>Lumenboard</a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/" data-nav data-testid="nav-home">Home</a>
+          <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
+          <a href="/docs/" data-nav data-testid="nav-docs">Docs</a>
+          <a href="/about" data-nav data-testid="nav-about">About</a>
+          <a href="/contact" data-nav data-testid="nav-contact">Contact</a>
+          <div class="dropdown" data-dropdown>
+            <button type="button" class="button button-secondary" data-dropdown-trigger data-testid="nav-resources" aria-expanded="false">Resources</button>
+            <div class="dropdown-menu" role="menu">
+              <a href="/docs/getting-started.html" data-testid="menu-getting-started">Getting started</a>
+              <a href="/lab/" data-testid="menu-lab">QA lab</a>
+              <a href="/assets/lumenboard-onepager.txt" download data-download data-testid="menu-download">Download one-pager</a>
+            </div>
+          </div>
+          <a class="button" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="shell hero">
+        <div>
+          <p class="pill">Project clarity for product teams</p>
+          <h1>Ship the roadmap your customers can feel.</h1>
+          <p class="lede">Lumenboard turns scattered initiatives into a living plan with owners, outcomes, and the context agents need to help—not invent.</p>
+          <div class="hero-actions">
+            <a class="button" href="/signup" data-testid="hero-cta-signup" data-track="cta_clicked" data-track-source="hero_primary">Start free trial</a>
+            <a class="button button-secondary" href="/pricing" data-testid="hero-cta-pricing" data-track="cta_clicked" data-track-source="hero_secondary">See pricing</a>
+          </div>
+        </div>
+        <aside class="hero-panel" aria-label="Product preview">
+          <div>
+            <p class="muted" style="color: rgba(255,255,255,0.72); margin:0">This week</p>
+            <strong>Activation sprint</strong>
+          </div>
+          <p style="margin:0; line-height:1.5; color: rgba(255,255,255,0.86)">3 outcomes linked · 12 tasks unblocked · 1 agent brief ready for review</p>
+        </aside>
+      </section>
+
+      <section class="shell section" id="features">
+        <h2>Built for humans and agents</h2>
+        <p class="lede">Everything on this site is real markup with stable test hooks so Zani Playground can exercise the full collection pipeline.</p>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Outcome maps</h3>
+            <p class="muted">Connect initiatives to customer outcomes without another spreadsheet ritual.</p>
+          </article>
+          <article class="card">
+            <h3>Agent-ready briefs</h3>
+            <p class="muted">Export structured context your browser agents can act on safely.</p>
+          </article>
+          <article class="card">
+            <h3>Signal-friendly analytics</h3>
+            <p class="muted">Instrumented with the real Zani SDK—pageviews, custom events, identity.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="shell section">
+        <h2>How teams use it</h2>
+        <div class="tabs" data-tabs>
+          <div class="tabs">
+            <button type="button" class="tab" data-tab="pm" aria-selected="true" data-testid="tab-pm">Product</button>
+            <button type="button" class="tab" data-tab="eng" aria-selected="false" data-testid="tab-eng">Engineering</button>
+            <button type="button" class="tab" data-tab="ops" aria-selected="false" data-testid="tab-ops">Ops</button>
+          </div>
+          <div class="card" data-tab-panel="pm">
+            <p>Prioritize by outcome impact, not loudest stakeholder. Track dependencies without drowning in status theater.</p>
+          </div>
+          <div class="card" data-tab-panel="eng" hidden>
+            <p>Pull crisp briefs into your sprint tools. Keep architecture decisions next to the roadmap item they protect.</p>
+          </div>
+          <div class="card" data-tab-panel="ops" hidden>
+            <p>See launch readiness across marketing, support, and success with one shared checklist.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="shell section">
+        <h2>Stories from the field</h2>
+        <div class="scroll-story" data-testid="home-scroll-story">
+          <p>Northwind reduced planning meetings by 40% after moving quarterly bets into Lumenboard.</p>
+          <p>Harbor Labs uses agent briefs to draft release notes without leaking unfinished experiments.</p>
+          <p>Cedar Health keeps regulatory milestones visible beside customer outcomes.</p>
+          <p>Keep scrolling—this region is intentionally scrollable for interaction coverage.</p>
+          <p>Playwright can assert content here while Zani records the surrounding pageview journey.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-grid">
+        <div>
+          <strong>Lumenboard</strong>
+          <p class="muted">A fictional SaaS used as Zani’s instrumented demo environment. Not the Zani product UI.</p>
+        </div>
+        <div>
+          <p><a href="/docs/">Documentation</a></p>
+          <p><a href="/lab/" data-testid="footer-lab">QA lab</a></p>
+        </div>
+        <div>
+          <p><a href="/signup">Start free</a></p>
+          <p><a href="/contact">Contact</a></p>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

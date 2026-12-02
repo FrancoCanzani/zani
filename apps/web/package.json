@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node ./node_modules/vite/bin/vite.js",
     "build:sdk": "bun run --cwd ../../packages/sdk build",
     "build": "bun run build:sdk && vite build",
     "preview": "bun run build && vite preview",
@@ -55,7 +55,7 @@
     "@zani-analytics/shared": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.52.1",
+    "@cloudflare/vite-plugin": "1.60.2",
     "@eslint/js": "^10",
     "@tailwindcss/vite": "^4",
     "@tanstack/devtools-vite": "^0.8.5",

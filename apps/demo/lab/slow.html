@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Slow page — Lumenboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body data-page="slow">
+    <header class="site-header">
+      <div class="shell nav">
+        <a class="brand" href="/" data-testid="brand-home"><span class="brand-mark" aria-hidden="true"></span>Lumenboard</a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/" data-nav data-testid="nav-home">Home</a>
+          <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
+          <a href="/docs/" data-nav data-testid="nav-docs">Docs</a>
+          <a href="/about" data-nav data-testid="nav-about">About</a>
+          <a href="/contact" data-nav data-testid="nav-contact">Contact</a>
+          <a class="button" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+        </nav>
+      </div>
+    </header>
+    <main class="shell section">
+      <h1>Slow resource fixture</h1>
+      <p class="lede">Dev middleware delays this response ~2.2s before serving.</p>
+    </main>
+    <footer class="site-footer"><div class="shell"><p class="muted">Lumenboard demo · instrumented for Zani Playground</p></div></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

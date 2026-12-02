@@ -12,6 +12,7 @@ import type {
   ZaniPublicApi,
 } from "./types"
 import {
+  agentKey,
   aidKey,
   browserSessionTimeoutMs,
   ftKey,
@@ -140,6 +141,33 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
   }
   let warnedOrigin = false
   const anonymousId = loadAnonymousId()
+  type AgentSession = {
+    type: "agent"
+    provider?: string
+    agent?: string
+    runtime?: string
+    taskId?: string
+  }
+  const readAgentSession = (): AgentSession | undefined => {
+    try {
+      const raw = sessionStorage.getItem(agentKey)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as AgentSession
+      if (!parsed || parsed.type !== "agent") return
+      return parsed
+    } catch {
+      return
+    }
+  }
+  let agentSession = readAgentSession()
+  const writeAgentSession = (value: AgentSession) => {
+    agentSession = value
+    try {
+      sessionStorage.setItem(agentKey, JSON.stringify(value))
+    } catch {
+      // ignore quota / private mode
+    }
+  }
 
   const currentSessionId = () => loadBrowserSessionId()
 
@@ -225,6 +253,7 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
     if (identity?.userId) body.userId = identity.userId
     if (identity?.email) body.email = identity.email
     if (props) body.props = props
+    if (agentSession) body.actor = agentSession
     post(collectUrl, body)
   }
 
@@ -262,6 +291,14 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
       typeof input.taskId === "string" ? input.taskId.trim().slice(0, 128) : ""
     if (!provider && !agent) return
     if (!path) path = pagePath()
+    const actor = {
+      type: "agent" as const,
+      provider: provider || undefined,
+      agent: agent || undefined,
+      runtime: runtime || undefined,
+      taskId: taskId || undefined,
+    }
+    writeAgentSession(actor)
     const props = normalizeProps({
       ...(agent ? { agent } : {}),
       ...(runtime ? { runtime } : {}),
@@ -272,13 +309,7 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
       path: path || pagePath(),
       referrer: document.referrer || "",
       screen: screenSize(),
-      actor: {
-        type: "agent",
-        provider: provider || undefined,
-        agent: agent || undefined,
-        runtime: runtime || undefined,
-        taskId: taskId || undefined,
-      },
+      actor,
       anonymousId: anonymousId || undefined,
       sessionId: currentSessionId() || undefined,
       props,

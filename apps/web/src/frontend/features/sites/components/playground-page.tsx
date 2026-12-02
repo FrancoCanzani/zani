@@ -77,7 +77,9 @@ export function PlaygroundPage() {
   const [scenarioId, setScenarioId] = useState("")
   const [runs, setRuns] = useState("1")
   const [speedMs, setSpeedMs] = useState("250")
-  const [baseUrl, setBaseUrl] = useState("")
+  const demoDefaultBaseUrl =
+    site?.domain === "localhost" ? "http://localhost:5180" : ""
+  const [baseUrl, setBaseUrl] = useState(demoDefaultBaseUrl)
   const [lastRunner, setLastRunner] = useState<{
     command: string
     simulationId: string
@@ -95,7 +97,9 @@ export function PlaygroundPage() {
         scenarioId: effectiveScenarioId,
         runs: Math.max(1, Number(runs) || 1),
         speedMs: Math.max(0, Number(speedMs) || 0),
-        baseUrl: baseUrl.trim() || undefined,
+        baseUrl:
+          baseUrl.trim() ||
+          (site?.domain === "localhost" ? "http://localhost:5180" : undefined),
       }),
     onSuccess: async (result) => {
       toast.success(`Started ${result.simulation.scenarioName}`)
@@ -207,14 +211,23 @@ export function PlaygroundPage() {
               </Field>
             </div>
             <Field>
-              <FieldLabel>Base URL override</FieldLabel>
+              <FieldLabel>Target website base URL</FieldLabel>
               <Input
                 value={baseUrl}
                 onChange={(event) => setBaseUrl(event.target.value)}
                 placeholder={
-                  site ? `https://${site.domain}` : "https://example.com"
+                  site?.domain === "localhost"
+                    ? "http://localhost:5180"
+                    : site
+                      ? `https://${site.domain}`
+                      : "http://localhost:5180"
                 }
               />
+              <p className="text-xs text-muted-foreground">
+                Use the Lumenboard demo at{" "}
+                <code>http://localhost:5180</code> with a site whose domain is{" "}
+                <code>localhost</code>.
+              </p>
             </Field>
           </FieldGroup>
           <Button

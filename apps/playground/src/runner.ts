@@ -186,6 +186,18 @@ async function sdkPresent(page: Page) {
   })
 }
 
+async function waitForSdk(page: Page) {
+  try {
+    await page.waitForFunction(
+      () => Boolean((window as unknown as { zani?: unknown }).zani),
+      { timeout: 5_000 }
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function runBrowserSimulation(input: {
   apiBase: string
   siteId: string
@@ -227,10 +239,11 @@ export async function runBrowserSimulation(input: {
 
   const browser = await chromium.launch({ headless: !input.headed })
   const context = await browser.newContext({
+    // Headless Chromium's default UA classifies as bot; use a stable desktop Chrome UA for humans.
     userAgent:
       claim.simulation.mode === "browser_agent"
         ? "ZaniPlaygroundAgent/1.0"
-        : undefined,
+        : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   })
   const page = await context.newPage()
   await prepareCollectRouting(page, input.simulationId, input.collectRewrite)
@@ -293,7 +306,8 @@ export async function runBrowserSimulation(input: {
               const url = new URL(action.path, origin).toString()
               await page.goto(url, { waitUntil: "domcontentloaded" })
               pagesVisited.push(action.path)
-              if (!(await sdkPresent(page))) {
+              const ready = await waitForSdk(page)
+              if (!ready) {
                 diagnostics.push({
                   stage: "sdk_initialization",
                   level: "warning",
@@ -301,8 +315,9 @@ export async function runBrowserSimulation(input: {
                   at: Date.now(),
                 })
               }
-              if (claim.simulation.mode === "browser_agent") {
+              if (claim.simulation.mode === "browser_agent" && ready) {
                 await identifyBrowserAgent(page, taskId)
+                await page.waitForTimeout(150)
               }
               break
             }
@@ -337,7 +352,6 @@ export async function runBrowserSimulation(input: {
               await page.locator(action.selector).press("Enter")
               break
             case "abandon":
-              errors.push(action.note || "abandoned")
               diagnostics.push({
                 stage: "scenario_execution",
                 level: "info",

@@ -22,20 +22,30 @@ bun install
 bun run --filter @zani-analytics/playground build
 bun run db:migrate:dev
 bun run --cwd apps/playground install:browsers
-bun run dev
+bun run --cwd apps/web dev
 ```
 
-Open a site dashboard → **Playground** (dev only).
+`apps/web` launches Vite through Node. Invoking Vite under Bun currently fails inside the Cloudflare Vite plugin (`Missing field moduleType`).
+
+In a second terminal, start the instrumented Lumenboard demo:
+
+```bash
+bun run --cwd apps/demo setup   # site domain must be localhost
+bun run demo                    # http://localhost:5180
+```
+
+Open the `localhost` site dashboard → **Playground** (dev only). Set base URL to `http://localhost:5180`.
 
 ### Worker modes (crawler / server)
 
 Start from the UI. No extra process. Requires `ENVIRONMENT=development`.
+Crawler HTTP probes use the simulation base URL (demo on `:5180`).
 
 ### Browser modes (human / browser_agent)
 
-1. Start a simulation in the UI.
+1. Start a simulation in the UI (base URL `http://localhost:5180`).
 2. Copy the runner command.
-3. Run it in another terminal (site must be reachable and serve the Zani SDK).
+3. Run it in another terminal.
 
 ```bash
 bun run --cwd apps/playground start -- \
@@ -43,11 +53,11 @@ bun run --cwd apps/playground start -- \
   --site=<siteId> \
   --simulation=<simulationId> \
   --token=<runnerToken> \
-  --base-url=https://your-site.example \
+  --base-url=http://localhost:5180 \
   --collect-rewrite=http://localhost:5173/api/v1/collect
 ```
 
-`--collect-rewrite` points collect POSTs at your local Worker when the live site’s script targets another host.
+`--collect-rewrite` keeps collect POSTs on the local Worker while the demo loads `/script.js` from Zani.
 
 ## Scenarios
 

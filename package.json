@@ -6,6 +6,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "turbo run dev --filter=@zani-analytics/web",
+    "demo": "turbo run dev --filter=@zani-analytics/demo",
     "build": "turbo run build",
     "build:sdk": "turbo run build --filter=@zani-analytics/sdk",
     "build:web": "turbo run build --filter=@zani-analytics/web",

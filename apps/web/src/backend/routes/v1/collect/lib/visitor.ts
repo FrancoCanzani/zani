@@ -28,7 +28,7 @@ export async function upsertVisitor(
     email?: string
   }
 ) {
-  const [existing] = await db
+  let [existing] = await db
     .select()
     .from(visitor)
     .where(
@@ -44,18 +44,34 @@ export async function upsertVisitor(
   const identifying = Boolean(userId || email)
 
   if (!existing) {
-    await db.insert(visitor).values({
-      id: newId(),
-      siteId: input.siteId,
-      anonymousId: input.anonymousId,
-      userId,
-      email,
-      ...input.firstTouch,
-      firstSeenAt: input.now,
-      lastSeenAt: input.now,
-      identifiedAt: identifying ? input.now : null,
-    })
-    return
+    try {
+      await db.insert(visitor).values({
+        id: newId(),
+        siteId: input.siteId,
+        anonymousId: input.anonymousId,
+        userId,
+        email,
+        ...input.firstTouch,
+        firstSeenAt: input.now,
+        lastSeenAt: input.now,
+        identifiedAt: identifying ? input.now : null,
+      })
+      return
+    } catch {
+      // Concurrent first-touch inserts race on visitor_site_anonymous_idx.
+      const [raced] = await db
+        .select()
+        .from(visitor)
+        .where(
+          and(
+            eq(visitor.siteId, input.siteId),
+            eq(visitor.anonymousId, input.anonymousId)
+          )
+        )
+        .limit(1)
+      if (!raced) throw new Error("visitor upsert race missed existing row")
+      existing = raced
+    }
   }
 
   const patch: {

@@ -11,6 +11,7 @@ export const sidKey = "zani_sid"
 export const sidAtKey = "zani_sid_at"
 export const ftKey = "zani_ft"
 export const ltKey = "zani_lt"
+export const agentKey = "zani_agent"
 export const browserSessionTimeoutMs = 30 * 60 * 1000
 
 export function pagePath(): string {

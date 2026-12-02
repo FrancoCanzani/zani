@@ -40,3 +40,4 @@ dist-ssr
 
 # typescript
 *.tsbuildinfo
+apps/demo/.env
