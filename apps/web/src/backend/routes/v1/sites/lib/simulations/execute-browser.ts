@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm"
 import { launch, type Page } from "@cloudflare/playwright"
 import {
-  resolveScenarioUrl,
   type ScenarioAction,
   type ScenarioDefinition,
   type SimulationDiagnostic,
@@ -11,6 +10,7 @@ import { site, siteSimulation } from "../../../../../db/schema"
 import type { createDb } from "../../../../../lib/db"
 
 import { buildSimulationResult } from "./results"
+import { resolveScenarioUrl } from "./url"
 
 type Db = ReturnType<typeof createDb>
 type SiteRow = typeof site.$inferSelect

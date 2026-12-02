@@ -1,10 +1,15 @@
 import {
-  resolveScenarioUrl,
   type ScenarioAction,
   type ScenarioDefinition,
   type SimulationDiagnostic,
   type SimulationMode,
 } from "@zani-analytics/playground"
+
+function resolveScenarioUrl(baseUrl: string, path: string): URL {
+  const base = new URL(baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`)
+  const relative = path.replace(/^\//, "")
+  return new URL(relative, base)
+}
 import { chromium, type Page } from "playwright"
 
 type RunnerClaim = {

@@ -1,12 +1,13 @@
 import { and, eq } from "drizzle-orm"
 
 import {
-  resolveScenarioUrl,
   scenarioById,
   type ScenarioAction,
   type ScenarioDefinition,
   type SimulationDiagnostic,
 } from "@zani-analytics/playground"
+
+import { resolveScenarioUrl } from "./url"
 
 import { site, siteSimulation } from "../../../../../db/schema"
 import type { createDb } from "../../../../../lib/db"
