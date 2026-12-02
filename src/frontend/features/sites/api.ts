@@ -23,6 +23,7 @@ export type Site = {
   domain: string
   createdAt: number
   revokedAt: number | null
+  hasServerKey?: boolean
 }
 
 export function matchSite(sites: Site[], key: string) {
@@ -169,7 +170,46 @@ export async function createSite(
   if (!response.ok) {
     throw new Error("Could not add the site.")
   }
-  return requireJson<{ site: Site; writeKey: string }>(response, "site")
+  return requireJson<{ site: Site; writeKey: string; serverKey: string }>(
+    response,
+    "site"
+  )
+}
+
+export async function replaceServerKey(slug: string, siteId: string) {
+  const response = await api.workspaces[":slug"].sites[":siteId"][
+    "server-key"
+  ].$post({
+    param: { slug, siteId },
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot replace this server key.")
+  }
+  if (response.status === 409) {
+    throw new Error("This site is revoked.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not replace the server key.")
+  }
+  return requireJson<{ site: Site; serverKey: string }>(response, "serverKey")
+}
+
+export async function revokeServerKey(slug: string, siteId: string) {
+  const response = await api.workspaces[":slug"].sites[":siteId"][
+    "server-key"
+  ].$delete({
+    param: { slug, siteId },
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot revoke this server key.")
+  }
+  if (response.status === 409) {
+    throw new Error("This site is revoked.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not revoke the server key.")
+  }
+  return requireJson<{ site: Site }>(response, "site")
 }
 
 export async function replaceWriteKey(slug: string, siteId: string) {

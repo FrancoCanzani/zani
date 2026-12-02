@@ -33,6 +33,15 @@ export const collectBodySchema = z.object({
   firstUtmCampaign: z.string().trim().max(80).optional(),
   firstUtmContent: z.string().trim().max(80).optional(),
   firstUtmTerm: z.string().trim().max(80).optional(),
+  actor: z
+    .object({
+      type: z.enum(["human", "agent", "crawler", "bot", "unknown"]).optional(),
+      provider: z.string().trim().max(64).optional(),
+      agent: z.string().trim().max(128).optional(),
+      runtime: z.string().trim().max(64).optional(),
+      taskId: z.string().trim().max(128).optional(),
+    })
+    .optional(),
 })
 
 export type CollectBody = z.infer<typeof collectBodySchema>

@@ -46,12 +46,14 @@ export const post = new Hono<AppEnv>()
       const body = c.req.valid("json")
       const db = createDb(c.env)
       const writeKey = randomToken()
+      const serverKey = randomToken()
       const created = {
         id: newId(),
         workspaceId: current.workspace.id,
         name: body.name,
         domain: body.domain,
         writeKeyHash: await sha256Hex(writeKey),
+        serverKeyHash: await sha256Hex(serverKey),
         createdAt: nowMs(),
         revokedAt: null,
       }
@@ -60,8 +62,12 @@ export const post = new Hono<AppEnv>()
 
       return c.json(
         {
-          site: serializeSite(created),
+          site: serializeSite({
+            ...created,
+            hasServerKey: true,
+          }),
           writeKey,
+          serverKey,
         },
         201
       )
@@ -136,6 +142,46 @@ export const post = new Hono<AppEnv>()
         {
           site: serializeSite(existing),
           writeKey,
+        },
+        200
+      )
+    }
+  )
+  .post(
+    "/:siteId/server-key",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const role = parseWorkspaceRole(current.membership.role)
+      if (!role || !canManageBusiness(role)) {
+        return c.json({ error: "forbidden" as const }, 403)
+      }
+
+      const db = createDb(c.env)
+      const existing = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!existing) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+      if (existing.revokedAt !== null) {
+        return c.json({ error: "revoked" as const }, 409)
+      }
+
+      const serverKey = randomToken()
+      const serverKeyHash = await sha256Hex(serverKey)
+      await db
+        .update(site)
+        .set({ serverKeyHash })
+        .where(eq(site.id, existing.id))
+
+      return c.json(
+        {
+          site: serializeSite({ ...existing, hasServerKey: true }),
+          serverKey,
         },
         200
       )

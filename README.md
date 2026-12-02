@@ -49,9 +49,11 @@ Paste the install snippet before `</body>`. The script:
 
 - Sends pageviews (and SPA navigations) to `/api/v1/collect`
 - Persists an anonymous id + first-touch (landing, referrer, UTMs) in `localStorage`
-- Exposes `zani.track(name, props?)` and `zani.identify(userId, { email }?)`
+- Exposes `zani.track(name, props?)`, `zani.identify(userId, { email }?)`, and `zani.agent.identify({…})`
 
 Identify with the same user id or email you put on the Stripe customer (`metadata.userId` or email) so Revenue can join first-touch → MRR.
+
+Server-side crawlers and agents use a separate **server key** with `POST /api/v1/collect/server` (not the browser write key). See [docs/server-ingestion.md](docs/server-ingestion.md).
 
 ## Revenue
 

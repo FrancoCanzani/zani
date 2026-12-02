@@ -5,6 +5,11 @@ export {
   isHumanActor,
 } from "./classify"
 export {
+  isKnownProvider,
+  knownProviders,
+  sanitizeSelfReportedActor,
+} from "./providers"
+export {
   genericAutomationPattern,
   matchProviderSignature,
   providerSignatures,

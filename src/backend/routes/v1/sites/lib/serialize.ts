@@ -4,6 +4,8 @@ export type SiteRow = {
   domain: string | null
   createdAt: number
   revokedAt: number | null
+  serverKeyHash?: string | null
+  hasServerKey?: boolean
 }
 
 export function serializeSite(row: SiteRow) {
@@ -13,5 +15,8 @@ export function serializeSite(row: SiteRow) {
     domain: row.domain,
     createdAt: row.createdAt,
     revokedAt: row.revokedAt,
+    hasServerKey:
+      row.hasServerKey ??
+      (row.serverKeyHash !== undefined ? row.serverKeyHash !== null : false),
   }
 }

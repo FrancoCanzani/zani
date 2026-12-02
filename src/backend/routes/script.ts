@@ -220,6 +220,40 @@ const source = `(() => {
     if (!path) path = pagePath()
     send(trimmed, document.referrer, normalizeProps(props))
   }
+  const identifyAgent = (input) => {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return
+    const provider =
+      typeof input.provider === "string" ? input.provider.trim().slice(0, 64) : ""
+    const agent =
+      typeof input.agent === "string" ? input.agent.trim().slice(0, 128) : ""
+    const runtime =
+      typeof input.runtime === "string" ? input.runtime.trim().slice(0, 64) : ""
+    const taskId =
+      typeof input.taskId === "string" ? input.taskId.trim().slice(0, 128) : ""
+    if (!provider && !agent) return
+    if (!path) path = pagePath()
+    const props = normalizeProps({
+      ...(agent ? { agent } : {}),
+      ...(runtime ? { runtime } : {}),
+      ...(taskId ? { task_id: taskId } : {}),
+    })
+    const body = {
+      name: "agent_identify",
+      path: path || pagePath(),
+      referrer: document.referrer || "",
+      screen: screenSize(),
+      actor: {
+        type: "agent",
+        provider: provider || undefined,
+        agent: agent || undefined,
+        runtime: runtime || undefined,
+        taskId: taskId || undefined,
+      },
+      anonymousId: anonymousId || undefined,
+      props,
+    }
+    post(body)
+  }
   const identify = (userId, traits) => {
     let id = ""
     let email = ""
@@ -309,7 +343,11 @@ const source = `(() => {
   captureUtms()
   recordLastTouch()
   trackPage()
-  window.zani = { track, identify }
+  window.zani = {
+    track,
+    identify,
+    agent: { identify: identifyAgent },
+  }
 })()
 `
 

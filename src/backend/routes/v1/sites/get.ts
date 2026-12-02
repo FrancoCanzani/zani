@@ -48,6 +48,7 @@ export const get = new Hono<AppEnv>()
         domain: site.domain,
         createdAt: site.createdAt,
         revokedAt: site.revokedAt,
+        serverKeyHash: site.serverKeyHash,
       })
       .from(site)
       .where(eq(site.workspaceId, current.workspace.id))

@@ -100,6 +100,16 @@ describe("classifyActor", () => {
     expect(result.provider).toBe("acme")
   })
 
+  test("self-reported agent wins over empty ingest UA", () => {
+    const result = classifyActor({
+      userAgent: "",
+      selfReported: { type: "agent", provider: "openai", claims: ["agent:research"] },
+    })
+    expect(result.type).toBe("agent")
+    expect(result.method).toBe("self_reported")
+    expect(result.provider).toBe("openai")
+  })
+
   test("known crawler UA outranks self-reported human claim", () => {
     const result = classifyActor({
       userAgent: "Mozilla/5.0 GPTBot/1.0",

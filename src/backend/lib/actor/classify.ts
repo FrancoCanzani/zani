@@ -49,6 +49,25 @@ const verifiedDetector: ActorDetector = {
   },
 }
 
+const userAgentSignatureDetector: ActorDetector = {
+  id: "user_agent_signature",
+  detect: (input) => {
+    const userAgent = input.userAgent.trim()
+    if (!userAgent) return null
+
+    const signature = matchProviderSignature(userAgent)
+    if (!signature) return null
+
+    return classification({
+      type: signature.actorType,
+      provider: signature.provider,
+      confidence: 0.85,
+      method: "user_agent",
+      evidence: [`signature:${signature.id}`, `purpose:${signature.purpose}`],
+    })
+  },
+}
+
 const selfReportedDetector: ActorDetector = {
   id: "self_reported",
   detect: (input) => {
@@ -68,8 +87,8 @@ const selfReportedDetector: ActorDetector = {
   },
 }
 
-const userAgentDetector: ActorDetector = {
-  id: "user_agent",
+const userAgentAutomationDetector: ActorDetector = {
+  id: "user_agent_automation",
   detect: (input) => {
     const userAgent = input.userAgent.trim()
     if (!userAgent) {
@@ -81,30 +100,14 @@ const userAgentDetector: ActorDetector = {
       })
     }
 
-    const signature = matchProviderSignature(userAgent)
-    if (signature) {
-      return classification({
-        type: signature.actorType,
-        provider: signature.provider,
-        confidence: 0.85,
-        method: "user_agent",
-        evidence: [
-          `signature:${signature.id}`,
-          `purpose:${signature.purpose}`,
-        ],
-      })
-    }
+    if (!genericAutomationPattern.test(userAgent)) return null
 
-    if (genericAutomationPattern.test(userAgent)) {
-      return classification({
-        type: "bot",
-        confidence: 0.75,
-        method: "user_agent",
-        evidence: ["generic_automation_ua"],
-      })
-    }
-
-    return null
+    return classification({
+      type: "bot",
+      confidence: 0.75,
+      method: "user_agent",
+      evidence: ["generic_automation_ua"],
+    })
   },
 }
 
@@ -124,8 +127,9 @@ const behavioralDetector: ActorDetector = {
 
 export const actorDetectors: ActorDetector[] = [
   verifiedDetector,
-  userAgentDetector,
+  userAgentSignatureDetector,
   selfReportedDetector,
+  userAgentAutomationDetector,
   behavioralDetector,
 ]
 

@@ -8,6 +8,13 @@
       "when": 1795946925475,
       "tag": "0000_wonderful_spitfire",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796200852248,
+      "tag": "0001_keen_spot",
+      "breakpoints": true
     }
   ]
 }

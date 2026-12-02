@@ -379,6 +379,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         screen: pick(device.screens, random()),
         actorType,
         actorProvider,
+        ingestChannel: "browser",
         utmSource: channel.utmSource,
         utmMedium: channel.utmMedium,
         utmCampaign: channel.utmCampaign,

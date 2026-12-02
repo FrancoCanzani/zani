@@ -11,6 +11,7 @@ import {
   actorFieldsFromClassification,
   classifyActor,
   isHumanActor,
+  sanitizeSelfReportedActor,
 } from "../../../lib/actor"
 import { notifyFirstPageview } from "./lib/first-pageview"
 import { clientIp, privacyIds } from "./lib/identity"
@@ -144,8 +145,50 @@ export const post = new Hono<AppEnv>().post(
 
     const eventId = newId()
     const props = normalizeProps(dims.name, body.props)
-    const actor = classifyActor({ userAgent })
+    const selfReported = sanitizeSelfReportedActor({
+      type: body.actor?.type,
+      provider: body.actor?.provider,
+      claims: [
+        ...(body.actor?.agent ? [`agent:${body.actor.agent}`] : []),
+        ...(body.actor?.runtime ? [`runtime:${body.actor.runtime}`] : []),
+        ...(body.actor?.taskId ? [`task:${body.actor.taskId}`] : []),
+      ],
+    })
+    const actor = classifyActor({
+      userAgent,
+      selfReported,
+    })
     const actorFields = actorFieldsFromClassification(actor)
+
+    const identityProps: Array<{ key: string; value: string }> = []
+    if (body.actor?.agent) {
+      identityProps.push({
+        key: "agent",
+        value: body.actor.agent.trim().slice(0, 255),
+      })
+    }
+    if (body.actor?.runtime) {
+      identityProps.push({
+        key: "runtime",
+        value: body.actor.runtime.trim().slice(0, 255),
+      })
+    }
+    if (body.actor?.taskId) {
+      identityProps.push({
+        key: "task_id",
+        value: body.actor.taskId.trim().slice(0, 255),
+      })
+    }
+    if (selfReported) {
+      identityProps.push({ key: "actor_verified", value: "false" })
+    }
+
+    const mergedProps = [...props]
+    for (const prop of identityProps) {
+      if (mergedProps.length >= 8) break
+      if (mergedProps.some((row) => row.key === prop.key)) continue
+      mergedProps.push(prop)
+    }
 
     await db.insert(event).values({
       id: eventId,
@@ -155,11 +198,12 @@ export const post = new Hono<AppEnv>().post(
       visitorId,
       sessionId,
       ...actorFields,
+      ingestChannel: "browser",
     })
 
-    if (props.length > 0) {
+    if (mergedProps.length > 0) {
       await db.insert(eventProp).values(
-        props.map((prop) => ({
+        mergedProps.map((prop) => ({
           id: newId(),
           eventId,
           siteId: matched.id,
