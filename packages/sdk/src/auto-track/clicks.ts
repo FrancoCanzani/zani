@@ -54,6 +54,9 @@ export function installClickTracking(
       "clientX" in event ? Math.round(Number(event.clientX) || 0) : undefined
     const y =
       "clientY" in event ? Math.round(Number(event.clientY) || 0) : undefined
+    // Scroll offsets make viewport clientX/Y document-relative for heatmaps.
+    const sx = Math.round(window.scrollX || window.pageXOffset || 0)
+    const sy = Math.round(window.scrollY || window.pageYOffset || 0)
     const base = compactProps({
       tag: snap.tag,
       id: snap.id || undefined,
@@ -66,6 +69,8 @@ export function installClickTracking(
       doc: documentSize(),
       x,
       y,
+      sx,
+      sy,
     })
 
     const anchor = el instanceof HTMLAnchorElement ? el : el.closest("a[href]")

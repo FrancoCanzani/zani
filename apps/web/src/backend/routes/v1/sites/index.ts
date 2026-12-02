@@ -7,6 +7,7 @@ import { stripe } from "../stripe"
 
 import { remove } from "./delete"
 import { get } from "./get"
+import { heatmaps } from "./heatmaps"
 import { patch } from "./patch"
 import { post } from "./post"
 import { siteRecordings } from "./recordings"
@@ -22,3 +23,4 @@ export const sites = new Hono<AppEnv>()
   .route("/:siteId/activity", activity)
   .route("/:siteId/simulations", simulations)
   .route("/:siteId/recordings", siteRecordings)
+  .route("/:siteId/heatmaps", heatmaps)

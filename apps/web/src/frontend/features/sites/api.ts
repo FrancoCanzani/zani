@@ -1159,3 +1159,166 @@ export async function deleteRecording(
   if (!response.ok) throw new Error("Could not delete recording.")
   return requireJson<{ ok: true }>(response, "ok")
 }
+
+export type HeatmapPageRow = {
+  path: string
+  clicks: number
+  scrollEvents: number
+  sessions: number
+  lastAt: number
+}
+
+export type ClickHeatmap = {
+  path: string
+  clicks: number
+  sessions: number
+  plotted: number
+  plottedSessions: number
+  excluded: number
+  truncated: boolean
+  grid: {
+    width: number
+    height: number
+    cells: Array<{ x: number; y: number; count: number; weight: number }>
+  }
+  page: { docWidth: number | null; docHeight: number | null }
+  elements: Array<{
+    tag: string
+    id?: string
+    cls?: string
+    label?: string
+    count: number
+    sessions: number
+    sources: Record<string, number>
+  }>
+  byActor: Array<{
+    actorType: string
+    clicks: number
+    plotted: number
+    sessions: number
+  }>
+  byProvider: Array<{
+    provider: string
+    clicks: number
+    plotted: number
+    sessions: number
+  }>
+}
+
+export type ScrollHeatmap = {
+  path: string
+  sessions: number
+  events: number
+  truncated: boolean
+  averageDepth: number | null
+  medianDepth: number | null
+  milestones: Array<{ depth: number; sessions: number; rate: number }>
+  distribution: Array<{ depth: number; sessions: number; rate: number }>
+  byActor: Array<{
+    actorType: string
+    sessions: number
+    averageDepth: number | null
+    medianDepth: number | null
+    milestones: Array<{ depth: number; sessions: number; rate: number }>
+  }>
+}
+
+export type HeatmapActorType =
+  | "human"
+  | "agent"
+  | "bot"
+  | "crawler"
+  | "unknown"
+
+export type HeatmapFilters = StatsFilters & {
+  actor_type?: HeatmapActorType
+  actor_provider?: string
+}
+
+function heatmapQuery(
+  range: StatsRange,
+  filters: HeatmapFilters,
+  path?: string
+) {
+  return {
+    start: range.start,
+    end: range.end,
+    ...(range.tz ? { tz: range.tz } : {}),
+    ...(path ? { path } : {}),
+    ...(filters.device ? { device: filters.device } : {}),
+    ...(filters.simulation_id
+      ? { simulation_id: filters.simulation_id, simulated: "1" as const }
+      : {}),
+    ...(filters.actor_type ? { actor_type: filters.actor_type } : {}),
+    ...(filters.actor_provider
+      ? { actor_provider: filters.actor_provider }
+      : {}),
+  }
+}
+
+export function heatmapPagesQueryOptions(
+  slug: string,
+  siteId: string,
+  range: StatsRange,
+  filters: HeatmapFilters = {}
+) {
+  return queryOptions({
+    queryKey: ["heatmap-pages", slug, siteId, range, filters] as const,
+    queryFn: async () =>
+      requireJson<{ pages: HeatmapPageRow[] }>(
+        await api.workspaces[":slug"].sites[":siteId"].heatmaps.pages.$get({
+          param: { slug, siteId },
+          query: heatmapQuery(range, filters),
+        }),
+        "pages"
+      ),
+    staleTime: statsStaleMs,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function clickHeatmapQueryOptions(
+  slug: string,
+  siteId: string,
+  range: StatsRange,
+  path: string,
+  filters: HeatmapFilters = {}
+) {
+  return queryOptions({
+    queryKey: ["heatmap-clicks", slug, siteId, range, path, filters] as const,
+    queryFn: async () =>
+      requireJson<{ heatmap: ClickHeatmap }>(
+        await api.workspaces[":slug"].sites[":siteId"].heatmaps.clicks.$get({
+          param: { slug, siteId },
+          query: heatmapQuery(range, filters, path),
+        }),
+        "heatmap"
+      ),
+    enabled: Boolean(path),
+    staleTime: statsStaleMs,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function scrollHeatmapQueryOptions(
+  slug: string,
+  siteId: string,
+  range: StatsRange,
+  path: string,
+  filters: HeatmapFilters = {}
+) {
+  return queryOptions({
+    queryKey: ["heatmap-scroll", slug, siteId, range, path, filters] as const,
+    queryFn: async () =>
+      requireJson<{ heatmap: ScrollHeatmap }>(
+        await api.workspaces[":slug"].sites[":siteId"].heatmaps.scroll.$get({
+          param: { slug, siteId },
+          query: heatmapQuery(range, filters, path),
+        }),
+        "heatmap"
+      ),
+    enabled: Boolean(path),
+    staleTime: statsStaleMs,
+    placeholderData: keepPreviousData,
+  })
+}

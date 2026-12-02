@@ -26,6 +26,10 @@ const tabs = [
     to: "/$slug/$siteId/replay",
     label: "Replay",
   },
+  {
+    to: "/$slug/$siteId/heatmaps",
+    label: "Heatmaps",
+  },
 ] as const
 
 const pillTransition = {
