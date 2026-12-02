@@ -55,7 +55,6 @@ const dimensionColumns: Record<
   utm_campaign: event.utmCampaign,
   utm_content: event.utmContent,
   utm_term: event.utmTerm,
-  simulation_id: event.simulationId,
 }
 
 export function parseRange(input: {
@@ -168,12 +167,8 @@ export function trafficConditions(input: {
   eventFilter: string | undefined
   includeBots: boolean
   actor?: string
-  includeSimulated?: boolean
 }): SQL[] {
-  const conditions: SQL[] = []
-  if (!input.includeSimulated) {
-    conditions.push(liveEventCondition())
-  }
+  const conditions: SQL[] = [liveEventCondition()]
   const actor = parseActorFilter(input.actor)
   if (actor && actor !== "all") {
     conditions.push(actorTrafficCondition(actor as ActorType))
@@ -236,7 +231,6 @@ export function siteWhere(
     event?: string
     bots?: string
     actor?: string
-    simulated?: string
   },
   extra: SQL[] = []
 ) {
@@ -252,8 +246,6 @@ export function siteWhere(
       eventFilter: query.event,
       includeBots: query.bots === "1" || actor === "all",
       actor,
-      includeSimulated:
-        query.simulated === "1" || Boolean(query.simulation_id),
     })
   )
 }
@@ -263,8 +255,7 @@ export async function sourceCondition(
   db: Database,
   siteId: string,
   range: StatsRange,
-  source: string,
-  options: { includeSimulated?: boolean } = {}
+  source: string
 ): Promise<SQL> {
   if (source === "direct") {
     return and(eq(event.utmSource, ""), eq(event.referrerHost, ""))!
@@ -279,7 +270,7 @@ export async function sourceCondition(
         lt(event.timestamp, range.end),
         eq(event.utmSource, ""),
         ne(event.referrerHost, ""),
-        ...(options.includeSimulated ? [] : [liveEventCondition()])
+        liveEventCondition()
       )
     )
   const matching = hosts

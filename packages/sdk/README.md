@@ -93,4 +93,4 @@ zani.agent.identify({
 | `resource_error` | Failed script/img/link/media load |
 | `web_vital` | Navigation / LCP / CLS / INP when available |
 
-Actor classification remains server-authoritative. The SDK only sends events and optional self-reported actor metadata. Simulation IDs continue to flow through the existing collect path when injected by the Playground runner.
+Actor classification remains server-authoritative. The SDK only sends events and optional self-reported actor metadata.

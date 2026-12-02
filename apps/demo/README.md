@@ -1,6 +1,6 @@
 # Lumenboard demo (`apps/demo`)
 
-Instrumented fictional SaaS used as Zani’s local testing website for Agent Playground scenarios.
+Instrumented fictional SaaS used as Zani’s local testing website.
 
 This is **not** the Zani dashboard. It loads the real `@zani-analytics/sdk` browser script and exercises the normal collect pipeline.
 
@@ -10,9 +10,7 @@ Terminal 1 — Zani:
 
 ```bash
 bun install
-bun run --filter @zani-analytics/playground build
 bun run db:migrate:dev
-bun run --cwd apps/playground install:browsers
 bun run dev
 ```
 
@@ -26,11 +24,7 @@ bun run demo
 # → http://localhost:5180
 ```
 
-Open the `localhost` site in Zani → **Playground**.
-
-- Base URL: `http://localhost:5180`
-- Browser scenarios: copy the runner command and run it in another terminal
-- Crawler/server scenarios: run from the UI (Worker)
+Open the `localhost` site in Zani to inspect collected traffic.
 
 ## SDK configuration
 
@@ -46,8 +40,6 @@ VITE_ZANI_SITE_ID=...
 Collect origin checks require the Zani site domain to be exactly `localhost` when browsing `http://localhost:5180`.
 
 The demo loads the SDK with `data-interactions="all"` and `data-replay="true"` so automatic interactions and session recordings are captured alongside custom events.
-
-Simulation IDs are injected by the Playwright runner (trusted active-simulation check on the Worker). The demo does not fabricate D1 events.
 
 ## Pages
 

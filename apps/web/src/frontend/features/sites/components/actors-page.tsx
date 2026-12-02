@@ -2,7 +2,6 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Suspense, type ReactNode } from "react"
 
-import { Button } from "@components/ui/button"
 import { Skeleton } from "@components/ui/skeleton"
 
 import {
@@ -767,7 +766,7 @@ function ConversionsSection({
 }
 
 function ActorsContent() {
-  const { slug, siteId, range, filters, search } = useSiteSearch()
+  const { slug, siteId, range, filters } = useSiteSearch()
   const { data } = useSuspenseQuery(
     actorsAnalyticsQueryOptions(slug, siteId, range, filters)
   )
@@ -777,29 +776,7 @@ function ActorsContent() {
       <PageHeader
         title="Actors"
         description="How humans, agents, crawlers, and unknown traffic use this site."
-        actions={
-          search.simulation_id ? (
-            <Button asChild size="sm" variant="outline">
-              <Link
-                to="/$slug/$siteId/playground/$simulationId"
-                params={{
-                  slug,
-                  siteId,
-                  simulationId: search.simulation_id,
-                }}
-              >
-                Open simulation
-              </Link>
-            </Button>
-          ) : null
-        }
       />
-      {search.simulation_id ? (
-        <p className="rounded-xl border border-border/70 px-3 py-2 text-[12px] text-muted-foreground">
-          Filtered to simulation{" "}
-          <span className="font-mono">{search.simulation_id}</span>
-        </p>
-      ) : null}
       <ActorsBody data={data} slug={slug} siteId={siteId} />
     </div>
   )

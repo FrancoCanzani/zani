@@ -1,5 +1,4 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Badge } from "@components/ui/badge"
@@ -143,29 +142,6 @@ export function HeatmapsPage() {
           </div>
         }
       />
-
-      {filters.simulation_id ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm">
-          <p className="text-muted-foreground">
-            Filtered to simulation{" "}
-            <span className="font-mono text-[12px] text-foreground">
-              {filters.simulation_id}
-            </span>
-          </p>
-          <Button asChild size="xs" variant="outline">
-            <Link
-              to="/$slug/$siteId/playground/$simulationId"
-              params={{
-                slug,
-                siteId,
-                simulationId: filters.simulation_id,
-              }}
-            >
-              Open simulation
-            </Link>
-          </Button>
-        </div>
-      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
         <section className="lg:sticky lg:top-4 lg:self-start">

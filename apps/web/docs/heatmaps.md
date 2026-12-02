@@ -23,7 +23,7 @@ Under `/api/v1/workspaces/:slug/sites/:siteId/heatmaps`:
 - `GET /clicks?path=`
 - `GET /scroll?path=`
 
-Shared filters: date range, `actor_type`, `actor_provider`, `device`, `simulated` / `simulation_id`. Simulations are excluded by default.
+Shared filters: date range, `actor_type`, `actor_provider`, `device`.
 
 ## Preview
 

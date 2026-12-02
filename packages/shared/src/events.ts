@@ -34,7 +34,6 @@ export type CollectEventPayload = {
   firstUtmContent?: string
   firstUtmTerm?: string
   actor?: ActorRef
-  simulationId?: string
 }
 
 export const serverCollectTypes = [
@@ -64,7 +63,6 @@ export type ServerCollectPayload = {
   anonymousId?: string
   sessionId?: string
   taskId?: string
-  simulationId?: string
 }
 
 export type StoredEventActor = {

@@ -5,7 +5,6 @@ type IngestBody =
       sessionId: string
       anonymousId?: string
       path?: string
-      simulationId?: string
       actor?: RecordIdentityActor
     }
   | {

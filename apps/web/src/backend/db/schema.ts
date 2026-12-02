@@ -282,38 +282,6 @@ export const siteConversion = sqliteTable(
   ]
 )
 
-export const siteSimulation = sqliteTable(
-  "site_simulation",
-  {
-    id: text("id").primaryKey(),
-    siteId: text("site_id")
-      .notNull()
-      .references(() => site.id, { onDelete: "cascade" }),
-    mode: text("mode").notNull(),
-    scenarioId: text("scenario_id").notNull(),
-    runs: integer("runs").notNull().default(1),
-    speedMs: integer("speed_ms").notNull().default(250),
-    baseUrl: text("base_url").notNull().default(""),
-    status: text("status").notNull().default("queued"),
-    currentAction: text("current_action").notNull().default(""),
-    pagesVisited: text("pages_visited").notNull().default("[]"),
-    eventsGenerated: integer("events_generated").notNull().default(0),
-    errorsJson: text("errors_json").notNull().default("[]"),
-    diagnosticsJson: text("diagnostics_json").notNull().default("[]"),
-    resultJson: text("result_json").notNull().default(""),
-    runnerTokenHash: text("runner_token_hash"),
-    runnerClaimedAt: integer("runner_claimed_at"),
-    runnerExpiresAt: integer("runner_expires_at"),
-    startedAt: integer("started_at"),
-    completedAt: integer("completed_at"),
-    createdAt: integer("created_at").notNull(),
-  },
-  (table) => [
-    index("site_simulation_site_created_idx").on(table.siteId, table.createdAt),
-    index("site_simulation_site_status_idx").on(table.siteId, table.status),
-  ]
-)
-
 export const eventProp = sqliteTable(
   "event_prop",
   {

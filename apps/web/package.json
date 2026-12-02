@@ -27,7 +27,6 @@
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.102.8",
     "@tanstack/react-router": "^1.170.36",
-    "@zani-analytics/playground": "workspace:*",
     "@zani-analytics/sdk": "workspace:*",
     "@zani-analytics/shared": "workspace:*",
     "better-auth": "^1.7.5",

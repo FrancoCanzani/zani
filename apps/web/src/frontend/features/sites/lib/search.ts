@@ -54,7 +54,6 @@ export const filterKeys = [
   "utm_campaign",
   "utm_content",
   "utm_term",
-  "simulation_id",
 ] as const
 
 export type RangePreset = (typeof rangePresets)[number]
@@ -81,10 +80,6 @@ export const siteSearchSchema = z.object({
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
     .transform((value) => value === true || value === "true"),
-  simulated: z
-    .union([z.literal("true"), z.literal("false"), z.boolean()])
-    .optional()
-    .transform((value) => value === true || value === "true"),
   live: z
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
@@ -108,7 +103,6 @@ export const siteSearchSchema = z.object({
   utm_campaign: z.string().optional(),
   utm_content: z.string().optional(),
   utm_term: z.string().optional(),
-  simulation_id: z.string().optional(),
 })
 
 export type SiteSearch = z.infer<typeof siteSearchSchema>
@@ -121,18 +115,17 @@ export const siteSearchDefaults = {
   tz: "UTC",
   compare: false,
   bots: false,
-  simulated: false,
   live: false,
 } satisfies Partial<SiteSearch>
 
 export type StatsSearch = Pick<
   SiteSearch,
-  "range" | "from" | "to" | "tz" | "bots" | "simulated" | FilterKey
+  "range" | "from" | "to" | "tz" | "bots" | FilterKey
 >
 
 export function statsSearch(search: SiteSearch): StatsSearch {
-  const { range, from, to, tz, bots, simulated } = search
-  return { range, from, to, tz, bots, simulated, ...filtersFromSearch(search) }
+  const { range, from, to, tz, bots } = search
+  return { range, from, to, tz, bots, ...filtersFromSearch(search) }
 }
 
 export const hourMs = 60 * 60 * 1000
@@ -363,7 +356,6 @@ export function dependentFilters(key: FilterKey): Partial<SiteSearch> {
     case "utm_campaign":
     case "utm_content":
     case "utm_term":
-    case "simulation_id":
       return {}
     default: {
       const exhaustive: never = key
@@ -399,7 +391,6 @@ export const filterLabels: Record<FilterKey, string> = {
   utm_campaign: "UTM campaign",
   utm_content: "UTM content",
   utm_term: "UTM term",
-  simulation_id: "Simulation",
 }
 
 export const actorFilterLabels: Record<ActorFilterValue, string> = {

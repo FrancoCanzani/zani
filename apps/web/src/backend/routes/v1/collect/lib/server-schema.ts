@@ -40,7 +40,6 @@ export const serverCollectBodySchema = z.object({
   anonymousId: z.string().trim().uuid().optional(),
   sessionId: z.string().trim().uuid().optional(),
   taskId: z.string().trim().max(128).optional(),
-  simulationId: z.string().trim().uuid().optional(),
 })
 
 export type ServerCollectBody = z.infer<typeof serverCollectBodySchema>

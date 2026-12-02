@@ -90,18 +90,11 @@ async function loadTraffic(
   } else if (query.bots !== "1" && actor !== "all") {
     conditions.push(humanTrafficCondition())
   }
-  if (query.simulated !== "1" && !query.simulation_id) {
-    conditions.push(liveEventCondition())
-  }
+  conditions.push(liveEventCondition())
   // The signup row already represents identify, so the raw event would show twice.
   if (query.event === undefined) conditions.push(ne(event.name, "identify"))
   if (query.source) {
-    conditions.push(
-      await sourceCondition(db, siteId, range, query.source, {
-        includeSimulated:
-          query.simulated === "1" || Boolean(query.simulation_id),
-      })
-    )
+    conditions.push(await sourceCondition(db, siteId, range, query.source))
   }
   const propFilters = propFilterConditions(query)
   const select = db

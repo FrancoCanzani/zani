@@ -122,11 +122,6 @@ export function SiteLayout() {
                 patchSearch={patchSearch}
               />
             ) : null}
-            <Button asChild variant="outline" size="xs">
-              <Link to="/$slug/$siteId/playground" params={{ slug, siteId }}>
-                Playground
-              </Link>
-            </Button>
             {import.meta.env.DEV ? (
               <Button
                 type="button"

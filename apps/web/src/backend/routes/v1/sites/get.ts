@@ -22,7 +22,6 @@ import { workspaceFromContext } from "../workspaces/lib/context"
 import { loadActorsAnalytics } from "./lib/actors"
 import { listConversionDefinitions } from "./lib/conversions"
 import { loadSite } from "./lib/load"
-import { simulationScopeFromQuery } from "./lib/range"
 import {
   simCustomerPrefix,
   simUserPrefix,
@@ -204,12 +203,7 @@ export const get = new Hono<AppEnv>()
         range,
         query,
         query.source
-          ? [
-              await sourceCondition(db, matched.id, range, query.source, {
-                includeSimulated:
-                  query.simulated === "1" || Boolean(query.simulation_id),
-              }),
-            ]
+          ? [await sourceCondition(db, matched.id, range, query.source)]
           : []
       )
       const propFilters = propFilterConditions(query)
@@ -334,8 +328,7 @@ export const get = new Hono<AppEnv>()
         db,
         matched.id,
         range,
-        previous,
-        simulationScopeFromQuery(query)
+        previous
       )
 
       return c.json(

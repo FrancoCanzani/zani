@@ -24,7 +24,7 @@ Enable via `createClient({ autoTrack: { ... } })` or script `data-interactions`.
 
 ## Continuity
 
-Auto events use the same `track()` → `/api/v1/collect` path as custom events, so visitor id, session id, sticky `agent.identify`, and Playground `simulationId` injection all apply unchanged. Actor classification stays server-authoritative.
+Auto events use the same `track()` → `/api/v1/collect` path as custom events, so visitor id, session id, and sticky `agent.identify` all apply unchanged. Actor classification stays server-authoritative.
 
 ## Form success
 
