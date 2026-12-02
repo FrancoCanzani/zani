@@ -28,7 +28,7 @@ export function ScrollHeatmapChart({
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 rounded-xl border border-border/70 p-3">
         <p className="text-[12px] font-medium text-muted-foreground">
           Sessions reaching depth
         </p>
@@ -48,9 +48,7 @@ export function ScrollHeatmapChart({
 
       {(human || agent) && (
         <div className="grid gap-4 md:grid-cols-2">
-          {human ? (
-            <ActorScrollCard title="Humans" row={human} />
-          ) : null}
+          {human ? <ActorScrollCard title="Humans" row={human} /> : null}
           {agent ? (
             <ActorScrollCard title="Browser agents" row={agent} />
           ) : null}

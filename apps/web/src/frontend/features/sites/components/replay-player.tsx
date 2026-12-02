@@ -32,6 +32,7 @@ export function ReplayPlayer({
   recording: SessionRecording
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Replayer | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error">(
     "loading"
@@ -48,6 +49,32 @@ export function ReplayPlayer({
     playerRef.current?.pause()
     playerRef.current = null
     if (frameRef.current) frameRef.current.replaceChildren()
+  })
+
+  const fitPlayer = useEffectEvent(() => {
+    const stage = stageRef.current
+    const frame = frameRef.current
+    const player = playerRef.current
+    if (!stage || !frame || !player) return
+
+    const meta = player.getMetaData() as { width?: number; height?: number }
+    const iframe = frame.querySelector("iframe")
+    const rawWidth =
+      meta.width ||
+      iframe?.offsetWidth ||
+      Number.parseInt(iframe?.style.width || "", 10) ||
+      1280
+    const rawHeight =
+      meta.height ||
+      iframe?.offsetHeight ||
+      Number.parseInt(iframe?.style.height || "", 10) ||
+      720
+    const scale = Math.min(1, stage.clientWidth / Math.max(rawWidth, 1))
+    frame.style.width = `${rawWidth}px`
+    frame.style.height = `${rawHeight}px`
+    frame.style.transform = `scale(${scale})`
+    frame.style.transformOrigin = "top left"
+    stage.style.height = `${Math.max(280, Math.round(rawHeight * scale))}px`
   })
 
   useEffect(() => {
@@ -92,13 +119,15 @@ export function ReplayPlayer({
                 label: path,
               })
             } catch {
-              // ignore
+              // ignore bad navigation payloads
             }
           }
         }
         setMarkers(nextMarkers.slice(0, 40))
         player.on("finish", () => setPlaying(false))
+        player.on("resize", () => fitPlayer())
         setStatus("ready")
+        requestAnimationFrame(() => fitPlayer())
       } catch {
         if (!cancelled) setStatus("error")
       }
@@ -118,6 +147,15 @@ export function ReplayPlayer({
       setCurrent(player.getCurrentTime())
     }, 250)
     return () => clearInterval(timer)
+  }, [status])
+
+  useEffect(() => {
+    if (status !== "ready") return
+    const stage = stageRef.current
+    if (!stage) return
+    const observer = new ResizeObserver(() => fitPlayer())
+    observer.observe(stage)
+    return () => observer.disconnect()
   }, [status])
 
   const togglePlay = () => {
@@ -146,9 +184,11 @@ export function ReplayPlayer({
     <div className="space-y-3">
       <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/20">
         <div
-          ref={frameRef}
-          className="min-h-[280px] w-full bg-black/5 sm:min-h-[360px] lg:min-h-[min(60vh,560px)]"
-        />
+          ref={stageRef}
+          className="relative w-full overflow-hidden bg-black/[0.03] sm:min-h-[360px]"
+        >
+          <div ref={frameRef} className="absolute left-0 top-0" />
+        </div>
       </div>
 
       {status === "loading" ? (

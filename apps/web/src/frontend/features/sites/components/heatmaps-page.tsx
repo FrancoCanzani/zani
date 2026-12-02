@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Badge } from "@components/ui/badge"
 import { Button } from "@components/ui/button"
@@ -16,6 +16,7 @@ import {
   clickHeatmapQueryOptions,
   heatmapPagesQueryOptions,
   scrollHeatmapQueryOptions,
+  siteStatsQueryOptions,
   type HeatmapActorType,
   type HeatmapFilters,
 } from "../api"
@@ -25,9 +26,17 @@ import { PageHeader } from "./page-header"
 import { ScrollHeatmapChart } from "./scroll-heatmap"
 
 export function HeatmapsPage() {
-  const { slug, siteId, range, filters, search, patchSearch } = useSiteSearch()
+  const { slug, siteId, range, filters, search, patchSearch, includeBots } =
+    useSiteSearch()
   const [actorType, setActorType] = useState<HeatmapActorType | undefined>()
   const [actorProvider, setActorProvider] = useState<string | undefined>()
+  const [panel, setPanel] = useState<"clicks" | "scroll">("clicks")
+  const activePageRef = useRef<HTMLButtonElement>(null)
+
+  const siteQuery = useSuspenseQuery(
+    siteStatsQueryOptions(slug, siteId, undefined, range, filters, includeBots)
+  )
+  const domain = siteQuery.data.site.domain
 
   const heatmapFilters: HeatmapFilters = {
     ...filters,
@@ -53,6 +62,13 @@ export function HeatmapsPage() {
     }
   }, [pages, patchSearch, search.path])
 
+  useEffect(() => {
+    activePageRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: "smooth",
+    })
+  }, [selectedPath])
+
   const clicksQuery = useQuery(
     clickHeatmapQueryOptions(
       slug,
@@ -74,12 +90,17 @@ export function HeatmapsPage() {
 
   const clickHeatmap = clicksQuery.data?.heatmap
   const scrollHeatmap = scrollQuery.data?.heatmap
+  const scrollDepthForPreview =
+    actorType === "agent"
+      ? (scrollHeatmap?.byActor.find((row) => row.actorType === "agent")
+          ?.medianDepth ?? scrollHeatmap?.medianDepth)
+      : (scrollHeatmap?.medianDepth ?? null)
 
   return (
     <div className="space-y-6 pb-24">
       <PageHeader
         title="Heatmaps"
-        description="Click density and scroll depth from observed browser interactions. Only pointer clicks with reliable coordinates appear on the map."
+        description="Click density and scroll depth over a live preview of the page. Pointer clicks with reliable coordinates appear on the map."
         actions={
           <div className="flex flex-wrap gap-2">
             <Select
@@ -146,194 +167,257 @@ export function HeatmapsPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-        <section className="space-y-2">
-          <p className="text-[12px] font-medium text-muted-foreground">
-            Pages with interactions
-          </p>
-          {pages.length === 0 && !pagesQuery.isLoading ? (
-            <p className="rounded-xl border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
-              No click or scroll interactions in this range. Enable interaction
-              tracking on the site SDK.
-            </p>
-          ) : null}
-          {pages.map((row) => {
-            const active = row.path === selectedPath
-            return (
-              <button
-                key={row.path}
-                type="button"
-                onClick={() => patchSearch({ path: row.path })}
-                className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
-                  active
-                    ? "border-foreground/30 bg-foreground/5"
-                    : "border-border/70 hover:bg-foreground/[0.03]"
-                }`}
-              >
-                <p className="truncate font-mono text-[12px]">{row.path}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {row.clicks} clicks · {row.sessions} sessions
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
+        <section className="lg:sticky lg:top-4 lg:self-start">
+          <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
+            <div className="border-b border-border/60 px-3 py-2">
+              <p className="text-[12px] font-medium text-muted-foreground">
+                Pages with interactions
+              </p>
+            </div>
+            <div className="max-h-[min(70vh,640px)] space-y-1 overflow-y-auto p-2">
+              {pages.length === 0 && !pagesQuery.isLoading ? (
+                <p className="rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
+                  No click or scroll interactions in this range. Enable
+                  interaction tracking on the site SDK.
                 </p>
-              </button>
-            )
-          })}
+              ) : null}
+              {pagesQuery.isLoading ? (
+                <p className="px-2 py-4 text-sm text-muted-foreground">
+                  Loading pages…
+                </p>
+              ) : null}
+              {pages.map((row) => {
+                const active = row.path === selectedPath
+                return (
+                  <button
+                    key={row.path}
+                    ref={active ? activePageRef : undefined}
+                    type="button"
+                    onClick={() => patchSearch({ path: row.path })}
+                    className={`w-full rounded-lg px-3 py-2.5 text-left transition ${
+                      active
+                        ? "bg-foreground text-background"
+                        : "hover:bg-foreground/[0.04]"
+                    }`}
+                  >
+                    <p className="truncate font-mono text-[12px]">{row.path}</p>
+                    <p
+                      className={`mt-1 text-[11px] ${
+                        active ? "text-background/70" : "text-muted-foreground"
+                      }`}
+                    >
+                      {row.clicks} clicks · {row.sessions} sessions
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </section>
 
-        <section className="space-y-8">
+        <section className="min-w-0 space-y-5">
           {!selectedPath ? (
             <p className="rounded-xl border border-dashed border-border/70 px-4 py-16 text-center text-sm text-muted-foreground">
               Select a page to inspect heatmaps.
             </p>
           ) : (
             <>
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-semibold tracking-tight">
-                      Click heatmap
-                    </h2>
-                    <p className="font-mono text-[12px] text-muted-foreground">
-                      {selectedPath}
-                    </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-lg border border-border/70 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPanel("clicks")}
+                    className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition ${
+                      panel === "clicks"
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Clicks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPanel("scroll")}
+                    className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition ${
+                      panel === "scroll"
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Scroll
+                  </button>
+                </div>
+                {panel === "clicks" && clickHeatmap ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant="outline">
+                      {clickHeatmap.plotted} plotted / {clickHeatmap.clicks}{" "}
+                      clicks
+                    </Badge>
+                    <Badge variant="outline">
+                      {clickHeatmap.plottedSessions} of {clickHeatmap.sessions}{" "}
+                      sessions
+                    </Badge>
+                    {clickHeatmap.excluded > 0 ? (
+                      <Badge
+                        variant="outline"
+                        title="Programmatic, keyboard, or missing coordinates"
+                      >
+                        {clickHeatmap.excluded} not plotted
+                      </Badge>
+                    ) : null}
                   </div>
-                  {clickHeatmap ? (
+                ) : null}
+                {panel === "scroll" && scrollHeatmap ? (
+                  <Badge variant="outline">
+                    {scrollHeatmap.sessions} sessions
+                  </Badge>
+                ) : null}
+              </div>
+
+              {panel === "clicks" ? (
+                <div className="space-y-4">
+                  {clicksQuery.isLoading ? (
+                    <p className="text-sm text-muted-foreground">
+                      Loading clicks…
+                    </p>
+                  ) : null}
+                  {clickHeatmap && clickHeatmap.plotted === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border/70 px-3 py-8 text-sm text-muted-foreground">
+                      {clickHeatmap.clicks === 0
+                        ? "No click interactions for this page in the selected range."
+                        : "No pointer clicks with reliable coordinates. Programmatic and keyboard interactions stay in the element table below and are not drawn on the map."}
+                    </p>
+                  ) : null}
+                  {clickHeatmap && clickHeatmap.plotted > 0 ? (
+                    <ClickHeatmapCanvas
+                      heatmap={clickHeatmap}
+                      domain={domain}
+                    />
+                  ) : null}
+
+                  {clickHeatmap && clickHeatmap.elements.length > 0 ? (
+                    <div className="overflow-hidden rounded-xl border border-border/70">
+                      <table className="w-full text-left text-[12px]">
+                        <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+                          <tr>
+                            <th className="px-3 py-2 font-medium">Element</th>
+                            <th className="px-3 py-2 font-medium">Clicks</th>
+                            <th className="px-3 py-2 font-medium">Sessions</th>
+                            <th className="px-3 py-2 font-medium">Sources</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {clickHeatmap.elements.slice(0, 12).map((row) => (
+                            <tr
+                              key={`${row.tag}:${row.id}:${row.label}:${row.cls}`}
+                              className="border-b border-border/50 last:border-0"
+                            >
+                              <td className="max-w-[16rem] truncate px-3 py-2 font-mono">
+                                {row.tag}
+                                {row.id ? `#${row.id}` : ""}
+                                {row.label ? ` · ${row.label}` : ""}
+                              </td>
+                              <td className="px-3 py-2 font-mono tabular-nums">
+                                {row.count}
+                              </td>
+                              <td className="px-3 py-2 font-mono tabular-nums">
+                                {row.sessions}
+                              </td>
+                              <td className="px-3 py-2 font-mono text-muted-foreground">
+                                {[
+                                  row.sources.pointer
+                                    ? `pointer ${row.sources.pointer}`
+                                    : "",
+                                  row.sources.keyboard
+                                    ? `keyboard ${row.sources.keyboard}`
+                                    : "",
+                                  row.sources.programmatic
+                                    ? `programmatic ${row.sources.programmatic}`
+                                    : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") || "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+
+                  {clickHeatmap && clickHeatmap.byActor.length > 1 ? (
                     <div className="flex flex-wrap gap-2">
-                      <Badge variant="outline">
-                        {clickHeatmap.plotted} plotted / {clickHeatmap.clicks}{" "}
-                        clicks
-                      </Badge>
-                      <Badge variant="outline">
-                        {clickHeatmap.plottedSessions} of{" "}
-                        {clickHeatmap.sessions} sessions
-                      </Badge>
-                      {clickHeatmap.excluded > 0 ? (
-                        <Badge
-                          variant="outline"
-                          title="Programmatic, keyboard, or missing coordinates"
+                      {clickHeatmap.byActor.map((row) => (
+                        <Button
+                          key={row.actorType}
+                          type="button"
+                          size="sm"
+                          variant={
+                            actorType === row.actorType ? "default" : "outline"
+                          }
+                          onClick={() =>
+                            setActorType(
+                              actorType === row.actorType
+                                ? undefined
+                                : (row.actorType as HeatmapActorType)
+                            )
+                          }
                         >
-                          {clickHeatmap.excluded} not plotted
-                        </Badge>
-                      ) : null}
+                          {row.actorType}: {row.plotted}/{row.clicks}
+                        </Button>
+                      ))}
                     </div>
                   ) : null}
                 </div>
-
-                {clicksQuery.isLoading ? (
-                  <p className="text-sm text-muted-foreground">
-                    Loading clicks…
-                  </p>
-                ) : null}
-                {clickHeatmap && clickHeatmap.plotted === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border/70 px-3 py-8 text-sm text-muted-foreground">
-                    {clickHeatmap.clicks === 0
-                      ? "No click interactions for this page in the selected range."
-                      : "No pointer clicks with reliable coordinates. Programmatic and keyboard interactions stay in the element table below and are not drawn on the map."}
-                  </p>
-                ) : null}
-                {clickHeatmap && clickHeatmap.plotted > 0 ? (
-                  <ClickHeatmapCanvas heatmap={clickHeatmap} />
-                ) : null}
-
-                {clickHeatmap && clickHeatmap.elements.length > 0 ? (
-                  <div className="overflow-hidden rounded-xl border border-border/70">
-                    <table className="w-full text-left text-[12px]">
-                      <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
-                        <tr>
-                          <th className="px-3 py-2 font-medium">Element</th>
-                          <th className="px-3 py-2 font-medium">Clicks</th>
-                          <th className="px-3 py-2 font-medium">Sessions</th>
-                          <th className="px-3 py-2 font-medium">Sources</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {clickHeatmap.elements.slice(0, 12).map((row) => (
-                          <tr
-                            key={`${row.tag}:${row.id}:${row.label}:${row.cls}`}
-                            className="border-b border-border/50 last:border-0"
-                          >
-                            <td className="max-w-[16rem] truncate px-3 py-2 font-mono">
-                              {row.tag}
-                              {row.id ? `#${row.id}` : ""}
-                              {row.label ? ` · ${row.label}` : ""}
-                            </td>
-                            <td className="px-3 py-2 font-mono tabular-nums">
-                              {row.count}
-                            </td>
-                            <td className="px-3 py-2 font-mono tabular-nums">
-                              {row.sessions}
-                            </td>
-                            <td className="px-3 py-2 font-mono text-muted-foreground">
-                              {[
-                                row.sources.pointer
-                                  ? `pointer ${row.sources.pointer}`
-                                  : "",
-                                row.sources.keyboard
-                                  ? `keyboard ${row.sources.keyboard}`
-                                  : "",
-                                row.sources.programmatic
-                                  ? `programmatic ${row.sources.programmatic}`
-                                  : "",
-                              ]
-                                .filter(Boolean)
-                                .join(" · ") || "—"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : null}
-
-                {clickHeatmap && clickHeatmap.byActor.length > 1 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {clickHeatmap.byActor.map((row) => (
-                      <Button
-                        key={row.actorType}
-                        type="button"
-                        size="sm"
-                        variant={
-                          actorType === row.actorType ? "default" : "outline"
-                        }
-                        onClick={() =>
-                          setActorType(
-                            actorType === row.actorType
-                              ? undefined
-                              : (row.actorType as HeatmapActorType)
-                          )
-                        }
-                      >
-                        {row.actorType}: {row.plotted}/{row.clicks}
-                      </Button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight">
-                    Scroll depth
-                  </h2>
-                  {scrollHeatmap ? (
-                    <Badge variant="outline">
-                      {scrollHeatmap.sessions} sessions
-                    </Badge>
+              ) : (
+                <div className="space-y-4">
+                  {scrollQuery.isLoading ? (
+                    <p className="text-sm text-muted-foreground">
+                      Loading scroll…
+                    </p>
+                  ) : null}
+                  {scrollHeatmap && scrollHeatmap.sessions === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border/70 px-3 py-8 text-sm text-muted-foreground">
+                      No scroll milestones for this page in the selected range.
+                    </p>
+                  ) : null}
+                  {scrollHeatmap && scrollHeatmap.sessions > 0 ? (
+                    <ClickHeatmapCanvas
+                      heatmap={
+                        clickHeatmap
+                          ? {
+                              ...clickHeatmap,
+                              grid: { ...clickHeatmap.grid, cells: [] },
+                              plotted: 0,
+                            }
+                          : {
+                              path: selectedPath,
+                              clicks: 0,
+                              sessions: 0,
+                              plotted: 0,
+                              plottedSessions: 0,
+                              excluded: 0,
+                              truncated: false,
+                              grid: { width: 100, height: 120, cells: [] },
+                              page: {
+                                docWidth: 1280,
+                                docHeight: 1800,
+                              },
+                              elements: [],
+                              byActor: [],
+                              byProvider: [],
+                            }
+                      }
+                      domain={domain}
+                      scrollDepth={scrollDepthForPreview}
+                    />
+                  ) : null}
+                  {scrollHeatmap && scrollHeatmap.sessions > 0 ? (
+                    <ScrollHeatmapChart heatmap={scrollHeatmap} />
                   ) : null}
                 </div>
-                {scrollQuery.isLoading ? (
-                  <p className="text-sm text-muted-foreground">
-                    Loading scroll…
-                  </p>
-                ) : null}
-                {scrollHeatmap && scrollHeatmap.sessions === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border/70 px-3 py-8 text-sm text-muted-foreground">
-                    No scroll milestones for this page in the selected range.
-                  </p>
-                ) : null}
-                {scrollHeatmap && scrollHeatmap.sessions > 0 ? (
-                  <ScrollHeatmapChart heatmap={scrollHeatmap} />
-                ) : null}
-              </div>
+              )}
             </>
           )}
         </section>

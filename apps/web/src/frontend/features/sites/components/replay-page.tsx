@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
 import { getRouteApi, Link } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import {
   AlertDialog,
@@ -64,6 +64,7 @@ export function ReplayPage() {
   const [selectedId, setSelectedId] = useState<string | undefined>(
     search.recordingId
   )
+  const activeItemRef = useRef<HTMLButtonElement>(null)
 
   const list = useInfiniteQuery(
     recordingsQueryOptions(slug, siteId, {
@@ -82,80 +83,126 @@ export function ReplayPage() {
     enabled: Boolean(activeId),
   })
 
+  useEffect(() => {
+    if (!activeId) return
+    activeItemRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: "smooth",
+    })
+  }, [activeId, recordings.length])
+
   return (
-    <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-      <section className="space-y-3">
-        <PageHeader
-          title="Replay"
-          description="Watch recorded browser sessions for humans and agents."
-        />
-        {(search.journeyId || search.simulationId || search.actorType) && (
-          <p className="rounded-xl border border-border/70 px-3 py-2 text-[12px] text-muted-foreground">
-            Filtered
-            {search.actorType ? ` · ${search.actorType}` : ""}
-            {search.journeyId
-              ? ` · journey ${search.journeyId.slice(0, 8)}`
-              : ""}
-            {search.simulationId
-              ? ` · simulation ${search.simulationId.slice(0, 8)}`
-              : ""}
-          </p>
-        )}
-        <div className="space-y-2">
-          {recordings.map((row) => {
-            const active = row.id === activeId
-            return (
-              <button
-                key={row.id}
-                type="button"
-                onClick={() => setSelectedId(row.id)}
-                className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
-                  active
-                    ? "border-foreground/30 bg-foreground/5"
-                    : "border-border/70 hover:bg-foreground/[0.03]"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-medium">{actorLabel(row)}</p>
-                    <p className="text-[12px] text-muted-foreground">
-                      {formatWhen(row.startedAt)} ·{" "}
-                      {formatDuration(row.durationMs)}
+    <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
+      <section className="lg:sticky lg:top-4 lg:self-start">
+        <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
+          <div className="space-y-2 border-b border-border/60 px-3 py-3">
+            <PageHeader
+              title="Replay"
+              description="Session history for humans and browser agents."
+            />
+            {(search.journeyId || search.simulationId || search.actorType) && (
+              <p className="rounded-lg border border-border/70 px-2.5 py-1.5 text-[12px] text-muted-foreground">
+                Filtered
+                {search.actorType ? ` · ${search.actorType}` : ""}
+                {search.journeyId
+                  ? ` · journey ${search.journeyId.slice(0, 8)}`
+                  : ""}
+                {search.simulationId
+                  ? ` · simulation ${search.simulationId.slice(0, 8)}`
+                  : ""}
+              </p>
+            )}
+          </div>
+          <div className="max-h-[min(72vh,720px)] space-y-1 overflow-y-auto p-2">
+            {recordings.map((row) => {
+              const active = row.id === activeId
+              const agent =
+                row.sessionKind === "browser_agent" || row.actorType === "agent"
+              return (
+                <button
+                  key={row.id}
+                  ref={active ? activeItemRef : undefined}
+                  type="button"
+                  onClick={() => setSelectedId(row.id)}
+                  className={`w-full rounded-lg px-3 py-2.5 text-left transition ${
+                    active
+                      ? "bg-foreground text-background"
+                      : "hover:bg-foreground/[0.04]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {actorLabel(row)}
+                      </p>
+                      <p
+                        className={`text-[12px] ${
+                          active
+                            ? "text-background/70"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {formatWhen(row.startedAt)} ·{" "}
+                        {formatDuration(row.durationMs)}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={active ? "secondary" : "outline"}
+                      title={recordingStatusHint(row.status)}
+                      className="shrink-0"
+                    >
+                      {recordingStatusLabel(row.status)}
+                    </Badge>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <span
+                      className={`inline-flex h-1.5 w-1.5 rounded-full ${
+                        agent
+                          ? active
+                            ? "bg-background"
+                            : "bg-foreground/70"
+                          : active
+                            ? "bg-background/60"
+                            : "bg-muted-foreground/50"
+                      }`}
+                    />
+                    <p
+                      className={`truncate font-mono text-[11px] ${
+                        active
+                          ? "text-background/70"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {row.entryPath || "/"}
                     </p>
                   </div>
-                  <Badge
-                    variant="outline"
-                    title={recordingStatusHint(row.status)}
-                  >
-                    {recordingStatusLabel(row.status)}
-                  </Badge>
-                </div>
-                <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
-                  {row.entryPath || "/"}
-                </p>
-              </button>
-            )
-          })}
-          {recordings.length === 0 && !list.isLoading ? (
-            <p className="rounded-xl border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
-              No recordings yet. Enable replay on the site SDK to capture
-              browser sessions.
-            </p>
-          ) : null}
-          {list.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading recordings…</p>
-          ) : null}
-          {list.hasNextPage ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              Load more
-            </Button>
-          ) : null}
+                </button>
+              )
+            })}
+            {recordings.length === 0 && !list.isLoading ? (
+              <p className="rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
+                No recordings yet. Enable replay on the site SDK to capture
+                browser sessions.
+              </p>
+            ) : null}
+            {list.isLoading ? (
+              <p className="px-2 py-4 text-sm text-muted-foreground">
+                Loading recordings…
+              </p>
+            ) : null}
+            {list.hasNextPage ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full"
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+              >
+                Load more
+              </Button>
+            ) : null}
+          </div>
         </div>
       </section>
 

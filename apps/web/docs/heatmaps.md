@@ -27,4 +27,6 @@ Shared filters: date range, `actor_type`, `actor_provider`, `device`, `simulated
 
 ## Preview
 
-The click canvas draws a safe page frame from median document dimensions. It does not iframe the live site.
+The click canvas overlays density on a live iframe of `https://{site.domain}{path}` when the target allows framing. Median document width/height from observed sessions size the stage. If framing is blocked, density still draws on a fallback frame.
+
+Scroll mode scrolls that same preview to the median depth (agent median when the actor filter is agents) and paints a depth band on the page.
