@@ -6,8 +6,13 @@ import type { Database } from "../../../../lib/db"
 import { asNumber, type StatsRange } from "./stats"
 
 const pageviewName = "pageview"
-const identityEvents = new Set(["pageview", "identify", "agent_identify"])
+const systemEventNames = ["pageview", "identify", "agent_identify"] as const
 const actorOrder = ["human", "agent", "crawler", "bot", "unknown"] as const
+
+const journeyKeySql = sql`${event.sessionKind} || ':' || case
+  when ${event.journeyId} != '' then ${event.journeyId}
+  else ${event.sessionId}
+end`
 
 export type ActorTypeKey = (typeof actorOrder)[number]
 
@@ -115,7 +120,8 @@ export type ComparisonSide = {
   journeys: number
   pagesPerJourney: number | null
   averageDurationMs: number | null
-  conversions: number
+  customEvents: number
+  conversions: number | null
   revenueAttributed: null
 }
 
@@ -155,11 +161,25 @@ async function loadActorEventTotals(
         when ${event.actorType} = 'human' then ${event.visitorId}
         when ${event.actorType} = 'agent' and ${event.sessionKind} in ('browser_agent', 'browser_human') then ${event.visitorId}
         else null end)`,
-      journeys: sql<number>`count(distinct case when ${event.journeyId} != '' then ${event.journeyId} else ${event.sessionId} end)`,
     })
     .from(event)
     .where(rangeWhere(siteId, range))
     .groupBy(event.actorType)
+}
+
+async function loadActorJourneyTotals(
+  db: Database,
+  siteId: string,
+  range: StatsRange
+) {
+  return db
+    .select({
+      actorType: analyticsSession.actorType,
+      journeys: sql<number>`count(*)`,
+    })
+    .from(analyticsSession)
+    .where(sessionRangeWhere(siteId, range))
+    .groupBy(analyticsSession.actorType)
 }
 
 async function loadProviderRows(
@@ -177,7 +197,7 @@ async function loadProviderRows(
         when ${event.actorType} = 'human' then ${event.visitorId}
         when ${event.actorType} = 'agent' and ${event.sessionKind} in ('browser_agent', 'browser_human') then ${event.visitorId}
         else null end)`,
-      journeys: sql<number>`count(distinct case when ${event.journeyId} != '' then ${event.journeyId} else ${event.sessionId} end)`,
+      journeys: sql<number>`count(distinct ${journeyKeySql})`,
     })
     .from(event)
     .where(rangeWhere(siteId, range))
@@ -201,7 +221,7 @@ async function loadPageRows(db: Database, siteId: string, range: StatsRange) {
     db
       .select({
         path: event.path,
-        journeys: sql<number>`count(distinct case when ${event.journeyId} != '' then ${event.journeyId} else ${event.sessionId} end)`,
+        journeys: sql<number>`count(distinct ${journeyKeySql})`,
       })
       .from(event)
       .where(where)
@@ -411,17 +431,17 @@ async function loadComparisonSide(
   range: StatsRange,
   actorType: ActorTypeKey
 ): Promise<ComparisonSide> {
-  const [[eventTotals], [sessionTotals], [conversionTotals]] =
+  const [[eventTotals], [sessionTotals], [customEventTotals]] =
     await Promise.all([
       db
         .select({
           pageviews: sql<number>`sum(case when ${event.name} = ${pageviewName} then 1 else 0 end)`,
-          journeys: sql<number>`count(distinct case when ${event.journeyId} != '' then ${event.journeyId} else ${event.sessionId} end)`,
         })
         .from(event)
         .where(and(rangeWhere(siteId, range), eq(event.actorType, actorType))),
       db
         .select({
+          journeys: sql<number>`count(*)`,
           pagesPerJourney: sql<number | null>`avg(${analyticsSession.pageviewCount})`,
           averageDurationMs: sql<
             number | null
@@ -436,14 +456,17 @@ async function loadComparisonSide(
         ),
       db
         .select({
-          conversions: sql<number>`count(*)`,
+          customEvents: sql<number>`count(*)`,
         })
         .from(event)
         .where(
           and(
             rangeWhere(siteId, range),
             eq(event.actorType, actorType),
-            sql`${event.name} not in ('pageview', 'identify', 'agent_identify')`
+            sql`${event.name} not in (${sql.join(
+              systemEventNames.map((name) => sql`${name}`),
+              sql`, `
+            )})`
           )
         ),
     ])
@@ -463,20 +486,24 @@ async function loadComparisonSide(
 
   return {
     pageviews: asNumber(eventTotals?.pageviews),
-    journeys: asNumber(eventTotals?.journeys),
+    journeys: asNumber(sessionTotals?.journeys),
     pagesPerJourney: meaningfulPages,
     averageDurationMs: meaningfulDuration,
-    conversions: asNumber(conversionTotals?.conversions),
+    customEvents: asNumber(customEventTotals?.customEvents),
+    conversions: null,
     revenueAttributed: null,
   }
 }
 
 function foldActorBuckets(
-  rows: Array<{
+  eventRows: Array<{
     actorType: string
     events: number
     pageviews: number
     visitors: number | null
+  }>,
+  journeyRows: Array<{
+    actorType: string
     journeys: number
   }>
 ) {
@@ -499,17 +526,21 @@ function foldActorBuckets(
     })
   }
 
-  for (const row of rows) {
+  for (const row of eventRows) {
     const actorType = actorLabel(row.actorType)
     const current = map.get(actorType)!
     current.events += asNumber(row.events)
     current.pageviews += asNumber(row.pageviews)
-    current.journeys += asNumber(row.journeys)
     if (actorType === "human" || actorType === "agent") {
       current.visitors = asNumber(row.visitors)
     } else {
       current.visitors = null
     }
+  }
+
+  for (const row of journeyRows) {
+    const actorType = actorLabel(row.actorType)
+    map.get(actorType)!.journeys += asNumber(row.journeys)
   }
 
   return map
@@ -524,6 +555,8 @@ export async function loadActorsAnalytics(
   const [
     currentRows,
     previousRows,
+    currentJourneys,
+    previousJourneys,
     providerRows,
     previousProviderRows,
     pages,
@@ -534,6 +567,8 @@ export async function loadActorsAnalytics(
   ] = await Promise.all([
     loadActorEventTotals(db, siteId, range),
     loadActorEventTotals(db, siteId, previous),
+    loadActorJourneyTotals(db, siteId, range),
+    loadActorJourneyTotals(db, siteId, previous),
     loadProviderRows(db, siteId, range),
     loadProviderRows(db, siteId, previous),
     loadPageRows(db, siteId, range),
@@ -543,8 +578,8 @@ export async function loadActorsAnalytics(
     loadComparisonSide(db, siteId, range, "crawler"),
   ])
 
-  const current = foldActorBuckets(currentRows)
-  const prior = foldActorBuckets(previousRows)
+  const current = foldActorBuckets(currentRows, currentJourneys)
+  const prior = foldActorBuckets(previousRows, previousJourneys)
   const totalEvents = [...current.values()].reduce(
     (sum, row) => sum + row.events,
     0
@@ -649,8 +684,6 @@ export async function loadActorsAnalytics(
     .sort((a, b) => b.events - a.events)
     .slice(0, 50)
 
-  void identityEvents
-
   return {
     overview,
     providers,
@@ -663,7 +696,9 @@ export async function loadActorsAnalytics(
       "Crawler visit grouping is low-confidence (provider + time window) and is not browser navigation.",
       "Average duration is only reported for browser-like sessions.",
       "Revenue is not attributed to agents or crawlers in this phase; existing Stripe attribution is unchanged.",
-      "Conversion counts are custom events excluding pageview, identify, and agent_identify.",
+      "Custom events are counted separately from conversions. Conversion counts stay unavailable until sites can configure conversion event names.",
+      "Journey totals come from analytics_session rows (one per session kind). Event-level journey distincts are namespaced by session_kind so browser, crawler, and server units do not collapse together.",
+      "Previous-period percentage changes are omitted when the prior value is zero or the metric is unavailable; actor-classification changes across periods are not adjusted.",
     ],
   }
 }

@@ -41,6 +41,13 @@ function formatNullable(value: number | null, digits = 0) {
 }
 
 function Delta({ current, previous }: { current: number; previous: number }) {
+  if (previous === 0 && current > 0) {
+    return (
+      <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
+        new
+      </span>
+    )
+  }
   const delta = changePercent(current, previous)
   if (delta == null) return null
   return (
@@ -206,7 +213,8 @@ function ActorsBody({ data }: { data: ActorsAnalytics }) {
                   ["Journeys / visits", "journeys"],
                   ["Pages per journey", "pagesPerJourney"],
                   ["Average duration", "averageDurationMs"],
-                  ["Conversion events", "conversions"],
+                  ["Custom events", "customEvents"],
+                  ["Conversions", "conversions"],
                   ["Revenue attributed", "revenueAttributed"],
                 ] as const
               ).map(([label, key]) => (

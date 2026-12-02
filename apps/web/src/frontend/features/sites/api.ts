@@ -151,7 +151,8 @@ export type ActorsAnalytics = {
       journeys: number
       pagesPerJourney: number | null
       averageDurationMs: number | null
-      conversions: number
+      customEvents: number
+      conversions: number | null
       revenueAttributed: null
     }
     agent: {
@@ -159,7 +160,8 @@ export type ActorsAnalytics = {
       journeys: number
       pagesPerJourney: number | null
       averageDurationMs: number | null
-      conversions: number
+      customEvents: number
+      conversions: number | null
       revenueAttributed: null
     }
     crawler: {
@@ -167,7 +169,8 @@ export type ActorsAnalytics = {
       journeys: number
       pagesPerJourney: number | null
       averageDurationMs: number | null
-      conversions: number
+      customEvents: number
+      conversions: number | null
       revenueAttributed: null
     }
   }
@@ -478,7 +481,9 @@ export function changePercent(
   current: number,
   previous: number
 ): number | null {
-  if (previous <= 0) return current > 0 ? 100 : current === 0 ? 0 : null
+  if (!Number.isFinite(current) || !Number.isFinite(previous)) return null
+  if (previous === 0) return current === 0 ? 0 : null
+  if (previous < 0) return null
   return Math.round(((current - previous) / previous) * 100)
 }
 
