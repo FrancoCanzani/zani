@@ -24,7 +24,7 @@
       "persistent": true
     },
     "deploy": {
-      "dependsOn": ["build"],
+      "dependsOn": ["^build", "build"],
       "cache": false
     },
     "db:generate": {

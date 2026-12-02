@@ -9,6 +9,7 @@ declare global {
 ;(() => {
   const el = document.currentScript
   if (!(el instanceof HTMLScriptElement)) return
+  // Installations use data-key; data-project was never part of the public API.
   const key = el.getAttribute("data-key")
   if (!key) return
   const collectUrl = new URL("/api/v1/collect", el.src)

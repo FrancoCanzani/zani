@@ -1,6 +1,5 @@
+import { actorTypes, serverCollectTypes } from "@zani-analytics/shared"
 import { z } from "zod"
-
-import { actorTypes } from "../../../../lib/actor/types"
 
 const propValueSchema = z.union([
   z.string(),
@@ -9,12 +8,7 @@ const propValueSchema = z.union([
   z.null(),
 ])
 
-export const serverCollectTypes = [
-  "page_view",
-  "event",
-  "agent_identify",
-  "crawler",
-] as const
+export { serverCollectTypes }
 
 export const serverCollectBodySchema = z.object({
   type: z.enum(serverCollectTypes),

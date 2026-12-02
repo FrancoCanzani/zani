@@ -35,11 +35,14 @@ export type CollectEventPayload = {
   actor?: ActorRef
 }
 
-export type ServerCollectType =
-  | "page_view"
-  | "event"
-  | "agent_identify"
-  | "crawler"
+export const serverCollectTypes = [
+  "page_view",
+  "event",
+  "agent_identify",
+  "crawler",
+] as const
+
+export type ServerCollectType = (typeof serverCollectTypes)[number]
 
 export type ServerCollectPayload = {
   type: ServerCollectType

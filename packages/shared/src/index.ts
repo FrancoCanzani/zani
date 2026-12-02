@@ -21,7 +21,7 @@ export type {
   ServerCollectType,
   StoredEventActor,
 } from "./events"
-export { ingestChannels } from "./events"
+export { ingestChannels, serverCollectTypes } from "./events"
 export type {
   AnalyticsSessionId,
   AnonymousVisitorId,

@@ -1,6 +1,6 @@
 # Server-side and agent ingestion
 
-Zani’s browser SDK (`/script.js` → `POST /api/v1/collect`) remains the path for first-party browser traffic. Origin validation on that route is unchanged.
+Zani’s browser SDK (`packages/sdk` → Worker `/script.js` → `POST /api/v1/collect`) remains the path for first-party browser traffic. Origin validation on that route is unchanged.
 
 Server-originated traffic (crawlers, Workers, reverse proxies, backend agents) uses a **separate secret**:
 
@@ -9,7 +9,18 @@ Server-originated traffic (crawlers, Workers, reverse proxies, backend agents) u
 - No Origin check (server-to-server)
 - Rate limited (~120 requests/minute/site, Cache API)
 
-Browser write keys (`x-write-key` / `data-key`) must never be used as server credentials.
+Browser write keys (`x-write-key` / `data-key`) must never be used as server credentials. The browser SDK never reads or sends `x-server-key`.
+
+## Monorepo layout
+
+| Piece | Location |
+| --- | --- |
+| Browser SDK | `packages/sdk` (`@zani-analytics/sdk`) |
+| Shared domain types | `packages/shared` (actor / ingest channel / server payload types) |
+| Collect routes + classification | `apps/web/src/backend` |
+| Deployable | `apps/web` (SPA + Worker via Cloudflare Vite plugin) |
+
+`bun run deploy` builds `@zani-analytics/sdk` before the Worker so `/script.js` always serves the current IIFE.
 
 ## Credentials
 
@@ -22,12 +33,14 @@ Both keys are shown once at create/rotate time and stored only as SHA-256 hashes
 
 ## Actor metadata (untrusted)
 
-Client-supplied `actor` is sanitized and classified:
+Client-supplied `actor` is sanitized and classified in the Worker:
 
 1. Known User-Agent signatures win over self-report.
 2. Provider names must match the Phase 1 registry (e.g. `openai`, `anthropic`). Unknown providers are dropped.
 3. Self-reported identity is stored as `method=self_reported`, `verified=false` (prop `actor_verified=false`).
 4. Signed short-lived agent tokens are reserved for a later phase.
+
+The SDK package does not contain classification logic.
 
 ## Event types (`POST /api/v1/collect/server`)
 
@@ -49,11 +62,15 @@ Client-supplied `actor` is sanitized and classified:
 | `event` | custom `name` | Requires `name` |
 | `agent_identify` | `agent_identify` | Explicit agent self-report |
 
-Events set `ingest_channel=server` (browser collect sets `browser`).
+Events set `ingest_channel=server` (browser collect sets `browser`). Browser collect payload fields are unchanged for existing installations.
 
 ## Browser agent identify
 
+Script attribute remains `data-key` (same as before the SDK extraction). Public API:
+
 ```js
+zani.track("signup", { plan: "pro" })
+zani.identify(userId, { email })
 zani.agent.identify({
   provider: "openai",
   runtime: "browser",
@@ -62,7 +79,9 @@ zani.agent.identify({
 })
 ```
 
-Posts to `/api/v1/collect` with Origin + write key. Marked unverified self-report unless the UA already matches a known signature.
+Visitor IDs still persist in `localStorage` under `zani_aid` / `zani_ft` / `zani_lt`.
+
+`agent.identify` posts to `/api/v1/collect` with Origin + write key. Marked unverified self-report unless the UA already matches a known signature.
 
 ## Integration examples
 
@@ -84,40 +103,32 @@ export default {
           "x-server-key": env.ZANI_SERVER_KEY,
         },
         body: JSON.stringify({
-          type: /bot|crawl|gptbot|claudebot/i.test(
-            request.headers.get("user-agent") ?? ""
-          )
-            ? "crawler"
-            : "page_view",
-          page: { url: url.href, referrer: request.headers.get("referer") ?? undefined },
+          type: "crawler",
+          page: { url: url.toString(), path: url.pathname },
           request: {
             userAgent: request.headers.get("user-agent") ?? undefined,
-            ip: request.headers.get("cf-connecting-ip") ?? undefined,
           },
         }),
       })
     }
 
-    return env.ASSETS.fetch(request)
+    return fetch(request)
   },
 }
 ```
 
-### curl — GPTBot observation
+### curl
 
 ```bash
 curl -i -X POST "$ZANI/api/v1/collect/server" \
   -H "content-type: application/json" \
   -H "x-server-key: $SERVER_KEY" \
   -d '{
-    "type": "crawler",
-    "page": { "url": "https://example.com/pricing" },
-    "request": { "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.2)" },
-    "actor": { "type": "crawler", "provider": "openai" }
+    "type": "page_view",
+    "page": { "path": "/pricing" },
+    "request": { "userAgent": "GPTBot/1.2" }
   }'
 ```
-
-### curl — ClaudeBot observation
 
 ```bash
 curl -i -X POST "$ZANI/api/v1/collect/server" \
@@ -126,11 +137,10 @@ curl -i -X POST "$ZANI/api/v1/collect/server" \
   -d '{
     "type": "crawler",
     "page": { "url": "https://example.com/docs" },
-    "request": { "userAgent": "Mozilla/5.0 ClaudeBot/1.0" }
+    "request": { "userAgent": "ClaudeBot/1.0" },
+    "actor": { "type": "crawler", "provider": "anthropic" }
   }'
 ```
-
-### curl — explicit agent identify (server)
 
 ```bash
 curl -i -X POST "$ZANI/api/v1/collect/server" \
@@ -138,7 +148,7 @@ curl -i -X POST "$ZANI/api/v1/collect/server" \
   -H "x-server-key: $SERVER_KEY" \
   -d '{
     "type": "agent_identify",
-    "page": { "path": "/" },
+    "page": { "path": "/task" },
     "actor": {
       "type": "agent",
       "provider": "openai",
@@ -149,4 +159,10 @@ curl -i -X POST "$ZANI/api/v1/collect/server" \
   }'
 ```
 
-Zani cannot observe every request on your infrastructure automatically—ship one of these integrations (Worker, proxy, app middleware) to forward document hits.
+### Reverse proxies / request logs
+
+Forward only document navigations. Prefer the inbound `User-Agent` (and optional client IP) in `request`, not the proxy’s own UA. Do not send static assets, health checks, or internal admin paths.
+
+## Out of scope
+
+Automatic observation of every request on a customer’s origin, signed agent tokens, session redesign, Agents dashboard, session replay.

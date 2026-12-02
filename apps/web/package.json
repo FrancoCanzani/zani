@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build:sdk": "bun run --cwd ../../packages/sdk build",
+    "build": "bun run build:sdk && vite build",
     "preview": "bun run build && vite preview",
     "deploy": "bun run build && wrangler deploy",
     "lint": "eslint .",
