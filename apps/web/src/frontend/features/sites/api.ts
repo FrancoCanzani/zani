@@ -1029,3 +1029,133 @@ export function activityQueryOptions(
     staleTime: statsStaleMs,
   })
 }
+
+export type SessionRecording = {
+  id: string
+  sessionId: string
+  visitorId?: string
+  journeyId?: string
+  actorType: string
+  actorProvider?: string
+  sessionKind: string
+  simulationId?: string
+  status: "recording" | "completed" | "incomplete" | "failed"
+  startedAt: number
+  endedAt?: number
+  durationMs: number
+  chunkCount: number
+  byteSize: number
+  entryPath?: string
+  retentionDays: number
+}
+
+export type SessionRecordingList = {
+  recordings: SessionRecording[]
+  nextCursor?: string
+}
+
+export function recordingsQueryOptions(
+  slug: string,
+  siteId: string,
+  filters?: {
+    sessionId?: string
+    journeyId?: string
+    simulationId?: string
+    actorType?: "human" | "agent" | "crawler"
+  }
+) {
+  return infiniteQueryOptions({
+    queryKey: ["recordings", slug, siteId, filters ?? {}] as const,
+    queryFn: async ({ pageParam }) =>
+      requireJson<SessionRecordingList>(
+        await api.workspaces[":slug"].sites[":siteId"].recordings.$get({
+          param: { slug, siteId },
+          query: {
+            ...(filters?.sessionId ? { sessionId: filters.sessionId } : {}),
+            ...(filters?.journeyId ? { journeyId: filters.journeyId } : {}),
+            ...(filters?.simulationId
+              ? { simulationId: filters.simulationId }
+              : {}),
+            ...(filters?.actorType ? { actorType: filters.actorType } : {}),
+            ...(pageParam ? { cursor: pageParam } : {}),
+            limit: "20",
+          },
+        }),
+        "recordings"
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor,
+    staleTime: statsStaleMs,
+  })
+}
+
+export function recordingDetailQueryOptions(
+  slug: string,
+  siteId: string,
+  recordingId: string
+) {
+  return queryOptions({
+    queryKey: ["recording", slug, siteId, recordingId] as const,
+    queryFn: async () =>
+      requireJson<{
+        recording: SessionRecording
+        chunks: Array<{
+          seq: number
+          byteSize: number
+          eventCount: number
+          startedAt: number
+          endedAt: number
+        }>
+      }>(
+        await api.workspaces[":slug"].sites[":siteId"].recordings[
+          ":recordingId"
+        ].$get({
+          param: { slug, siteId, recordingId },
+        }),
+        "recording"
+      ),
+    staleTime: statsStaleMs,
+  })
+}
+
+export async function fetchRecordingEvents(
+  slug: string,
+  siteId: string,
+  recordingId: string
+) {
+  const events: unknown[] = []
+  let fromSeq = 0
+  for (let i = 0; i < 100; i += 1) {
+    const page = await requireJson<{
+      events: unknown[]
+      nextSeq?: number
+      complete: boolean
+    }>(
+      await api.workspaces[":slug"].sites[":siteId"].recordings[
+        ":recordingId"
+      ].events.$get({
+        param: { slug, siteId, recordingId },
+        query: { fromSeq: String(fromSeq), limit: "20" },
+      }),
+      "events"
+    )
+    events.push(...page.events)
+    if (page.complete || page.nextSeq === undefined) break
+    fromSeq = page.nextSeq
+  }
+  return events
+}
+
+export async function deleteRecording(
+  slug: string,
+  siteId: string,
+  recordingId: string
+) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].recordings[
+    ":recordingId"
+  ].$delete({
+    param: { slug, siteId, recordingId },
+  })
+  if (!response.ok) throw new Error("Could not delete recording.")
+  return requireJson<{ ok: true }>(response, "ok")
+}

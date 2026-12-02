@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { Suspense, type ReactNode } from "react"
 
 import { Skeleton } from "@components/ui/skeleton"
@@ -88,7 +89,15 @@ function Section({
   )
 }
 
-function ActorsBody({ data }: { data: ActorsAnalytics }) {
+function ActorsBody({
+  data,
+  slug,
+  siteId,
+}: {
+  data: ActorsAnalytics
+  slug: string
+  siteId: string
+}) {
   const empty = data.totals.events === 0
 
   if (empty) {
@@ -457,7 +466,11 @@ function ActorsBody({ data }: { data: ActorsAnalytics }) {
         </div>
       </Section>
 
-      <ConversionsSection data={data.conversions} />
+      <ConversionsSection
+        data={data.conversions}
+        slug={slug}
+        siteId={siteId}
+      />
 
       <Section title="Limitations">
         <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
@@ -475,7 +488,15 @@ function formatRate(value: number | null) {
   return `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`
 }
 
-function ConversionsSection({ data }: { data: ConversionsAnalytics }) {
+function ConversionsSection({
+  data,
+  slug,
+  siteId,
+}: {
+  data: ConversionsAnalytics
+  slug: string
+  siteId: string
+}) {
   if (!data.configured || !data.overview) {
     return (
       <Section
@@ -673,7 +694,14 @@ function ConversionsSection({ data }: { data: ConversionsAnalytics }) {
                 className="border-b border-border/50 last:border-0"
               >
                 <td className="max-w-[12rem] truncate px-3 py-2 font-mono text-[12px]">
-                  {row.journeyId}
+                  <Link
+                    to="/$slug/$siteId/replay"
+                    params={{ slug, siteId }}
+                    search={{ journeyId: row.journeyId }}
+                    className="underline-offset-2 hover:underline"
+                  >
+                    {row.journeyId}
+                  </Link>
                 </td>
                 <td className="px-3 py-2 font-mono text-[12px]">
                   {row.eventName}
@@ -761,7 +789,7 @@ function ActorsContent() {
           ) : null}
         </p>
       </div>
-      <ActorsBody data={data} />
+      <ActorsBody data={data} slug={slug} siteId={siteId} />
     </div>
   )
 }

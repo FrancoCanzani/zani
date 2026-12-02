@@ -50,6 +50,13 @@
       "when": 1796217000000,
       "tag": "0006_simulation_observability",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796219000000,
+      "tag": "0007_zippy_night_thrasher",
+      "breakpoints": true
     }
   ]
 }

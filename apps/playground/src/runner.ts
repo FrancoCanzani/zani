@@ -98,19 +98,19 @@ async function report(
   }
 }
 
-async function prepareCollectRouting(
+async function injectSimulationId(
   page: Page,
+  pattern: string,
   simulationId: string,
-  collectRewrite?: string
+  rewriteUrl?: string
 ) {
-  // One handler only — later Playwright routes shadow earlier ones, so a
-  // separate rewrite route would drop simulationId injection.
-  await page.route("**/api/v1/collect**", async (route) => {
+  // One handler per pattern — later Playwright routes shadow earlier ones.
+  await page.route(pattern, async (route) => {
     const request = route.request()
     if (request.method() !== "POST") {
-      if (collectRewrite) {
+      if (rewriteUrl) {
         await route.continue({
-          url: collectRewrite,
+          url: rewriteUrl,
           method: request.method(),
           headers: request.headers(),
           postData: request.postData() ?? undefined,
@@ -131,7 +131,7 @@ async function prepareCollectRouting(
     }
 
     await route.continue({
-      ...(collectRewrite ? { url: collectRewrite } : {}),
+      ...(rewriteUrl ? { url: rewriteUrl } : {}),
       method: request.method(),
       headers: {
         ...request.headers(),
@@ -140,6 +140,28 @@ async function prepareCollectRouting(
       postData,
     })
   })
+}
+
+async function prepareCollectRouting(
+  page: Page,
+  simulationId: string,
+  collectRewrite?: string
+) {
+  await injectSimulationId(
+    page,
+    "**/api/v1/collect**",
+    simulationId,
+    collectRewrite
+  )
+  const recordingsRewrite = collectRewrite
+    ? collectRewrite.replace(/\/api\/v1\/collect\/?$/, "/api/v1/recordings")
+    : undefined
+  await injectSimulationId(
+    page,
+    "**/api/v1/recordings**",
+    simulationId,
+    recordingsRewrite
+  )
 }
 
 async function identifyBrowserAgent(page: Page, taskId: string) {

@@ -36,6 +36,15 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ["@zani-analytics/sdk"],
+    exclude: [
+      "@zani-analytics/sdk",
+      "@rrweb/record",
+      "@rrweb/replay",
+      "@rrweb/types",
+      "rrweb",
+    ],
+  },
+  ssr: {
+    external: ["@rrweb/record", "@rrweb/replay", "@rrweb/types", "rrweb"],
   },
 })

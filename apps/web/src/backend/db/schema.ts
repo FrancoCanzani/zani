@@ -496,3 +496,76 @@ export const revenueMovement = sqliteTable(
     ),
   ]
 )
+
+export const sessionRecording = sqliteTable(
+  "session_recording",
+  {
+    id: text("id").primaryKey(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    sessionId: text("session_id").notNull(),
+    visitorId: text("visitor_id").notNull().default(""),
+    journeyId: text("journey_id").notNull().default(""),
+    actorType: text("actor_type").notNull().default("human"),
+    actorProvider: text("actor_provider").notNull().default(""),
+    sessionKind: text("session_kind").notNull().default("browser_human"),
+    simulationId: text("simulation_id").notNull().default(""),
+    status: text("status").notNull().default("recording"),
+    startedAt: integer("started_at").notNull(),
+    endedAt: integer("ended_at"),
+    durationMs: integer("duration_ms").notNull().default(0),
+    chunkCount: integer("chunk_count").notNull().default(0),
+    byteSize: integer("byte_size").notNull().default(0),
+    entryPath: text("entry_path").notNull().default(""),
+    retentionDays: integer("retention_days").notNull().default(30),
+  },
+  (table) => [
+    index("session_recording_site_started_idx").on(
+      table.siteId,
+      table.startedAt
+    ),
+    index("session_recording_site_session_idx").on(
+      table.siteId,
+      table.sessionId
+    ),
+    index("session_recording_site_journey_idx").on(
+      table.siteId,
+      table.journeyId
+    ),
+    index("session_recording_site_simulation_idx").on(
+      table.siteId,
+      table.simulationId
+    ),
+    index("session_recording_site_status_idx").on(table.siteId, table.status),
+  ]
+)
+
+export const sessionRecordingChunk = sqliteTable(
+  "session_recording_chunk",
+  {
+    id: text("id").primaryKey(),
+    recordingId: text("recording_id")
+      .notNull()
+      .references(() => sessionRecording.id, { onDelete: "cascade" }),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    r2Key: text("r2_key").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    eventCount: integer("event_count").notNull().default(0),
+    startedAt: integer("started_at").notNull(),
+    endedAt: integer("ended_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("session_recording_chunk_recording_seq_idx").on(
+      table.recordingId,
+      table.seq
+    ),
+    index("session_recording_chunk_site_recording_idx").on(
+      table.siteId,
+      table.recordingId
+    ),
+  ]
+)

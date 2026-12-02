@@ -8,6 +8,7 @@ import type {
 } from "@zani-analytics/shared"
 
 import type { AutoTrackOptions } from "./auto-track/types"
+import type { RecordOptions } from "./record/types"
 
 export type PropMap = Record<string, EventPropValue>
 
@@ -15,8 +16,10 @@ export type ZaniClientOptions = {
   writeKey: string
   collectUrl: string | URL
   identifyUrl?: string | URL
+  recordingsUrl?: string | URL
   autoPageviews?: boolean
   autoTrack?: AutoTrackOptions
+  record?: RecordOptions
 }
 
 export type IdentifyTraits = {
@@ -41,6 +44,7 @@ export type ZaniPublicApi = {
     identify: (input: AgentIdentifyInput) => void
   }
   stopAutoTrack?: () => void
+  stopRecording?: () => void
 }
 
 export type {

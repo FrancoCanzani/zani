@@ -131,6 +131,18 @@ export function PlaygroundDetailPage() {
               All simulations
             </Link>
           </Button>
+          {(simulation.mode === "human" ||
+            simulation.mode === "browser_agent") && (
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to="/$slug/$siteId/replay"
+                params={{ slug, siteId }}
+                search={{ simulationId }}
+              >
+                Replay
+              </Link>
+            </Button>
+          )}
           {(simulation.status === "queued" ||
             simulation.status === "running") && (
             <Button

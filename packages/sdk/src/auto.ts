@@ -1,5 +1,6 @@
 import { createClient } from "./client"
 import type { AutoTrackOptions } from "./auto-track"
+import type { RecordOptions } from "./record"
 
 declare global {
   interface Window {
@@ -86,6 +87,16 @@ function autoTrackFromScript(el: HTMLScriptElement): AutoTrackOptions | undefine
   return enabled ? options : undefined
 }
 
+function recordFromScript(el: HTMLScriptElement): RecordOptions | undefined {
+  if (!truthy(el.getAttribute("data-replay"))) return
+  return {
+    enabled: true,
+    blockSelector: el.getAttribute("data-replay-block") || undefined,
+    maskTextSelector: el.getAttribute("data-replay-mask") || undefined,
+    maskAllInputs: !truthy(el.getAttribute("data-replay-unmask-inputs")),
+  }
+}
+
 ;(() => {
   const el = document.currentScript
   if (!(el instanceof HTMLScriptElement)) return
@@ -94,11 +105,14 @@ function autoTrackFromScript(el: HTMLScriptElement): AutoTrackOptions | undefine
   if (!key) return
   const collectUrl = new URL("/api/v1/collect", el.src)
   const identifyUrl = new URL("/api/v1/identify", el.src)
+  const recordingsUrl = new URL("/api/v1/recordings", el.src)
   window.zani = createClient({
     writeKey: key,
     collectUrl,
     identifyUrl,
+    recordingsUrl,
     autoPageviews: true,
     autoTrack: autoTrackFromScript(el),
+    record: recordFromScript(el),
   })
 })()

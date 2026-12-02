@@ -33,6 +33,19 @@ Per-flag attributes also work: `data-track-clicks="true"`, `data-track-scroll="1
 
 Privacy: add `data-zani-ignore` (or `data-zani-no-track`) on elements/forms to exclude them. Passwords and sensitive field values are never collected.
 
+### Session replay (opt-in)
+
+```html
+<script
+  defer
+  data-key="YOUR_WRITE_KEY"
+  data-replay="true"
+  src="https://YOUR_ZANI_HOST/script.js"
+></script>
+```
+
+Recording uses `@rrweb/record`, uploads chunks to `/api/v1/recordings`, and stays off unless enabled. Inputs are masked by default; use `data-zani-block` / `data-zani-mask` for stronger exclusions.
+
 ## NPM
 
 ```bash

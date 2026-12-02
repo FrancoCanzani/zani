@@ -78,6 +78,7 @@ function installSdk(): Promise<void> {
     script.dataset.zaniSdk = "1"
     // Demo enables full automatic interaction tracking for Playground validation.
     script.dataset.interactions = "all"
+    script.dataset.replay = "true"
     script.addEventListener("load", () => resolve(), { once: true })
     script.addEventListener("error", () => resolve(), { once: true })
     document.head.appendChild(script)

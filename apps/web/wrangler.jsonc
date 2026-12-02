@@ -28,6 +28,12 @@
       "migrations_dir": "src/backend/db/migrations",
     },
   ],
+  "r2_buckets": [
+    {
+      "binding": "RECORDINGS",
+      "bucket_name": "zani-recordings",
+    },
+  ],
   "send_email": [
     {
       "name": "EMAIL",

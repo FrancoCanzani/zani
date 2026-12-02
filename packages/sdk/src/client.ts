@@ -5,6 +5,7 @@ import type {
 } from "@zani-analytics/shared"
 
 import { installAutoTracking } from "./auto-track"
+import { installRecording } from "./record"
 import type {
   AgentIdentifyInput,
   IdentifyTraits,
@@ -430,10 +431,33 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
 
   const stopAutoTrack = installAutoTracking(track, options.autoTrack)
 
+  const recordingsUrl = options.recordingsUrl
+    ? new URL(options.recordingsUrl)
+    : new URL("/api/v1/recordings", collectUrl)
+  const stopRecording = installRecording({
+    writeKey,
+    recordingsUrl,
+    options: options.record,
+    getIdentity: () => ({
+      anonymousId,
+      sessionId: currentSessionId(),
+      actor: agentSession
+        ? {
+            type: "agent",
+            provider: agentSession.provider,
+            agent: agentSession.agent,
+            runtime: agentSession.runtime,
+            taskId: agentSession.taskId,
+          }
+        : undefined,
+    }),
+  })
+
   return {
     track,
     identify,
     agent: { identify: identifyAgent },
     stopAutoTrack,
+    stopRecording,
   }
 }
