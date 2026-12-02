@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Suspense, type ReactNode } from "react"
 
+import { Button } from "@components/ui/button"
 import { Skeleton } from "@components/ui/skeleton"
 
 import {
@@ -220,12 +221,11 @@ function ActorsBody({
               {(
                 [
                   ["Pageviews", "pageviews"],
-                  ["Journeys / visits", "journeys"],
+                  ["Journeys", "journeys"],
                   ["Pages per journey", "pagesPerJourney"],
                   ["Average duration", "averageDurationMs"],
                   ["Custom events", "customEvents"],
                   ["Conversions", "conversions"],
-                  ["Revenue attributed", "revenueAttributed"],
                 ] as const
               ).map(([label, key]) => (
                 <tr
@@ -321,7 +321,7 @@ function ActorsBody({
 
       <Section
         title="Journeys"
-        description="Browser journeys, crawler visits, and server tasks use Phase 3 session kinds. Duration is browser-like only."
+        description="Browser journeys, crawler visits, and server tasks. Duration is measured for browser-like sessions only."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="overflow-x-auto rounded-xl border border-border/70">
@@ -473,13 +473,18 @@ function ActorsBody({
         siteId={siteId}
       />
 
-      <Section title="Limitations">
-        <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
-          {data.limitations.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </Section>
+      {data.limitations.length > 0 ? (
+        <Section
+          title="Notes"
+          description="Caveats for how these actor metrics are counted."
+        >
+          <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
+            {data.limitations.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
     </div>
   )
 }
@@ -519,7 +524,7 @@ function ConversionsSection({
       title="Conversions"
       description={`Definitions: ${data.definitions.map((row) => row.eventName).join(", ")}. Rate uses eligible journeys only (browser humans/agents and server tasks).`}
     >
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-3">
         <div className="rounded-xl border border-border/70 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[12px] text-muted-foreground">Conversions</div>
@@ -551,16 +556,11 @@ function ConversionsSection({
             {overview.previousConversions.toLocaleString()}
           </div>
         </div>
-        <div className="rounded-xl border border-border/70 px-3 py-2.5">
-          <div className="text-[12px] text-muted-foreground">
-            Revenue attributed
-          </div>
-          <div className="mt-1 font-mono text-[18px] tabular-nums">—</div>
-          <div className="mt-1 text-[12px] text-muted-foreground">
-            Use Revenue / Attribution for human Stripe
-          </div>
-        </div>
       </div>
+      <p className="text-[12px] text-muted-foreground">
+        Stripe revenue stays on Revenue and Attribution — actor conversion
+        tables count eligible journeys only.
+      </p>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="overflow-x-auto rounded-xl border border-border/70">
@@ -773,15 +773,33 @@ function ActorsContent() {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-28 pt-4">
+    <div className="flex w-full flex-col gap-4 pb-28">
       <PageHeader
         title="Actors"
-        description={
-          search.simulation_id
-            ? `How humans, agents, crawlers, and unknown traffic use this site. Filtered to simulation ${search.simulation_id}.`
-            : "How humans, agents, crawlers, and unknown traffic use this site."
+        description="How humans, agents, crawlers, and unknown traffic use this site."
+        actions={
+          search.simulation_id ? (
+            <Button asChild size="sm" variant="outline">
+              <Link
+                to="/$slug/$siteId/playground/$simulationId"
+                params={{
+                  slug,
+                  siteId,
+                  simulationId: search.simulation_id,
+                }}
+              >
+                Open simulation
+              </Link>
+            </Button>
+          ) : null
         }
       />
+      {search.simulation_id ? (
+        <p className="rounded-xl border border-border/70 px-3 py-2 text-[12px] text-muted-foreground">
+          Filtered to simulation{" "}
+          <span className="font-mono">{search.simulation_id}</span>
+        </p>
+      ) : null}
       <ActorsBody data={data} slug={slug} siteId={siteId} />
     </div>
   )
@@ -791,7 +809,7 @@ export function ActorsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-28 pt-4">
+        <div className="flex w-full flex-col gap-4 pb-28">
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-64 w-full" />

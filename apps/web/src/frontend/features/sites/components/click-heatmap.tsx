@@ -29,7 +29,8 @@ export function ClickHeatmapCanvas({
       heatmap.page.docWidth && heatmap.page.docHeight
         ? heatmap.page.docHeight / heatmap.page.docWidth
         : heatmap.grid.height / heatmap.grid.width
-    const cssHeight = Math.max(320, Math.round(cssWidth * aspect))
+    const uncapped = Math.max(320, Math.round(cssWidth * aspect))
+    const cssHeight = Math.min(uncapped, Math.round(window.innerHeight * 0.7))
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = Math.round(cssWidth * dpr)
     canvas.height = Math.round(cssHeight * dpr)

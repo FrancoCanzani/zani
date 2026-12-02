@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { useEffect, useMemo, useState } from "react"
 
 import { Badge } from "@components/ui/badge"
@@ -123,12 +124,26 @@ export function HeatmapsPage() {
       />
 
       {filters.simulation_id ? (
-        <p className="rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground">
-          Filtered to simulation{" "}
-          <span className="font-mono text-[12px]">{filters.simulation_id}</span>
-          . Simulated traffic is excluded from heatmaps unless explicitly
-          selected.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm">
+          <p className="text-muted-foreground">
+            Filtered to simulation{" "}
+            <span className="font-mono text-[12px] text-foreground">
+              {filters.simulation_id}
+            </span>
+          </p>
+          <Button asChild size="xs" variant="outline">
+            <Link
+              to="/$slug/$siteId/playground/$simulationId"
+              params={{
+                slug,
+                siteId,
+                simulationId: filters.simulation_id,
+              }}
+            >
+              Open simulation
+            </Link>
+          </Button>
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">

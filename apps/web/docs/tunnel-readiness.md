@@ -2,13 +2,26 @@
 
 Checklist for temporarily exposing a local Zani instance through a public tunnel for hands-on testing.
 
+## Critical: development auth bypass
+
+Wrangler defaults `ENVIRONMENT` to `"development"`. In that mode:
+
+- `POST /api/v1/auth/dev-sign-in` creates a session **without OTP**.
+- The sign-in UI can call that path automatically for the configured test email.
+- OTPs for other emails are logged to the server console instead of emailed.
+- Agent Playground APIs (including runner token endpoints) are enabled.
+
+**Do not share a tunnel URL publicly while `ENVIRONMENT=development`.** Treat the URL as private (your machine / trusted testers only), or temporarily disable `dev-sign-in` before sharing.
+
+Playground itself is intentionally development-only on the server (`playgroundEnabled`). Production `ENVIRONMENT` returns 404 for playground routes.
+
 ## Required environment
 
 | Name | Where | Notes |
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | `.dev.vars` / secrets | Required. Use a long random value. |
 | `BETTER_AUTH_URL` | Wrangler `vars` | Must match the public tunnel origin (scheme + host). |
-| `ENVIRONMENT` | Wrangler `vars` | Prefer `development` for OTP console logging; never ship production secrets in a throwaway tunnel. |
+| `ENVIRONMENT` | Wrangler `vars` | `"development"` enables OTP console logging, Playground, and **dev sign-in**. |
 | `EMAIL_FROM` | Wrangler `vars` | Used when mail is sent; ignored when OTPs are logged in development. |
 | `STRIPE_SECRET_KEY` | secrets | Can be a placeholder if Stripe is unused for the test. |
 | `STRIPE_CLIENT_ID` | vars | Optional for Connect. |
@@ -16,11 +29,13 @@ Checklist for temporarily exposing a local Zani instance through a public tunnel
 | R2 `RECORDINGS` | binding | Needed for session replay. |
 | `EMAIL` | binding | Present even if development skips sending. |
 
+Copy `apps/web/.dev.vars.example` → `apps/web/.dev.vars` and fill secrets.
+
 ## Startup (local + tunnel)
 
 ```bash
 bun install
-# apps/web/.dev.vars must define BETTER_AUTH_SECRET (and STRIPE_SECRET_KEY)
+cp apps/web/.dev.vars.example apps/web/.dev.vars   # then edit secrets
 bun run db:migrate:dev
 cd apps/web && bun run build
 bunx wrangler dev --port 5173 --local
@@ -28,23 +43,23 @@ bunx wrangler dev --port 5173 --local
 
 Point the tunnel at `http://127.0.0.1:5173`.
 
-Update `BETTER_AUTH_URL` (and rebuild/restart) so auth cookies and redirects use the tunnel host.
+Update `BETTER_AUTH_URL` (and rebuild/restart) so auth cookies and redirects use the tunnel host. Vite/Wrangler already allow `*.trycloudflare.com` hosts in development.
 
-Optional demo traffic:
+Optional demo traffic (keep local unless you intend to expose it):
 
 ```bash
 bun run --cwd apps/demo setup
-bun run demo   # http://localhost:5180 — keep local; do not tunnel unless intended
+bun run demo   # http://localhost:5180
 ```
 
 ## Exposure checks
 
+- [ ] Tunnel URL is private, **or** `dev-sign-in` is disabled and you accept no Playground.
 - [ ] Dashboard routes require a signed-in session.
 - [ ] Recording list/detail/events require workspace membership.
 - [ ] Heatmaps require workspace membership.
 - [ ] Collect / script / health / stripe webhooks remain the only public write/read surfaces for tracking.
-- [ ] Playground runner endpoints require a one-time runner token (not the session cookie alone).
-- [ ] `dev-sign-in` is only available when `ENVIRONMENT=development`.
+- [ ] Playground runner endpoints require a one-time `x-runner-token` (hashed, single-claim, ~2h). Do not paste tokens into shared chat.
 - [ ] API errors return stable codes (`unauthorized`, `not_found`, …), not stack traces or secrets.
 - [ ] Collect origin checks still reject write keys used from the wrong site domain.
 - [ ] Do not publish `.dev.vars`, D1 sqlite files, or wrangler state.
@@ -61,6 +76,7 @@ bun run demo   # http://localhost:5180 — keep local; do not tunnel unless inte
 
 ## Known testing caveats
 
-- Browser Playwright playground modes still need a local runner process with network access to the tunnel API and the demo base URL.
-- Self-reported agent providers only persist when they match the known-provider registry or `simulated:*`.
-- “Simulate data” remains a local Vite-dev helper and is hidden in production builds.
+- Browser Playwright playground modes still need a local runner with network access to the tunnel API and the demo base URL.
+- Self-reported providers only persist when they match the known-provider registry or `simulated:*`.
+- “Simulate data” remains a Vite-dev helper and is hidden in production builds.
+- Site `domain` must match the browser Origin host for collect/replay ingest (e.g. `localhost` for the local demo).

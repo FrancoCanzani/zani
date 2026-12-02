@@ -145,6 +145,25 @@ export function Toolbar({
       >
         Bots
       </Button>
+      {search.simulated || search.simulation_id ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="secondary"
+          onClick={() =>
+            patchSearch({
+              simulated: undefined,
+              simulation_id: undefined,
+            })
+          }
+        >
+          <span className="text-muted-foreground">Simulated</span>
+          {search.simulation_id
+            ? search.simulation_id.slice(0, 8)
+            : "included"}
+          <XIcon data-icon="inline-end" />
+        </Button>
+      ) : null}
       {chips.map((chip) => (
         <Button
           key={`${chip.key}:${chip.value}`}
