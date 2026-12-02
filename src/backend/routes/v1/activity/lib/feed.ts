@@ -1,16 +1,8 @@
 import { and, desc, eq, gte, lt, ne, type SQL } from "drizzle-orm"
 
-import {
-  event,
-  eventProp,
-  revenueMovement,
-  stripeCustomer,
-  visitorIdentity,
-} from "../../../../db/schema"
+import { event, eventProp } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
-import type { MovementKind } from "../../../../lib/revenue"
 import { sourceFor } from "../../../../lib/source"
-import { identityFilters } from "../../revenue/lib/filters"
 import {
   filterConditions,
   propFilterConditions,
@@ -22,48 +14,26 @@ import type { ActivityQuery } from "./schema"
 
 const activityLimit = 50
 
-export type ActivityItem =
-  | {
-      kind: "pageview" | "event"
-      id: string
-      at: number
-      name: string
-      path: string
-      source: string
-      referrer: string
-      country: string
-      city: string
-      browser: string
-      device: string
-    }
-  | {
-      kind: "signup"
-      id: string
-      at: number
-      firstSource: string
-      lastSource: string
-      landing: string
-      country: string
-      firstSeenAt: number
-    }
-  | {
-      kind: "revenue"
-      id: string
-      at: number
-      movement: MovementKind
-      amount: number
-      mrrAfter: number
-      currency: string
-      customer: string
-      firstSource: string | null
-      firstSeenAt: number | null
-    }
+export type ActivityItem = {
+  kind: "pageview" | "event"
+  id: string
+  at: number
+  name: string
+  path: string
+  source: string
+  referrer: string
+  country: string
+  city: string
+  browser: string
+  device: string
+}
 
 async function loadTraffic(
   db: Database,
   siteId: string,
   range: StatsRange,
-  query: ActivityQuery
+  query: ActivityQuery,
+  names: "pageviews" | "events" | "all"
 ): Promise<ActivityItem[]> {
   const conditions: SQL[] = [
     eq(event.siteId, siteId),
@@ -72,8 +42,8 @@ async function loadTraffic(
     ...filterConditions(query),
   ]
   if (query.bots !== "1") conditions.push(ne(event.browser, "bot"))
-  // The signup row already represents identify, so the raw event would show twice.
-  if (query.event === undefined) conditions.push(ne(event.name, "identify"))
+  if (names === "pageviews") conditions.push(eq(event.name, "pageview"))
+  if (names === "events") conditions.push(ne(event.name, "pageview"))
   if (query.source) {
     conditions.push(await sourceCondition(db, siteId, range, query.source))
   }
@@ -115,93 +85,6 @@ async function loadTraffic(
   }))
 }
 
-async function loadSignups(
-  db: Database,
-  siteId: string,
-  range: StatsRange,
-  conditions: SQL[]
-): Promise<ActivityItem[]> {
-  const rows = await db
-    .select({
-      id: visitorIdentity.id,
-      at: visitorIdentity.signedUpAt,
-      firstSource: visitorIdentity.firstSource,
-      lastSource: visitorIdentity.lastSource,
-      landing: visitorIdentity.firstLanding,
-      country: visitorIdentity.country,
-      firstSeenAt: visitorIdentity.firstSeenAt,
-    })
-    .from(visitorIdentity)
-    .where(
-      and(
-        eq(visitorIdentity.siteId, siteId),
-        gte(visitorIdentity.signedUpAt, range.start),
-        lt(visitorIdentity.signedUpAt, range.end),
-        ...conditions
-      )
-    )
-    .orderBy(desc(visitorIdentity.signedUpAt))
-    .limit(activityLimit)
-
-  return rows.map((row) => ({ kind: "signup" as const, ...row }))
-}
-
-async function loadRevenue(
-  db: Database,
-  siteId: string,
-  range: StatsRange,
-  conditions: SQL[]
-): Promise<ActivityItem[]> {
-  const rows = await db
-    .select({
-      id: revenueMovement.id,
-      at: revenueMovement.at,
-      movement: revenueMovement.kind,
-      amount: revenueMovement.amount,
-      mrrAfter: revenueMovement.mrrAfter,
-      currency: revenueMovement.currency,
-      name: stripeCustomer.name,
-      email: stripeCustomer.email,
-      firstSource: visitorIdentity.firstSource,
-      firstSeenAt: visitorIdentity.firstSeenAt,
-    })
-    .from(revenueMovement)
-    .leftJoin(
-      stripeCustomer,
-      and(
-        eq(stripeCustomer.siteId, revenueMovement.siteId),
-        eq(stripeCustomer.id, revenueMovement.customerId)
-      )
-    )
-    .leftJoin(
-      visitorIdentity,
-      eq(visitorIdentity.id, stripeCustomer.identityId)
-    )
-    .where(
-      and(
-        eq(revenueMovement.siteId, siteId),
-        gte(revenueMovement.at, range.start),
-        lt(revenueMovement.at, range.end),
-        ...conditions
-      )
-    )
-    .orderBy(desc(revenueMovement.at))
-    .limit(activityLimit)
-
-  return rows.map((row) => ({
-    kind: "revenue" as const,
-    id: row.id,
-    at: row.at,
-    movement: row.movement as MovementKind,
-    amount: row.amount,
-    mrrAfter: row.mrrAfter,
-    currency: row.currency,
-    customer: row.name || row.email || "",
-    firstSource: row.firstSource,
-    firstSeenAt: row.firstSeenAt,
-  }))
-}
-
 export async function loadActivity(
   db: Database,
   siteId: string,
@@ -215,27 +98,16 @@ export async function loadActivity(
         ? range.end
         : Math.min(range.end, query.before),
   }
-  const identity = identityFilters(query)
-  // Signups and payments only carry what was captured at signup, so a filter they can't match hides them.
-  const identityMatchable = identity.ignored.length === 0
-  const wants = (type: Exclude<ActivityQuery["type"], "all">) =>
-    query.type === "all" || query.type === type
 
-  const groups = await Promise.all([
-    wants("pageviews") ? loadTraffic(db, siteId, window, query) : [],
-    wants("signups") && identityMatchable
-      ? loadSignups(db, siteId, window, identity.conditions)
-      : [],
-    wants("revenue") && identityMatchable
-      ? loadRevenue(db, siteId, window, identity.conditions)
-      : [],
-  ])
+  const names =
+    query.type === "pageviews"
+      ? "pageviews"
+      : query.type === "events"
+        ? "events"
+        : "all"
 
-  const items = groups
-    .flat()
-    .sort((a, b) => b.at - a.at)
-    .slice(0, activityLimit)
-  const hasMore = groups.some((group) => group.length === activityLimit)
+  const items = await loadTraffic(db, siteId, window, query, names)
+  const hasMore = items.length === activityLimit
   return {
     items,
     nextBefore:

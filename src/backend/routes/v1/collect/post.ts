@@ -14,71 +14,10 @@ import {
   cityFromRequest,
   countryFromRequest,
   normalizeEvent,
-  normalizePath,
   normalizeProps,
 } from "./lib/normalize"
 import { originAllowed, originHost } from "./lib/origin"
 import { collectBodySchema } from "./lib/schema"
-import { upsertVisitor, type FirstTouch } from "./lib/visitor"
-
-function firstTouchFromBody(
-  body: {
-    firstPath?: string
-    firstReferrer?: string
-    firstUtmSource?: string
-    firstUtmMedium?: string
-    firstUtmCampaign?: string
-    firstUtmContent?: string
-    firstUtmTerm?: string
-    path: string
-    referrer?: string
-    utmSource?: string
-    utmMedium?: string
-    utmCampaign?: string
-    utmContent?: string
-    utmTerm?: string
-  },
-  siteDomain: string
-): FirstTouch {
-  const path = normalizePath(body.firstPath ?? body.path) ?? ""
-  const referrerRaw = body.firstReferrer ?? body.referrer
-  let firstReferrerHost = ""
-  let firstReferrerPath = ""
-  if (referrerRaw?.trim()) {
-    try {
-      const url = new URL(referrerRaw.trim())
-      const host = url.hostname.toLowerCase().replace(/\.$/, "")
-      if (host && host !== siteDomain.toLowerCase()) {
-        firstReferrerHost = host
-        let referrerPath = url.pathname || "/"
-        if (!referrerPath.startsWith("/")) referrerPath = `/${referrerPath}`
-        if (referrerPath.length > 1024)
-          referrerPath = referrerPath.slice(0, 1024)
-        firstReferrerPath = referrerPath
-      }
-    } catch {
-      // ignore malformed first referrer
-    }
-  }
-  const utm = (value: string | undefined) => {
-    if (!value) return ""
-    const trimmed = value.trim().slice(0, 80)
-    for (const char of trimmed) {
-      if (char.charCodeAt(0) < 32) return ""
-    }
-    return trimmed
-  }
-  return {
-    firstPath: path,
-    firstReferrerHost,
-    firstReferrerPath,
-    firstUtmSource: utm(body.firstUtmSource ?? body.utmSource),
-    firstUtmMedium: utm(body.firstUtmMedium ?? body.utmMedium),
-    firstUtmCampaign: utm(body.firstUtmCampaign ?? body.utmCampaign),
-    firstUtmContent: utm(body.firstUtmContent ?? body.utmContent),
-    firstUtmTerm: utm(body.firstUtmTerm ?? body.utmTerm),
-  }
-}
 
 export const post = new Hono<AppEnv>().post(
   "/",
@@ -116,17 +55,6 @@ export const post = new Hono<AppEnv>().post(
     })
     const visitorId = body.anonymousId ?? ids.visitorId
     const sessionId = ids.sessionId
-
-    if (body.anonymousId) {
-      await upsertVisitor(db, {
-        siteId: matched.id,
-        anonymousId: body.anonymousId,
-        now,
-        firstTouch: firstTouchFromBody(body, matched.domain),
-        userId: body.userId,
-        email: body.email,
-      })
-    }
 
     const dims = normalizeEvent(body, {
       siteDomain: matched.domain,

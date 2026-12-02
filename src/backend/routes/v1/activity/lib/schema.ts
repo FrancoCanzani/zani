@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { statsQuerySchema } from "../../sites/lib/schema"
 
-export const activityTypes = ["all", "pageviews", "signups", "revenue"] as const
+export const activityTypes = ["all", "pageviews", "events"] as const
 
 export type ActivityType = (typeof activityTypes)[number]
 
