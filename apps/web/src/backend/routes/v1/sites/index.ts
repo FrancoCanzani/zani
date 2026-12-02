@@ -2,8 +2,6 @@ import { Hono } from "hono"
 
 import type { AppEnv } from "../../../types"
 import { activity } from "../activity"
-import { revenue } from "../revenue"
-import { stripe } from "../stripe"
 
 import { remove } from "./delete"
 import { get } from "./get"
@@ -17,8 +15,6 @@ export const sites = new Hono<AppEnv>()
   .route("/", post)
   .route("/", patch)
   .route("/", remove)
-  .route("/:siteId/stripe", stripe)
-  .route("/:siteId/revenue", revenue)
   .route("/:siteId/activity", activity)
   .route("/:siteId/recordings", siteRecordings)
   .route("/:siteId/heatmaps", heatmaps)

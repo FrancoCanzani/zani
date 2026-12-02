@@ -2,7 +2,6 @@ import "./styles.css"
 
 type ZaniApi = {
   track: (name: string, props?: Record<string, string | number | boolean>) => void
-  identify: (userId: string, traits?: Record<string, string>) => void
   agent?: {
     identify: (input: {
       provider?: string
@@ -19,10 +18,17 @@ declare global {
   }
 }
 
-const writeKey = import.meta.env.VITE_ZANI_WRITE_KEY?.trim() || ""
+const queryKey =
+  typeof location !== "undefined"
+    ? new URLSearchParams(location.search).get("zani_key")?.trim() || ""
+    : ""
+const writeKey =
+  queryKey || import.meta.env.VITE_ZANI_WRITE_KEY?.trim() || ""
 const scriptUrl =
   import.meta.env.VITE_ZANI_SCRIPT_URL?.trim() ||
-  "http://localhost:5173/script.js"
+  (typeof location !== "undefined"
+    ? `${location.origin}/script.js`
+    : "http://localhost:5173/script.js")
 
 function track(
   name: string,
@@ -214,8 +220,7 @@ function wireSignup() {
       return
     }
 
-    window.zani?.identify(`user_${email}`, { email })
-    track("signup_completed", { plan })
+    track("signup_completed", { plan, email })
     // Explicit app-level success — auto form tracking never infers this alone.
     track("form_success", { form: "signup-form", confirmed: true, plan })
     if (status) {

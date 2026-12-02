@@ -71,7 +71,6 @@ const zani = createClient({
 })
 
 zani.track("signup", { plan: "pro" })
-zani.identify(user.id, { email: user.email })
 zani.agent.identify({
   provider: "openai",
   agent: "research-agent",

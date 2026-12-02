@@ -104,12 +104,10 @@ function recordFromScript(el: HTMLScriptElement): RecordOptions | undefined {
   const key = el.getAttribute("data-key")
   if (!key) return
   const collectUrl = new URL("/api/v1/collect", el.src)
-  const identifyUrl = new URL("/api/v1/identify", el.src)
   const recordingsUrl = new URL("/api/v1/recordings", el.src)
   window.zani = createClient({
     writeKey: key,
     collectUrl,
-    identifyUrl,
     recordingsUrl,
     autoPageviews: true,
     autoTrack: autoTrackFromScript(el),

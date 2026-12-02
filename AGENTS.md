@@ -2,17 +2,19 @@
 
 ## Scope
 
-This repository is revenue attribution for small SaaS teams.
+This repository is first-party web analytics for small teams: traffic, visitors, events, actors, conversions, session replay, and heatmaps.
 
-One-line product: see which sources bring paying customers.
+One-line product: see where traffic and conversions come from.
 
 Do not implement product features unless the current task asks for them.
 
-Do not add URL shortening, link redirects, click maps, session replay, heatmaps, escrow, marketplaces, or dispute resolution unless explicitly requested.
+Do not add URL shortening, link redirects, click maps, escrow, marketplaces, or dispute resolution unless explicitly requested.
 
 Do not add web vitals / RUM / Speed unless explicitly requested.
 
-v1 is sites, pageviews with a first-party anonymous visitor id, custom event properties, signups with first/last-touch attribution, and Stripe revenue (read-only, restricted key) stored in D1. Do not take a cut of payments. Do not build invoicing. Do not write to the connected Stripe account.
+Do not add an Agent Playground, scripted traffic simulator, or browser-run simulation product unless explicitly requested.
+
+v1 is sites, pageviews with a first-party anonymous visitor id, custom event properties, conversion definitions, actor analytics, session replay, and heatmaps stored in D1. Do not take a cut of payments. Do not build invoicing or Stripe billing for this product unless asked.
 
 Authentication is Better Auth email OTP on `/api/v1/auth`. Do not add passwords, OAuth, or extra auth providers unless asked.
 
@@ -57,7 +59,7 @@ Hono on the Worker is native — no HTTP adapter. Keep these trees under `apps/w
 
 Each resource lives in `backend/routes/v1/<resource>/{index,get,post,patch,delete}.ts` — verb files; don’t force-split tiny resources. Export `get` / `post` / `patch` / `remove` (`delete.ts` → `remove`). Mount with `.route("/", get)`. Helpers for that resource live in its `lib` folder. Auth, email, and other cross-cutting helpers stay in `backend/lib`. Do not mutate routers with `registerX(app)` helpers — that drops RPC inference.
 
-Validate `json` / `query` / `param` with `@hono/zod-validator`. Session-gated routes use `requireSession` from `backend/middleware/session.ts`. Public routes (health, collect, identify, stripe-webhooks, `/script.js`) must not use it. Stripe webhooks verify the signature and re-fetch objects with the pinned API version instead of trusting the payload.
+Validate `json` / `query` / `param` with `@hono/zod-validator`. Session-gated routes use `requireSession` from `backend/middleware/session.ts`. Public routes (health, collect, recordings, `/script.js`) must not use it.
 
 The SPA talks to the versioned API through `hc<V1Api>` in `frontend/lib/api.ts`. Auth cookies still go through the Better Auth client.
 
@@ -80,7 +82,7 @@ Agents may edit `apps/web/src/backend/db/schema.ts` only. Do not generate, edit,
 
 Never run remote DB commands (`wrangler d1 … --remote`) unless the user explicitly asks.
 
-Auth, workspace, site, event, visitor identity, Stripe connection/customer, MRR snapshot, and revenue movement tables are the v1 domain. MRR comes from paid subscription invoices; movements are derived per customer and can always be rebuilt from snapshots.
+Auth, workspace, site, event, visitor, session, conversion, recording, and heatmap tables are the v1 domain.
 
 Do not implement billing for this product, PDF export, or invoicing unless the current task asks for them.
 
@@ -92,9 +94,9 @@ Do not seed, insert, or copy data — real or fake — unless asked.
 
 Resource identifiers live in Wrangler configuration (`apps/web/wrangler.jsonc`). Do not hardcode Cloudflare IDs throughout application code.
 
-Use bindings (`env.DB`, `env.EMAIL`) rather than the Cloudflare REST API.
+Use bindings (`env.DB`, `env.EMAIL`, `env.RECORDINGS`) rather than the Cloudflare REST API.
 
-Do not provision KV, Analytics Engine, R2, Queues, or Durable Objects unless the current task requires them.
+Do not provision KV, Analytics Engine, Queues, Durable Objects, or Browser Run unless the current task requires them.
 
 Do not set `send_email.remote` to `true` in local Wrangler config.
 
@@ -108,6 +110,6 @@ Install shadcn/ui components with the CLI. Do not copy component source by hand.
 
 Prefer shadcn primitives over custom markup. Keep `globals.css` to theme tokens + base only.
 
-A site has Traffic (KPIs, chart, breakdowns, map), Revenue (MRR KPIs, MRR chart, movements, customers), Attribution (funnel KPIs + first/last-touch table), and Activity. Do not add session replay, heatmaps, or unrelated chrome unless asked.
+A site has Traffic (KPIs, chart, breakdowns, map), Actors, Activity, Replay, and Heatmaps. Do not add unrelated chrome unless asked.
 
-In development, the site's "Simulate data" action fills pageviews, signups, Stripe-like customers, and MRR history. Keep it working when the data model changes.
+In development, the site's "Simulate data" action fills pageviews, signups, sessions, and actor-like traffic. Keep it working when the data model changes.

@@ -13,9 +13,12 @@ export async function runBatch(
   db: Database,
   statements: BatchItem<"sqlite">[]
 ) {
-  const [first, ...rest] = statements
-  if (!first) return
-  await db.batch([first, ...rest])
+  // workerd D1 batches share one SQLite variable budget across the batch.
+  for (const part of chunk(statements, statementsPerBatch())) {
+    const [first, ...rest] = part
+    if (!first) continue
+    await db.batch([first, ...rest])
+  }
 }
 
 export function chunk<T>(values: T[], size: number): T[][] {
@@ -26,7 +29,12 @@ export function chunk<T>(values: T[], size: number): T[][] {
   return out
 }
 
-// D1 allows about 100 bound parameters per statement.
-export function rowsPerInsert(columns: number) {
-  return Math.max(1, Math.floor(100 / columns))
+// D1 allows about 100 bound parameters per statement; stay under for multi-row inserts.
+export function rowsPerInsert(columns: number, maxParams = 80) {
+  return Math.max(1, Math.floor(maxParams / Math.max(1, columns)))
+}
+
+// Keep total bound params per batch comfortably under SQLite's ~999 ceiling.
+export function statementsPerBatch(maxParamsPerStatement = 80) {
+  return Math.max(1, Math.floor(400 / maxParamsPerStatement))
 }

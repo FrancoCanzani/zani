@@ -58,10 +58,6 @@ On `event`:
 
 Rebuildable rollup table `analytics_session` stores entry/exit/landing paths, event and pageview counts, actor, and ingest channel for journey analytics.
 
-## Attribution
-
-`visitor_identity` first/last touch and Stripe linking are unchanged. Phase 3 does not rewrite signup attribution.
-
 ## Limitations
 
 - Crawler visit grouping is low-confidence (provider + time only).

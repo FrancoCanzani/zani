@@ -36,7 +36,14 @@ function Dashboard() {
   } = useSiteSearch()
   const previousRange = previousStatsRange(range)
   const { data: totals } = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, undefined, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      undefined,
+      range,
+      filters,
+      includeBots
+    )
   )
   const previousTotals = useSuspenseQuery(
     siteStatsQueryOptions(

@@ -15,8 +15,6 @@ export const metrics = [
   "views",
   "bounce",
   "signups",
-  "new_mrr",
-  "mrr",
 ] as const
 export const attributionDimensions = [
   "source",
@@ -408,8 +406,6 @@ export const metricLabels: Record<Metric, string> = {
   views: "Pageviews",
   bounce: "Bounce rate",
   signups: "Signups",
-  new_mrr: "New MRR",
-  mrr: "MRR",
 }
 
 export const rangeLabels: Record<RangePreset, string> = {
@@ -424,7 +420,6 @@ export const rangeLabels: Record<RangePreset, string> = {
 
 export type TrafficMetric = "visitors" | "sessions" | "views" | "bounce"
 export type ChartTrafficMetric = "visitors" | "sessions" | "views"
-export type RevenueChartMetric = "new_mrr" | "mrr"
 
 export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
   switch (metric) {
@@ -434,29 +429,7 @@ export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
     case "bounce":
       return metric
     case "signups":
-    case "new_mrr":
-    case "mrr":
       return "visitors"
-    default: {
-      const exhaustive: never = metric
-      return exhaustive
-    }
-  }
-}
-
-export function revenueChartMetricFromSearch(
-  metric: Metric
-): RevenueChartMetric {
-  switch (metric) {
-    case "new_mrr":
-    case "mrr":
-      return metric
-    case "visitors":
-    case "sessions":
-    case "views":
-    case "bounce":
-    case "signups":
-      return "mrr"
     default: {
       const exhaustive: never = metric
       return exhaustive

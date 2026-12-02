@@ -23,7 +23,7 @@ type RangePickerProps = {
   localTz: string
   label: string
   onPreset: (range: Exclude<RangePreset, "custom">) => void
-  onLive: () => void
+  onLive?: () => void
   onCustom: (from: string, to: string) => void
   onTimeZone: (tz: string) => void
 }
@@ -144,18 +144,20 @@ export function RangePicker({
       >
         {panel === "presets" ? (
           <>
-            <PresetItem
-              onSelect={() => {
-                onLive()
-                setOpen(false)
-              }}
-            >
-              <span
-                aria-hidden
-                className="size-1.5 shrink-0 rounded-full bg-emerald-500"
-              />
-              Now
-            </PresetItem>
+            {onLive ? (
+              <PresetItem
+                onSelect={() => {
+                  onLive()
+                  setOpen(false)
+                }}
+              >
+                <span
+                  aria-hidden
+                  className="size-1.5 shrink-0 rounded-full bg-emerald-500"
+                />
+                Now
+              </PresetItem>
+            ) : null}
             {primaryPresets.map((id) => (
               <PresetItem
                 key={id}

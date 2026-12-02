@@ -107,11 +107,11 @@ export const post = new Hono<AppEnv>().post(
       return c.json({ error: "unauthorized" as const }, 401)
     }
 
+    const body = c.req.valid("json")
     if (!originAllowed(originHost(c.req.header("origin")), matched.domain)) {
       return c.json({ error: "origin" as const, domain: matched.domain }, 403)
     }
 
-    const body = c.req.valid("json")
     const userAgent = c.req.header("user-agent") ?? ""
     const now = Date.now()
 

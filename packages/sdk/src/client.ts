@@ -1,14 +1,9 @@
-import type {
-  ClientIdentity,
-  FirstTouchSnapshot,
-  TouchPoint,
-} from "@zani-analytics/shared"
+import type { ClientIdentity, FirstTouchSnapshot } from "@zani-analytics/shared"
 
 import { installAutoTracking } from "./auto-track"
 import { installRecording } from "./record"
 import type {
   AgentIdentifyInput,
-  IdentifyTraits,
   PropMap,
   ZaniClientOptions,
   ZaniPublicApi,
@@ -18,7 +13,6 @@ import {
   aidKey,
   browserSessionTimeoutMs,
   ftKey,
-  ltKey,
   namePattern,
   newId,
   normalizeProps,
@@ -93,34 +87,6 @@ function writeFirstTouch(value: FirstTouchSnapshot) {
   }
 }
 
-function externalReferrer(value: string): string {
-  try {
-    const host = new URL(value).hostname
-    if (host && host !== location.hostname) return value
-  } catch {
-    // ignore
-  }
-  return ""
-}
-
-function touchFrom(value: {
-  utmSource?: string
-  utmMedium?: string
-  utmCampaign?: string
-  referrer?: string
-  path?: string
-  at?: number
-}): TouchPoint {
-  return {
-    utmSource: value.utmSource,
-    utmMedium: value.utmMedium,
-    utmCampaign: value.utmCampaign,
-    referrer: externalReferrer(value.referrer || ""),
-    landing: (value.path || "").split("?")[0],
-    at: typeof value.at === "number" ? value.at : undefined,
-  }
-}
-
 export function createClient(options: ZaniClientOptions): ZaniPublicApi {
   const writeKey = options.writeKey.trim()
   if (!writeKey) {
@@ -128,9 +94,6 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
   }
 
   const collectUrl = new URL(options.collectUrl)
-  const identifyUrl = new URL(
-    options.identifyUrl ?? new URL("/api/v1/identify", collectUrl)
-  )
   const autoPageviews = options.autoPageviews !== false
 
   let path = ""
@@ -339,74 +302,6 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
     })
   }
 
-  const identify = (
-    userId: string | (ClientIdentity & PropMap),
-    traits?: IdentifyTraits
-  ) => {
-    let id = ""
-    let email = ""
-    let props: PropMap | undefined
-    if (typeof userId === "string") {
-      id = userId.trim().slice(0, 128)
-      if (traits && typeof traits === "object" && !Array.isArray(traits)) {
-        if (typeof traits.email === "string") {
-          email = traits.email.trim().slice(0, 254)
-        }
-        const { email: _email, ...rest } = traits
-        props = normalizeProps(rest)
-      }
-    } else if (userId && typeof userId === "object" && !Array.isArray(userId)) {
-      if (typeof userId.userId === "string") {
-        id = userId.userId.trim().slice(0, 128)
-      }
-      if (typeof userId.id === "string" && !id) {
-        id = userId.id.trim().slice(0, 128)
-      }
-      if (typeof userId.email === "string") {
-        email = userId.email.trim().slice(0, 254)
-      }
-      const { userId: _userId, id: _id, email: _email, ...rest } = userId
-      props = normalizeProps(rest)
-    }
-    if (!id && !email) return
-    if (!path) path = pagePath()
-    send("identify", document.referrer, props, {
-      userId: id || undefined,
-      email: email || undefined,
-    })
-    if (!id) return
-
-    let lastTouch: TouchPoint | undefined
-    try {
-      const raw = localStorage.getItem(ltKey)
-      lastTouch = raw ? (JSON.parse(raw) as TouchPoint) : undefined
-    } catch {
-      lastTouch = undefined
-    }
-
-    post(identifyUrl, {
-      userId: id,
-      email: email || undefined,
-      firstTouch: touchFrom(firstTouch),
-      lastTouch,
-    })
-  }
-
-  const recordLastTouch = () => {
-    const touch = touchFrom({
-      ...utms,
-      path: location.pathname,
-      referrer: document.referrer || "",
-      at: Date.now(),
-    })
-    if (!touch.utmSource && !touch.referrer) return
-    try {
-      localStorage.setItem(ltKey, JSON.stringify(touch))
-    } catch {
-      // ignore
-    }
-  }
-
   if (autoPageviews) {
     const push = history.pushState.bind(history)
     const replace = history.replaceState.bind(history)
@@ -425,7 +320,6 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
     addEventListener("popstate", () => trackPage("popstate"))
     addEventListener("hashchange", () => trackPage("hashchange"))
     captureUtms()
-    recordLastTouch()
     trackPage("load")
   }
 
@@ -455,7 +349,6 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
 
   return {
     track,
-    identify,
     agent: { identify: identifyAgent },
     stopAutoTrack,
     stopRecording,

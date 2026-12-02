@@ -2,22 +2,14 @@ import type {
   analyticsSession,
   event,
   eventProp,
-  mrrSnapshot,
-  stripeCustomer,
-  visitorIdentity,
 } from "../../../../db/schema"
-import { sourceFor } from "../../../../lib/source"
 import { newId } from "../../../../lib/utils"
 
 const dayMs = 24 * 60 * 60 * 1000
-const monthMs = 30 * dayMs
 const historyDays = 180
 const launchDay = 128
-const trialDays = 14
 
 export const simVisitorPrefix = "sim_vis_"
-export const simUserPrefix = "sim_user_"
-export const simCustomerPrefix = "cus_sim_"
 
 const referrerPaths: Record<string, string[]> = {
   "google.com": ["/search", "/url"],
@@ -38,7 +30,6 @@ const signupProps = [
 type Channel = {
   weight: number
   signupRate: number
-  paidRate: number
   referrer: string
   utmSource: string
   utmMedium: string
@@ -60,7 +51,6 @@ const channels: Channel[] = [
   {
     weight: 30,
     signupRate: 0.035,
-    paidRate: 0.22,
     referrer: "google.com",
     ...blank,
     landings: [
@@ -74,7 +64,6 @@ const channels: Channel[] = [
   {
     weight: 20,
     signupRate: 0.05,
-    paidRate: 0.25,
     referrer: "",
     ...blank,
     landings: ["/", "/", "/pricing", "/docs"],
@@ -82,7 +71,6 @@ const channels: Channel[] = [
   {
     weight: 9,
     signupRate: 0.015,
-    paidRate: 0.1,
     referrer: "reddit.com",
     ...blank,
     landings: ["/", "/blog/privacy-analytics"],
@@ -90,7 +78,6 @@ const channels: Channel[] = [
   {
     weight: 5,
     signupRate: 0.025,
-    paidRate: 0.18,
     referrer: "news.ycombinator.com",
     ...blank,
     landings: ["/", "/blog/stripe-mrr-explained"],
@@ -98,7 +85,6 @@ const channels: Channel[] = [
   {
     weight: 3,
     signupRate: 0.02,
-    paidRate: 0.08,
     referrer: "producthunt.com",
     ...blank,
     landings: ["/"],
@@ -106,7 +92,6 @@ const channels: Channel[] = [
   {
     weight: 8,
     signupRate: 0.02,
-    paidRate: 0.15,
     referrer: "t.co",
     ...blank,
     utmSource: "twitter",
@@ -118,7 +103,6 @@ const channels: Channel[] = [
   {
     weight: 5,
     signupRate: 0.07,
-    paidRate: 0.3,
     referrer: "",
     ...blank,
     utmSource: "newsletter",
@@ -130,7 +114,6 @@ const channels: Channel[] = [
   {
     weight: 6,
     signupRate: 0.06,
-    paidRate: 0.28,
     referrer: "google.com",
     ...blank,
     utmSource: "google",
@@ -143,7 +126,6 @@ const channels: Channel[] = [
   {
     weight: 5,
     signupRate: 0.045,
-    paidRate: 0.3,
     referrer: "chatgpt.com",
     ...blank,
     landings: ["/", "/compare/plausible", "/docs"],
@@ -151,7 +133,6 @@ const channels: Channel[] = [
   {
     weight: 4,
     signupRate: 0.02,
-    paidRate: 0.2,
     referrer: "github.com",
     ...blank,
     landings: ["/docs", "/docs/install"],
@@ -159,7 +140,6 @@ const channels: Channel[] = [
   {
     weight: 3,
     signupRate: 0.01,
-    paidRate: 0.1,
     referrer: "bing.com",
     ...blank,
     landings: ["/", "/blog/privacy-analytics"],
@@ -167,7 +147,6 @@ const channels: Channel[] = [
   {
     weight: 2,
     signupRate: 0.03,
-    paidRate: 0.15,
     referrer: "linkedin.com",
     ...blank,
     landings: ["/", "/about"],
@@ -232,48 +211,6 @@ const devices = [
   },
 ]
 
-const plans = [
-  { mrr: 1900, weight: 45 },
-  { mrr: 4900, weight: 35 },
-  { mrr: 4083, weight: 10 },
-  { mrr: 9900, weight: 10 },
-]
-
-const firstNames = [
-  "Ada",
-  "Ben",
-  "Chloe",
-  "Dan",
-  "Eva",
-  "Finn",
-  "Gia",
-  "Hugo",
-  "Iris",
-  "Jon",
-  "Kai",
-  "Lena",
-  "Max",
-  "Nora",
-  "Omar",
-  "Pia",
-  "Raj",
-  "Sara",
-  "Tom",
-  "Uma",
-]
-const lastNames = [
-  "Park",
-  "Silva",
-  "Novak",
-  "Reyes",
-  "Okafor",
-  "Berg",
-  "Rossi",
-  "Kim",
-  "Dubois",
-  "Shah",
-]
-
 function seeded(seed: number) {
   let state = seed >>> 0
   return () => {
@@ -322,10 +259,8 @@ export function buildSimulation(siteId: string, now = Date.now()) {
   const random = seeded(11)
   const events: Array<typeof event.$inferInsert> = []
   const props: Array<typeof eventProp.$inferInsert> = []
-  const identities: Array<typeof visitorIdentity.$inferInsert> = []
-  const customers: Array<typeof stripeCustomer.$inferInsert> = []
-  const snapshots: Array<typeof mrrSnapshot.$inferInsert> = []
   const sessions: Array<typeof analyticsSession.$inferInsert> = []
+  let signups = 0
   const dayStart = Math.floor(now / dayMs) * dayMs - historyDays * dayMs
   let visitorIndex = 0
 
@@ -458,86 +393,9 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         openSession.exitPath = "/signup"
       }
 
-      const source = sourceFor(channel.utmSource, channel.referrer)
-      const userRef = `${simUserPrefix}${index}`
-      const identityId = newId()
-      const returned = random() < 0.25 ? channels[1]! : channel
-      identities.push({
-        id: identityId,
-        siteId,
-        userRef,
-        emailHash: null,
-        signedUpAt,
-        country: country.code,
-        device: device.device,
-        firstSource: source,
-        firstMedium: channel.utmMedium,
-        firstCampaign: channel.utmCampaign,
-        firstReferrer: channel.referrer,
-        firstLanding: landing,
-        firstSeenAt: visitStart,
-        lastSource: sourceFor(returned.utmSource, returned.referrer),
-        lastMedium: returned.utmMedium,
-        lastCampaign: returned.utmCampaign,
-        lastReferrer: returned.referrer,
-        lastLanding: returned === channel ? landing : "/",
-        lastSeenAt: signedUpAt,
-      })
-
-      const paidAt =
-        signedUpAt + trialDays * dayMs + Math.round(random() * 5 * dayMs)
-      if (paidAt > now || random() > channel.paidRate) continue
-
-      const firstName = pick(firstNames, random())
-      const lastName = pick(lastNames, random())
-      const identified = random() > 0.1
-      const customerId = `${simCustomerPrefix}${index}`
-      const subscriptionId = `sub_sim_${index}`
-      customers.push({
-        siteId,
-        id: customerId,
-        email: `${firstName}.${lastName}${index}@example.com`.toLowerCase(),
-        emailHash: null,
-        name: `${firstName} ${lastName}`,
-        userRef: identified ? userRef : null,
-        identityId: identified ? identityId : null,
-        currency: "usd",
-        mrr: 0,
-        createdAt: signedUpAt,
-      })
-
-      let mrr = weighted(plans, random()).mrr
-      let cycle = 0
-      for (let paid = paidAt; paid <= now; paid += monthMs) {
-        if (cycle > 0 && random() < 0.04) {
-          snapshots.push({
-            siteId,
-            sourceId: `end:${subscriptionId}`,
-            customerId,
-            subscriptionId,
-            at: paid,
-            mrr: 0,
-            currency: "usd",
-          })
-          break
-        }
-        const change = random()
-        if (cycle > 1 && change < 0.06) mrr = Math.min(9900, mrr * 2 + 100)
-        else if (cycle > 1 && change < 0.08)
-          mrr = Math.max(1900, Math.round(mrr / 2))
-        snapshots.push({
-          siteId,
-          sourceId: `inv:in_sim_${index}_${cycle}`,
-          customerId,
-          subscriptionId,
-          at: paid,
-          mrr,
-          currency: "usd",
-        })
-        cycle += 1
-      }
+      signups += 1
     }
   }
 
-  return { events, props, identities, customers, snapshots, sessions }
+  return { events, props, sessions, signups }
 }

@@ -132,7 +132,14 @@ function BreakdownBody({
 }) {
   const dataKey = breakdownKey(tab)
   const { data } = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, dataKey, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      dataKey,
+      range,
+      filters,
+      includeBots
+    )
   )
 
   const rows = useMemo(

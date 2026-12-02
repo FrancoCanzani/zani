@@ -12,8 +12,8 @@ function heatColor(weight: number): string {
 }
 
 function pageUrl(domain: string, path: string) {
-  const host = domain.replace(/^https?:\/\//, "").replace(/\/$/, "")
   const pathname = path.startsWith("/") ? path : `/${path}`
+  const host = domain.replace(/^https?:\/\//, "").replace(/\/$/, "")
   return `https://${host}${pathname}`
 }
 

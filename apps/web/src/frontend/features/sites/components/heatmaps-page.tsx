@@ -25,15 +25,29 @@ import { PageHeader } from "./page-header"
 import { ScrollHeatmapChart } from "./scroll-heatmap"
 
 export function HeatmapsPage() {
-  const { slug, siteId, range, filters, search, patchSearch, includeBots } =
-    useSiteSearch()
+  const {
+    slug,
+    siteId,
+    range,
+    filters,
+    search,
+    patchSearch,
+    includeBots,
+  } = useSiteSearch()
   const [actorType, setActorType] = useState<HeatmapActorType | undefined>()
   const [actorProvider, setActorProvider] = useState<string | undefined>()
   const [panel, setPanel] = useState<"clicks" | "scroll">("clicks")
   const activePageRef = useRef<HTMLButtonElement>(null)
 
   const siteQuery = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, undefined, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      undefined,
+      range,
+      filters,
+      includeBots
+    )
   )
   const domain = siteQuery.data.site.domain
 
@@ -44,7 +58,12 @@ export function HeatmapsPage() {
   }
 
   const pagesQuery = useQuery(
-    heatmapPagesQueryOptions(slug, siteId, range, heatmapFilters)
+    heatmapPagesQueryOptions(
+      slug,
+      siteId,
+      range,
+      heatmapFilters
+    )
   )
   const pages = useMemo(
     () => pagesQuery.data?.pages ?? [],
@@ -155,7 +174,7 @@ export function HeatmapsPage() {
               {pages.length === 0 && !pagesQuery.isLoading ? (
                 <p className="rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
                   No click or scroll interactions in this range. Enable
-                  interaction tracking on the site SDK.
+                  interaction tracking on the live site.
                 </p>
               ) : null}
               {pagesQuery.isLoading ? (
