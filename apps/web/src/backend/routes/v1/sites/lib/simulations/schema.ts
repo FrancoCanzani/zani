@@ -1,12 +1,18 @@
 import { diagnosticStages, simulationModes } from "@zani-analytics/playground"
 import { z } from "zod"
 
-export const createSimulationBodySchema = z.object({
-  scenarioId: z.string().trim().min(1).max(64),
-  runs: z.number().int().min(1).max(20).default(1),
-  speedMs: z.number().int().min(0).max(5_000).default(250),
-  baseUrl: z.string().trim().url().max(2048).optional(),
-})
+export const createSimulationBodySchema = z
+  .object({
+    scenarioId: z.string().trim().min(1).max(64).optional(),
+    directions: z.string().trim().min(1).max(8_000).optional(),
+    mode: z.enum(["human", "browser_agent"]).optional(),
+    runs: z.number().int().min(1).max(20).default(1),
+    speedMs: z.number().int().min(0).max(5_000).default(250),
+    baseUrl: z.string().trim().url().max(2048).optional(),
+  })
+  .refine((value) => Boolean(value.scenarioId || value.directions), {
+    message: "Provide a scenarioId or directions.",
+  })
 
 export const progressBodySchema = z.object({
   status: z.enum(["running", "completed", "failed", "stopped"]).optional(),

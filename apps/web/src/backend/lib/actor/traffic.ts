@@ -17,6 +17,17 @@ export function humanTrafficCondition(
   )!
 }
 
+export function actorTrafficCondition(
+  actorType: ActorType,
+  actorTypeColumn: typeof event.actorType = event.actorType,
+  browserColumn: typeof event.browser = event.browser
+): SQL {
+  if (actorType === "human") {
+    return humanTrafficCondition(actorTypeColumn, browserColumn)
+  }
+  return eq(actorTypeColumn, actorType)
+}
+
 export function liveEventCondition(
   simulationIdColumn: typeof event.simulationId = event.simulationId
 ): SQL {

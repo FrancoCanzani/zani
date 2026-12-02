@@ -204,7 +204,7 @@ export function PlaygroundDetailPage() {
                   ...prev,
                   simulation_id: simulation.id,
                   simulated: true,
-                  bots: true,
+                  actor: "all",
                 })}
               >
                 Open in Activity
@@ -218,7 +218,7 @@ export function PlaygroundDetailPage() {
                   ...prev,
                   simulation_id: simulation.id,
                   simulated: true,
-                  bots: true,
+                  actor: "all",
                 })}
               >
                 Open in Actors

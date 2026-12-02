@@ -1,3 +1,4 @@
+import { parseDirections } from "@zani-analytics/playground"
 import { zValidator } from "@hono/zod-validator"
 import { and, eq } from "drizzle-orm"
 import { Hono } from "hono"
@@ -16,7 +17,10 @@ import {
   loadRunnableScenario,
 } from "../lib/simulations/execute"
 import { createSimulationBodySchema } from "../lib/simulations/schema"
-import { serializeSimulation } from "../lib/simulations/serialize"
+import {
+  readPendingScenario,
+  serializeSimulation,
+} from "../lib/simulations/serialize"
 
 export const post = new Hono<AppEnv>()
   .post(
@@ -43,7 +47,20 @@ export const post = new Hono<AppEnv>()
       }
 
       const body = c.req.valid("json")
-      const scenario = await loadRunnableScenario(body.scenarioId)
+      let scenario = body.scenarioId
+        ? await loadRunnableScenario(body.scenarioId)
+        : null
+      let persistScenario = false
+      if (!scenario && body.directions) {
+        const parsed = parseDirections(body.directions, {
+          mode: body.mode ?? "browser_agent",
+        })
+        if (!parsed.ok) {
+          return c.json({ error: "invalid_directions" as const, message: parsed.message }, 400)
+        }
+        scenario = parsed.scenario
+        persistScenario = true
+      }
       if (!scenario) {
         return c.json({ error: "unknown_scenario" as const }, 400)
       }
@@ -53,6 +70,7 @@ export const post = new Hono<AppEnv>()
         runs: body.runs,
         speedMs: body.speedMs,
         baseUrl: body.baseUrl?.trim() || `https://${matched.domain}`,
+        persistScenario,
       })
 
       if (!created.needsRunner) {
@@ -118,16 +136,22 @@ export const post = new Hono<AppEnv>()
         return c.json({ error: "not_found" as const }, 404)
       }
 
-      const scenario = await loadRunnableScenario(previous.scenarioId)
+      const scenario =
+        readPendingScenario(previous.resultJson) ??
+        (await loadRunnableScenario(previous.scenarioId))
       if (!scenario) {
         return c.json({ error: "unknown_scenario" as const }, 400)
       }
+      const persistScenario = previous.scenarioId.startsWith("custom-")
 
       const created = await createSimulationRecord(db, matched, {
-        scenario,
+        scenario: persistScenario
+          ? { ...scenario, id: "custom-directions" }
+          : scenario,
         runs: previous.runs,
         speedMs: previous.speedMs,
         baseUrl: previous.baseUrl || `https://${matched.domain}`,
+        persistScenario,
       })
 
       if (!created.needsRunner) {

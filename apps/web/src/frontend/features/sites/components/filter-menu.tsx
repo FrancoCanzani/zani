@@ -26,9 +26,13 @@ import { siteStatsQueryOptions, type StatsRange } from "../api"
 import { DimensionIcon, dimensionLabel } from "./dimension-icon"
 import type { Breakdown } from "../lib/panels"
 import {
+  actorFilterLabels,
+  actorFilterValues,
   dependentFilters,
+  type ActorFilterValue,
   type FilterKey,
   type SiteSearch,
+  type StatsFilters,
 } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
 
@@ -175,6 +179,17 @@ export function FilterMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Actor</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-56 p-0">
+            <ActorFilterCommand
+              selected={search.actor}
+              onSelect={(value) => {
+                apply("actor", value)
+              }}
+            />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         {filterCategories.map((category) => {
           const only = category.options[0]
           if (category.options.length === 1 && only) {
@@ -232,6 +247,40 @@ export function FilterMenu({
   )
 }
 
+function ActorFilterCommand({
+  selected,
+  onSelect,
+}: {
+  selected: ActorFilterValue | undefined
+  onSelect: (value: ActorFilterValue) => void
+}) {
+  return (
+    <Command shouldFilter>
+      <CommandList>
+        <CommandGroup>
+          {actorFilterValues.map((value) => (
+            <CommandItem
+              key={value}
+              value={`${actorFilterLabels[value]} ${value}`}
+              data-checked={selected === value ? true : undefined}
+              onSelect={() => onSelect(value)}
+            >
+              <span className="min-w-0 flex-1 truncate">
+                {actorFilterLabels[value]}
+              </span>
+              {value === "all" ? (
+                <span className="text-xs text-muted-foreground">
+                  humans + agents + bots
+                </span>
+              ) : null}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  )
+}
+
 function FilterValueCommand({
   slug,
   siteId,
@@ -245,7 +294,7 @@ function FilterValueCommand({
   slug: string
   siteId: string
   range: StatsRange
-  filters: Partial<Record<FilterKey, string>>
+  filters: StatsFilters
   includeBots: boolean
   option: FilterOption
   selected: string | undefined

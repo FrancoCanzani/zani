@@ -11,7 +11,10 @@ import type { AppEnv } from "../../../types"
 import { playgroundEnabled } from "../sites/lib/simulations/dev-only"
 import { buildSimulationResult } from "../sites/lib/simulations/results"
 import { progressBodySchema } from "../sites/lib/simulations/schema"
-import { serializeSimulation } from "../sites/lib/simulations/serialize"
+import {
+  readPendingScenario,
+  serializeSimulation,
+} from "../sites/lib/simulations/serialize"
 
 async function authorizeRunner(c: {
   env: Env
@@ -74,7 +77,8 @@ export const playground = new Hono<AppEnv>()
       matched: typeof site.$inferSelect
     }
 
-    const scenario = scenarioById(row.scenarioId)
+    const scenario =
+      readPendingScenario(row.resultJson) ?? scenarioById(row.scenarioId)
     if (!scenario) {
       return c.json({ error: "unknown_scenario" as const }, 400)
     }
@@ -142,6 +146,7 @@ export const playground = new Hono<AppEnv>()
       const body = c.req.valid("json")
       const nextStatus = body.status ?? row.status
       let resultJson = row.resultJson
+      const pendingScenario = readPendingScenario(row.resultJson)
       const errors = body.errors ?? JSON.parse(row.errorsJson || "[]")
       const diagnostics =
         body.diagnostics ?? JSON.parse(row.diagnosticsJson || "[]")
@@ -150,7 +155,7 @@ export const playground = new Hono<AppEnv>()
         nextStatus === "failed" ||
         nextStatus === "stopped"
 
-      if (terminal && !body.result && !resultJson) {
+      if (terminal && !body.result) {
         const result = await buildSimulationResult(
           db,
           row.siteId,
@@ -159,7 +164,15 @@ export const playground = new Hono<AppEnv>()
           Array.isArray(errors) ? errors.map(String) : [],
           Array.isArray(diagnostics) ? diagnostics : []
         )
-        resultJson = JSON.stringify(result)
+        resultJson = JSON.stringify(
+          pendingScenario ? { ...result, scenario: pendingScenario } : result
+        )
+      } else if (body.result) {
+        resultJson = JSON.stringify(
+          pendingScenario
+            ? { ...body.result, scenario: pendingScenario }
+            : body.result
+        )
       }
 
       await db
@@ -180,7 +193,7 @@ export const playground = new Hono<AppEnv>()
           diagnosticsJson: body.diagnostics
             ? JSON.stringify(body.diagnostics)
             : row.diagnosticsJson,
-          resultJson: body.result ? JSON.stringify(body.result) : resultJson,
+          resultJson,
           completedAt: terminal ? Date.now() : row.completedAt,
           startedAt: row.startedAt ?? Date.now(),
           runnerTokenHash: terminal ? null : row.runnerTokenHash,

@@ -36,7 +36,17 @@ export const breakdowns = [
 
 export const grains = ["minute", "hour", "day", "week"] as const
 
+export const actorFilterValues = [
+  "human",
+  "agent",
+  "crawler",
+  "bot",
+  "unknown",
+  "all",
+] as const
+
 export const filterKeys = [
+  "actor",
   "source",
   "path",
   "referrer",
@@ -61,6 +71,7 @@ export const filterKeys = [
 export type Breakdown = (typeof breakdowns)[number]
 export type Grain = (typeof grains)[number]
 export type FilterKey = (typeof filterKeys)[number]
+export type ActorFilterValue = (typeof actorFilterValues)[number]
 
 export const createSiteBodySchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -83,6 +94,7 @@ export const statsQuerySchema = z.object({
   breakdown: z.enum(breakdowns).optional(),
   tz: z.string().trim().min(1).max(64).optional(),
   bots: z.enum(["0", "1"]).optional(),
+  actor: z.enum(actorFilterValues).optional(),
   simulated: z.enum(["0", "1"]).optional(),
   simulation_id: filterValue.optional(),
   source: filterValue.optional(),

@@ -7,11 +7,13 @@ import { FilterMenu } from "./filter-menu"
 import { RangePicker } from "./range-picker"
 import {
   activeFilterChips,
+  actorFilterLabels,
   dependentFilters,
   filterKeys,
   filterLabels,
   rangeLabels,
   zonedParts,
+  type ActorFilterValue,
   type SiteSearch,
 } from "../lib/search"
 
@@ -136,15 +138,6 @@ export function Toolbar({
           ) : null}
         </>
       )}
-      <Button
-        type="button"
-        size="xs"
-        variant={search.bots ? "secondary" : "ghost"}
-        aria-pressed={search.bots}
-        onClick={() => patchSearch({ bots: search.bots ? undefined : true })}
-      >
-        Bots
-      </Button>
       {search.simulated || search.simulation_id ? (
         <Button
           type="button"
@@ -180,7 +173,10 @@ export function Toolbar({
           <span className="text-muted-foreground">
             {filterLabels[chip.key]}
           </span>
-          {chip.value || "(none)"}
+          {chip.key === "actor" &&
+          chip.value in actorFilterLabels
+            ? actorFilterLabels[chip.value as ActorFilterValue]
+            : chip.value || "(none)"}
           <XIcon data-icon="inline-end" />
         </Button>
       ))}

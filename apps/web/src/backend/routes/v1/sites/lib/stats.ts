@@ -3,14 +3,18 @@ import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm"
 
 import { event, eventProp } from "../../../../db/schema"
 import {
+  actorTrafficCondition,
   humanTrafficCondition,
   liveEventCondition,
 } from "../../../../lib/actor"
+import type { ActorType } from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import { sourceFor } from "../../../../lib/source"
 
 import {
+  actorFilterValues,
   filterKeys,
+  type ActorFilterValue,
   type Breakdown,
   type FilterKey,
   type Grain,
@@ -31,7 +35,7 @@ export type StatsRange = {
 
 const dimensionColumns: Record<
   | Exclude<Breakdown, "entry" | "exit" | "source" | "prop_key" | "prop_value">
-  | Exclude<FilterKey, "source">,
+  | Exclude<FilterKey, "source" | "actor">,
   AnyColumn
 > = {
   path: event.path,
@@ -126,10 +130,24 @@ export function filterConditions(
   for (const key of filterKeys) {
     const value = filters[key]
     if (value === undefined) continue
-    if (key === "source" || key === "prop" || key === "prop_value") continue
+    if (
+      key === "source" ||
+      key === "prop" ||
+      key === "prop_value" ||
+      key === "actor"
+    ) {
+      continue
+    }
     conditions.push(eq(dimensionColumns[key], value))
   }
   return conditions
+}
+
+function parseActorFilter(
+  value: string | undefined
+): ActorFilterValue | undefined {
+  if (!value) return undefined
+  return actorFilterValues.find((item) => item === value)
 }
 
 export function propFilterConditions(
@@ -149,13 +167,17 @@ export function trafficConditions(input: {
   breakdown: Breakdown | undefined
   eventFilter: string | undefined
   includeBots: boolean
+  actor?: string
   includeSimulated?: boolean
 }): SQL[] {
   const conditions: SQL[] = []
   if (!input.includeSimulated) {
     conditions.push(liveEventCondition())
   }
-  if (!input.includeBots) {
+  const actor = parseActorFilter(input.actor)
+  if (actor && actor !== "all") {
+    conditions.push(actorTrafficCondition(actor as ActorType))
+  } else if (!input.includeBots && actor !== "all") {
     conditions.push(humanTrafficCondition())
   }
   if (input.eventFilter !== undefined) return conditions
@@ -213,10 +235,12 @@ export function siteWhere(
     breakdown?: Breakdown
     event?: string
     bots?: string
+    actor?: string
     simulated?: string
   },
   extra: SQL[] = []
 ) {
+  const actor = parseActorFilter(query.actor)
   return and(
     eq(event.siteId, siteId),
     gte(event.timestamp, range.start),
@@ -226,7 +250,8 @@ export function siteWhere(
     ...trafficConditions({
       breakdown: query.breakdown,
       eventFilter: query.event,
-      includeBots: query.bots === "1",
+      includeBots: query.bots === "1" || actor === "all",
+      actor,
       includeSimulated:
         query.simulated === "1" || Boolean(query.simulation_id),
     })

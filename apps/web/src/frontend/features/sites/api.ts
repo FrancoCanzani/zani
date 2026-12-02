@@ -12,10 +12,12 @@ import {
   filtersFromSearch,
   liveTickMs,
   rangeFromSearch,
-  type FilterKey,
   type Grain,
+  type StatsFilters,
   type StatsSearch,
 } from "./lib/search"
+
+export type { StatsFilters }
 
 export type Site = {
   id: string
@@ -64,8 +66,6 @@ export type StatsRange = {
   grain: Grain
   tz?: string
 }
-
-export type StatsFilters = Partial<Record<FilterKey, string>>
 
 export type ActorsAnalytics = {
   site: {
@@ -314,7 +314,7 @@ export function siteStatsQueryOptions(
             ...rangeQuery(range, filters),
             grain: range.grain,
             ...(breakdown ? { breakdown } : {}),
-            ...(includeBots ? { bots: "1" as const } : {}),
+            ...(includeBots && !filters.actor ? { bots: "1" as const } : {}),
           },
         }),
         "views"
@@ -614,6 +614,17 @@ export async function simulateSiteViews(slug: string, siteId: string) {
   )
 }
 
+export type PlaygroundAction = {
+  type: string
+  path?: string
+  selector?: string
+  text?: string
+  value?: string
+  ms?: number
+  name?: string
+  note?: string
+}
+
 export type PlaygroundScenario = {
   id: string
   name: string
@@ -621,6 +632,7 @@ export type PlaygroundScenario = {
   mode: "human" | "browser_agent" | "crawler" | "server"
   initialPath: string
   actionCount: number
+  actions?: PlaygroundAction[]
   expected: {
     minEvents?: number
     minPageviews?: number
@@ -680,6 +692,7 @@ export type PlaygroundSimulation = {
   scenarioId: string
   scenarioName: string
   scenarioDescription: string
+  actions?: PlaygroundAction[]
   runs: number
   speedMs: number
   baseUrl?: string
@@ -762,7 +775,9 @@ export async function startPlaygroundSimulation(
   slug: string,
   siteId: string,
   input: {
-    scenarioId: string
+    scenarioId?: string
+    directions?: string
+    mode?: "human" | "browser_agent"
     runs: number
     speedMs: number
     baseUrl?: string
@@ -781,7 +796,10 @@ export async function startPlaygroundSimulation(
     throw new Error("This site is revoked.")
   }
   if (response.status === 400) {
-    throw new Error("Unknown scenario.")
+    const payload = (await response.json().catch(() => null)) as {
+      message?: string
+    } | null
+    throw new Error(payload?.message || "Invalid scenario or directions.")
   }
   if (!response.ok) {
     throw new Error("Could not start simulation.")
@@ -860,10 +878,15 @@ export async function rerunPlaygroundSimulation(
 
 export function statsQueryFromSearch(search: StatsSearch): StatsQuery {
   const range = rangeFromSearch(search)
+  const actor = search.actor
+  const includeBots =
+    Boolean(search.bots) ||
+    actor === "all" ||
+    (actor !== undefined && actor !== "human")
   return {
     range: { ...range, tz: search.tz },
     filters: filtersFromSearch(search),
-    includeBots: Boolean(search.bots),
+    includeBots,
   }
 }
 
@@ -1017,7 +1040,9 @@ export function activityQueryOptions(
             query: {
               ...rangeQuery(range, filters),
               type,
-              ...(includeBots ? { bots: "1" as const } : {}),
+              ...(includeBots && !filters.actor
+                ? { bots: "1" as const }
+                : {}),
               ...(pageParam === null ? {} : { before: String(pageParam) }),
             },
           }),

@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@components/ui/select"
+import { Textarea } from "@components/ui/textarea"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 
 import {
@@ -28,11 +29,19 @@ import {
   sitesQueryOptions,
   startPlaygroundSimulation,
   stopPlaygroundSimulation,
+  type PlaygroundAction,
   type PlaygroundScenario,
   type PlaygroundSimulation,
 } from "../api"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/playground")
+
+const directionsPlaceholder = `go /
+go /pricing
+click [data-testid=plan-growth]
+wait 400
+go /docs
+click text Getting started`
 
 function statusTone(status: PlaygroundSimulation["status"]) {
   switch (status) {
@@ -57,8 +66,30 @@ function runnerCommand(input: {
   simulationId: string
   token: string
   baseUrl: string
+  headed: boolean
 }) {
-  return `bun run --cwd apps/playground start -- --api=http://localhost:5173 --site=${input.siteId} --simulation=${input.simulationId} --token=${input.token} --base-url=${input.baseUrl} --collect-rewrite=http://localhost:5173/api/v1/collect`
+  const headed = input.headed ? " --headed" : ""
+  return `bun run --cwd apps/playground start -- --api=http://localhost:5173 --site=${input.siteId} --simulation=${input.simulationId} --token=${input.token} --base-url=${input.baseUrl} --collect-rewrite=http://localhost:5173/api/v1/collect${headed}`
+}
+
+function actionLabel(action: PlaygroundAction, index: number) {
+  const note = action.note ? ` — ${action.note}` : ""
+  switch (action.type) {
+    case "goto":
+      return `${index + 1}. Go to ${action.path ?? "/"}${note}`
+    case "click":
+      return `${index + 1}. Click ${action.selector ?? ""}${note}`
+    case "click_text":
+      return `${index + 1}. Click text “${action.text ?? ""}”${note}`
+    case "fill":
+      return `${index + 1}. Fill ${action.selector ?? ""}${note}`
+    case "wait":
+      return `${index + 1}. Wait ${action.ms ?? 0}ms${note}`
+    case "track":
+      return `${index + 1}. Track ${action.name ?? ""}${note}`
+    default:
+      return `${index + 1}. ${action.type}${note}`
+  }
 }
 
 export function PlaygroundPage() {
@@ -77,9 +108,17 @@ export function PlaygroundPage() {
     [scenariosQuery.data?.scenarios]
   )
   const simulations = simulationsQuery.data?.simulations ?? []
+  const [launchMode, setLaunchMode] = useState<"preset" | "directions">(
+    "directions"
+  )
   const [scenarioId, setScenarioId] = useState("")
+  const [directions, setDirections] = useState(directionsPlaceholder)
+  const [agentMode, setAgentMode] = useState<"browser_agent" | "human">(
+    "browser_agent"
+  )
   const [runs, setRuns] = useState("1")
   const [speedMs, setSpeedMs] = useState("250")
+  const [headed, setHeaded] = useState(true)
   const demoDefaultBaseUrl =
     site?.domain === "localhost" ? "http://localhost:5180" : ""
   const [baseUrl, setBaseUrl] = useState(demoDefaultBaseUrl)
@@ -95,15 +134,26 @@ export function PlaygroundPage() {
   )
 
   const start = useMutation({
-    mutationFn: () =>
-      startPlaygroundSimulation(slug, siteId, {
-        scenarioId: effectiveScenarioId,
+    mutationFn: () => {
+      const shared = {
         runs: Math.max(1, Number(runs) || 1),
         speedMs: Math.max(0, Number(speedMs) || 0),
         baseUrl:
           baseUrl.trim() ||
           (site?.domain === "localhost" ? "http://localhost:5180" : undefined),
-      }),
+      }
+      if (launchMode === "directions") {
+        return startPlaygroundSimulation(slug, siteId, {
+          ...shared,
+          directions,
+          mode: agentMode,
+        })
+      }
+      return startPlaygroundSimulation(slug, siteId, {
+        ...shared,
+        scenarioId: effectiveScenarioId,
+      })
+    },
     onSuccess: async (result) => {
       toast.success(`Started ${result.simulation.scenarioName}`)
       if (result.simulation.runnerToken) {
@@ -114,6 +164,7 @@ export function PlaygroundPage() {
             simulationId: result.simulation.id,
             token: result.simulation.runnerToken,
             baseUrl: result.baseUrl,
+            headed,
           }),
         })
       } else {
@@ -154,36 +205,96 @@ export function PlaygroundPage() {
           </Button>
         </div>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Run controlled human, browser-agent, crawler, and server scenarios
-          against {site?.domain ?? siteId}. Simulated traffic is tagged with a
-          simulation id and stays out of production analytics unless you open
-          it from here.
+          Launch a browser agent with directions, watch the step list and
+          current action, then open Activity / Actors / Replay for that
+          simulation. Simulated traffic stays out of production analytics unless
+          you open it from here.
         </p>
       </div>
 
       <section className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="space-y-4">
-          <h2 className="text-sm font-medium">Start simulation</h2>
+          <h2 className="text-sm font-medium">Launch</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="xs"
+              variant={launchMode === "directions" ? "secondary" : "outline"}
+              onClick={() => setLaunchMode("directions")}
+            >
+              Directions
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant={launchMode === "preset" ? "secondary" : "outline"}
+              onClick={() => setLaunchMode("preset")}
+            >
+              Preset scenario
+            </Button>
+          </div>
           <FieldGroup>
-            <Field>
-              <FieldLabel>Scenario</FieldLabel>
-              <Select
-                value={effectiveScenarioId}
-                onValueChange={setScenarioId}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a scenario" />
-                </SelectTrigger>
-                <SelectContent>
-                  {scenarios.map((scenario) => (
-                    <SelectItem key={scenario.id} value={scenario.id}>
-                      {scenario.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            {selected ? <ScenarioSummary scenario={selected} /> : null}
+            {launchMode === "directions" ? (
+              <>
+                <Field>
+                  <FieldLabel>Directions</FieldLabel>
+                  <Textarea
+                    value={directions}
+                    onChange={(event) => setDirections(event.target.value)}
+                    rows={8}
+                    className="font-mono text-xs"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    One step per line:{" "}
+                    <code>go /path</code>, <code>click selector</code>,{" "}
+                    <code>click text Label</code>,{" "}
+                    <code>fill selector value</code>, <code>wait 500</code>,{" "}
+                    <code>track event_name</code>.
+                  </p>
+                </Field>
+                <Field>
+                  <FieldLabel>Run as</FieldLabel>
+                  <Select
+                    value={agentMode}
+                    onValueChange={(value) =>
+                      setAgentMode(value as "browser_agent" | "human")
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="browser_agent">
+                        Browser agent
+                      </SelectItem>
+                      <SelectItem value="human">Human</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field>
+                  <FieldLabel>Scenario</FieldLabel>
+                  <Select
+                    value={effectiveScenarioId}
+                    onValueChange={setScenarioId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a scenario" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {scenarios.map((scenario) => (
+                        <SelectItem key={scenario.id} value={scenario.id}>
+                          {scenario.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                {selected ? <ScenarioSummary scenario={selected} /> : null}
+              </>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Field>
                 <FieldLabel>Runs</FieldLabel>
@@ -216,49 +327,74 @@ export function PlaygroundPage() {
                 }
               />
               <p className="text-xs text-muted-foreground">
-                Use the Lumenboard demo at{" "}
-                <code>http://localhost:5180</code> with a site whose domain is{" "}
+                Demo site: <code>http://localhost:5180</code> with domain{" "}
                 <code>localhost</code>.
               </p>
             </Field>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={headed}
+                onChange={(event) => setHeaded(event.target.checked)}
+                className="size-3.5 accent-foreground"
+              />
+              Watch browser window (<code>--headed</code>)
+            </label>
           </FieldGroup>
           <Button
             type="button"
             disabled={
-              !effectiveScenarioId || start.isPending || site?.revokedAt != null
+              (launchMode === "preset" && !effectiveScenarioId) ||
+              (launchMode === "directions" && !directions.trim()) ||
+              start.isPending ||
+              site?.revokedAt != null
             }
             onClick={() => start.mutate()}
           >
-            {start.isPending ? "Starting…" : "Start"}
+            {start.isPending ? "Starting…" : "Launch"}
           </Button>
           {lastRunner ? (
             <div className="space-y-2 rounded-lg border border-border/70 p-3">
-              <p className="text-sm font-medium">Local Playwright runner</p>
+              <p className="text-sm font-medium">1. Run this locally</p>
               <p className="text-xs text-muted-foreground">
-                Browser modes need the separate runner process. Paste this in
-                another terminal after `bun run --cwd apps/playground
-                install:browsers`.
+                Browser runs need the Playwright runner. Paste into another
+                terminal (after{" "}
+                <code>bun run --cwd apps/playground install:browsers</code>).
               </p>
               <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted/50 p-2 text-[11px] leading-relaxed">
                 {lastRunner.command}
               </pre>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(lastRunner.command)
-                  toast.success("Runner command copied")
-                }}
-              >
-                Copy command
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(lastRunner.command)
+                    toast.success("Runner command copied")
+                  }}
+                >
+                  Copy command
+                </Button>
+                <Button asChild size="xs" variant="ghost">
+                  <Link
+                    to="/$slug/$siteId/playground/$simulationId"
+                    params={{
+                      slug,
+                      siteId,
+                      simulationId: lastRunner.simulationId,
+                    }}
+                  >
+                    2. Watch results
+                  </Link>
+                </Button>
+              </div>
             </div>
           ) : null}
         </div>
 
         <div className="space-y-3">
-          <h2 className="text-sm font-medium">Recent simulations</h2>
+          <h2 className="text-sm font-medium">Recent runs</h2>
           {simulations.length === 0 ? (
             <p className="text-sm text-muted-foreground">No simulations yet.</p>
           ) : (
@@ -280,9 +416,21 @@ export function PlaygroundPage() {
                     <Badge variant={statusTone(row.status)}>{row.status}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {row.mode} · action: {row.currentAction || "—"} · events:{" "}
+                    {row.mode} · now: {row.currentAction || "—"} · events:{" "}
                     {row.eventsGenerated}
                   </p>
+                  {(row.actions?.length ?? 0) > 0 ? (
+                    <ol className="max-h-28 space-y-1 overflow-y-auto text-[11px] text-muted-foreground">
+                      {row.actions!.slice(0, 8).map((action, index) => (
+                        <li key={`${row.id}:${index}`}>
+                          {actionLabel(action, index)}
+                        </li>
+                      ))}
+                      {row.actions!.length > 8 ? (
+                        <li>+{row.actions!.length - 8} more steps</li>
+                      ) : null}
+                    </ol>
+                  ) : null}
                   {row.pagesVisited.length > 0 ? (
                     <p className="text-xs text-muted-foreground">
                       pages: {row.pagesVisited.join(", ")}
@@ -320,7 +468,7 @@ export function PlaygroundPage() {
                         to="/$slug/$siteId/playground/$simulationId"
                         params={{ slug, siteId, simulationId: row.id }}
                       >
-                        Open detail
+                        Results
                       </Link>
                     </Button>
                     <Button asChild size="xs" variant="ghost">
@@ -331,10 +479,23 @@ export function PlaygroundPage() {
                           ...prev,
                           simulation_id: row.id,
                           simulated: true,
-                          bots: true,
+                          actor: "all",
                         })}
                       >
-                        Inspect activity
+                        Activity
+                      </Link>
+                    </Button>
+                    <Button asChild size="xs" variant="ghost">
+                      <Link
+                        to="/$slug/$siteId/replay"
+                        params={{ slug, siteId }}
+                        search={(prev) => ({
+                          ...prev,
+                          simulation_id: row.id,
+                          simulated: true,
+                        })}
+                      >
+                        Replay
                       </Link>
                     </Button>
                   </div>
@@ -357,6 +518,15 @@ function ScenarioSummary({ scenario }: { scenario: PlaygroundScenario }) {
         mode {scenario.mode} · {scenario.actionCount} actions · start{" "}
         {scenario.initialPath}
       </p>
+      {scenario.actions && scenario.actions.length > 0 ? (
+        <ol className="mt-2 max-h-36 space-y-1 overflow-y-auto text-[11px] text-muted-foreground">
+          {scenario.actions.map((action, index) => (
+            <li key={`${scenario.id}:${index}`}>
+              {actionLabel(action, index)}
+            </li>
+          ))}
+        </ol>
+      ) : null}
     </div>
   )
 }

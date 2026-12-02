@@ -59,6 +59,21 @@ bun run --cwd apps/playground start -- \
 
 `--collect-rewrite` keeps collect POSTs on the local Worker while the demo loads `/script.js` from Zani.
 
+## Launch with directions
+
+In the Playground UI, choose **Directions** and write one step per line:
+
+```text
+go /
+go /pricing
+click [data-testid=plan-growth]
+wait 400
+go /docs
+click text Getting started
+```
+
+Supported lines: `go /path`, `click selector`, `click text Label`, `fill selector value`, `wait 500`, `track event_name`. Runs as a `browser_agent` (or human) simulation; copy the Playwright runner command (optionally `--headed`) and open **Results** / Activity / Replay for that `simulation_id`.
+
 ## Scenarios
 
 Defined in `packages/playground/src/scenarios.ts`:

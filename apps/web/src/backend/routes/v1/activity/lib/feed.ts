@@ -8,6 +8,7 @@ import {
   visitorIdentity,
 } from "../../../../db/schema"
 import {
+  actorTrafficCondition,
   humanTrafficCondition,
   liveEventCondition,
 } from "../../../../lib/actor"
@@ -75,7 +76,20 @@ async function loadTraffic(
     lt(event.timestamp, range.end),
     ...filterConditions(query),
   ]
-  if (query.bots !== "1") conditions.push(humanTrafficCondition())
+  const actor =
+    query.actor === "human" ||
+    query.actor === "agent" ||
+    query.actor === "crawler" ||
+    query.actor === "bot" ||
+    query.actor === "unknown" ||
+    query.actor === "all"
+      ? query.actor
+      : undefined
+  if (actor && actor !== "all") {
+    conditions.push(actorTrafficCondition(actor))
+  } else if (query.bots !== "1" && actor !== "all") {
+    conditions.push(humanTrafficCondition())
+  }
   if (query.simulated !== "1" && !query.simulation_id) {
     conditions.push(liveEventCondition())
   }

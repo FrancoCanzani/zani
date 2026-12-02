@@ -18,6 +18,7 @@ export async function createSimulationRecord(
     runs: number
     speedMs: number
     baseUrl: string
+    persistScenario?: boolean
   }
 ) {
   const needsRunner =
@@ -28,12 +29,16 @@ export async function createSimulationRecord(
   const baseUrl = input.baseUrl.startsWith("http")
     ? input.baseUrl
     : `https://${matched.domain}`
+  const scenarioId =
+    input.persistScenario && input.scenario.id === "custom-directions"
+      ? `custom-${id}`
+      : input.scenario.id
 
   await db.insert(siteSimulation).values({
     id,
     siteId: matched.id,
     mode: input.scenario.mode,
-    scenarioId: input.scenario.id,
+    scenarioId,
     runs: input.runs,
     speedMs: input.speedMs,
     baseUrl,
@@ -43,7 +48,9 @@ export async function createSimulationRecord(
     eventsGenerated: 0,
     errorsJson: "[]",
     diagnosticsJson: "[]",
-    resultJson: "",
+    resultJson: input.persistScenario
+      ? JSON.stringify({ scenario: { ...input.scenario, id: scenarioId } })
+      : "",
     runnerTokenHash: runnerToken ? await sha256Hex(runnerToken) : null,
     runnerClaimedAt: null,
     runnerExpiresAt: needsRunner ? now + runnerTokenTtlMs : null,

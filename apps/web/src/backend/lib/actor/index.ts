@@ -17,6 +17,7 @@ export {
 } from "./registry"
 export {
   actorFieldsFromClassification,
+  actorTrafficCondition,
   humanTrafficCondition,
   legacyBotBrowser,
   liveEventCondition,
