@@ -8,6 +8,7 @@ import {
   mrrSnapshot,
   revenueMovement,
   site,
+  siteConversion,
   stripeCustomer,
   visitorIdentity,
 } from "../../../db/schema"
@@ -20,8 +21,12 @@ import type { AppEnv } from "../../../types"
 import { workspaceFromContext } from "../workspaces/lib/context"
 import { canManageBusiness, parseWorkspaceRole } from "../workspaces/lib/schema"
 
+import { isReservedConversionName } from "./lib/conversions"
 import { loadSite } from "./lib/load"
-import { createSiteBodySchema } from "./lib/schema"
+import {
+  createConversionBodySchema,
+  createSiteBodySchema,
+} from "./lib/schema"
 import { serializeSite } from "./lib/serialize"
 import {
   buildSimulation,
@@ -283,6 +288,69 @@ export const post = new Hono<AppEnv>()
           customers: simulation.customers.length,
         },
         200
+      )
+    }
+  )
+  .post(
+    "/:siteId/conversions",
+    requireSession,
+    requireWorkspaceMember,
+    zValidator("json", createConversionBodySchema),
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const role = parseWorkspaceRole(current.membership.role)
+      if (!role || !canManageBusiness(role)) {
+        return c.json({ error: "forbidden" as const }, 403)
+      }
+
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+      if (matched.revokedAt !== null) {
+        return c.json({ error: "revoked" as const }, 409)
+      }
+
+      const body = c.req.valid("json")
+      if (isReservedConversionName(body.eventName)) {
+        return c.json(
+          {
+            error: "invalid_event" as const,
+            message: "System event names cannot be conversions.",
+          },
+          400
+        )
+      }
+
+      const created = {
+        id: newId(),
+        siteId: matched.id,
+        eventName: body.eventName,
+        label: body.label,
+        createdAt: nowMs(),
+      }
+
+      try {
+        await db.insert(siteConversion).values(created)
+      } catch {
+        return c.json({ error: "conflict" as const }, 409)
+      }
+
+      return c.json(
+        {
+          definition: {
+            id: created.id,
+            eventName: created.eventName,
+            label: created.label,
+            createdAt: created.createdAt,
+          },
+        },
+        201
       )
     }
   )

@@ -1,8 +1,12 @@
-import { and, asc, desc, eq, gte, lt, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm"
 
 import { analyticsSession, event } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
 
+import {
+  loadConversionsAnalytics,
+  type ConversionsAnalytics,
+} from "./conversions"
 import { asNumber, type StatsRange } from "./stats"
 
 const pageviewName = "pageview"
@@ -144,6 +148,7 @@ export type ActorsAnalytics = {
     events: number
     pageviews: number
   }
+  conversions: ConversionsAnalytics
   limitations: string[]
 }
 
@@ -429,9 +434,10 @@ async function loadComparisonSide(
   db: Database,
   siteId: string,
   range: StatsRange,
-  actorType: ActorTypeKey
+  actorType: ActorTypeKey,
+  conversionNames: string[]
 ): Promise<ComparisonSide> {
-  const [[eventTotals], [sessionTotals], [customEventTotals]] =
+  const [[eventTotals], [sessionTotals], [customEventTotals], [conversionTotals]] =
     await Promise.all([
       db
         .select({
@@ -469,6 +475,20 @@ async function loadComparisonSide(
             )})`
           )
         ),
+      conversionNames.length === 0
+        ? Promise.resolve([{ conversions: null as number | null }])
+        : db
+            .select({
+              conversions: sql<number | null>`count(*)`,
+            })
+            .from(event)
+            .where(
+              and(
+                rangeWhere(siteId, range),
+                eq(event.actorType, actorType),
+                inArray(event.name, conversionNames)
+              )
+            ),
     ])
 
   const meaningfulDuration =
@@ -490,7 +510,10 @@ async function loadComparisonSide(
     pagesPerJourney: meaningfulPages,
     averageDurationMs: meaningfulDuration,
     customEvents: asNumber(customEventTotals?.customEvents),
-    conversions: null,
+    conversions:
+      conversionNames.length === 0
+        ? null
+        : asNumber(conversionTotals?.conversions),
     revenueAttributed: null,
   }
 }
@@ -552,6 +575,14 @@ export async function loadActorsAnalytics(
   range: StatsRange,
   previous: StatsRange
 ): Promise<ActorsAnalytics> {
+  const conversions = await loadConversionsAnalytics(
+    db,
+    siteId,
+    range,
+    previous
+  )
+  const conversionNames = conversions.definitions.map((row) => row.eventName)
+
   const [
     currentRows,
     previousRows,
@@ -573,9 +604,9 @@ export async function loadActorsAnalytics(
     loadProviderRows(db, siteId, previous),
     loadPageRows(db, siteId, range),
     loadJourneyAnalytics(db, siteId, range),
-    loadComparisonSide(db, siteId, range, "human"),
-    loadComparisonSide(db, siteId, range, "agent"),
-    loadComparisonSide(db, siteId, range, "crawler"),
+    loadComparisonSide(db, siteId, range, "human", conversionNames),
+    loadComparisonSide(db, siteId, range, "agent", conversionNames),
+    loadComparisonSide(db, siteId, range, "crawler", conversionNames),
   ])
 
   const current = foldActorBuckets(currentRows, currentJourneys)
@@ -691,14 +722,16 @@ export async function loadActorsAnalytics(
     journeys,
     comparison: { human, agent, crawler },
     totals: { events: totalEvents, pageviews: totalPageviews },
+    conversions,
     limitations: [
       "Unique visitors are only reported for human and browser-agent traffic with durable visitor ids.",
       "Crawler visit grouping is low-confidence (provider + time window) and is not browser navigation.",
       "Average duration is only reported for browser-like sessions.",
       "Revenue is not attributed to agents or crawlers in this phase; existing Stripe attribution is unchanged.",
-      "Custom events are counted separately from conversions. Conversion counts stay unavailable until sites can configure conversion event names.",
+      "Custom events are counted separately from conversions. Conversions require site-configured event names.",
       "Journey totals come from analytics_session rows (one per session kind). Event-level journey distincts are namespaced by session_kind so browser, crawler, and server units do not collapse together.",
       "Previous-period percentage changes are omitted when the prior value is zero or the metric is unavailable; actor-classification changes across periods are not adjusted.",
+      ...conversions.limitations,
     ],
   }
 }

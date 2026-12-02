@@ -199,6 +199,11 @@ export const event = sqliteTable(
       table.actorProvider,
       table.timestamp
     ),
+    index("event_site_name_timestamp_idx").on(
+      table.siteId,
+      table.name,
+      table.timestamp
+    ),
   ]
 )
 
@@ -242,6 +247,26 @@ export const analyticsSession = sqliteTable(
       table.actorType,
       table.startedAt
     ),
+  ]
+)
+
+export const siteConversion = sqliteTable(
+  "site_conversion",
+  {
+    id: text("id").primaryKey(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    eventName: text("event_name").notNull(),
+    label: text("label").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("site_conversion_site_event_idx").on(
+      table.siteId,
+      table.eventName
+    ),
+    index("site_conversion_site_created_idx").on(table.siteId, table.createdAt),
   ]
 )
 

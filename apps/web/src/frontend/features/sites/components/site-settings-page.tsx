@@ -6,11 +6,12 @@ import {
   type QueryClient,
 } from "@tanstack/react-query"
 import { Link, getRouteApi, notFound } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import { InstallSnippet } from "@components/install-snippet"
+import { Skeleton } from "@components/ui/skeleton"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -39,6 +40,7 @@ import {
   sitesQueryOptions,
   updateSite,
 } from "../api"
+import { ConversionSettings } from "./conversion-settings"
 import { InstallStatus } from "./install-status"
 import { useRememberedWriteKey } from "../lib/write-key"
 
@@ -285,6 +287,14 @@ export function SiteSettingsPage() {
           </dl>
         )}
       </section>
+
+      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+        <ConversionSettings
+          slug={slug}
+          siteId={siteId}
+          canManage={canManage}
+        />
+      </Suspense>
 
       {canManage ? (
         <section id="install" className="scroll-mt-24 space-y-3">

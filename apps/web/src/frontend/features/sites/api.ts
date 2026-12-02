@@ -178,6 +178,59 @@ export type ActorsAnalytics = {
     events: number
     pageviews: number
   }
+  conversions: ConversionsAnalytics
+  limitations: string[]
+}
+
+export type ConversionDefinition = {
+  id: string
+  eventName: string
+  label: string
+  createdAt: number
+}
+
+export type ConversionsAnalytics = {
+  configured: boolean
+  definitions: ConversionDefinition[]
+  overview: {
+    conversions: number
+    previousConversions: number
+    eligibleJourneys: number
+    previousEligibleJourneys: number
+    conversionRate: number | null
+    previousConversionRate: number | null
+  } | null
+  byActor: Array<{
+    actorType: string
+    conversions: number
+    eligibleJourneys: number | null
+    conversionRate: number | null
+  }>
+  byProvider: Array<{
+    provider: string
+    conversions: number
+    share: number
+  }>
+  byLanding: Array<{
+    path: string
+    conversions: number
+    actorType: string
+  }>
+  journeys: Array<{
+    journeyId: string
+    sessionKind: string
+    actorType: string
+    actorProvider: string
+    landingPath: string
+    eventName: string
+    confidence: string
+    conversions: number
+  }>
+  trends: Array<{
+    bucket: number
+    conversions: number
+  }>
+  revenueAttributed: null
   limitations: string[]
 }
 
@@ -293,6 +346,76 @@ export function actorsAnalyticsQueryOptions(
     staleTime: statsStaleMs,
     placeholderData: keepPreviousData,
   })
+}
+
+export function conversionDefinitionsQueryOptions(
+  slug: string,
+  siteId: string
+) {
+  return queryOptions({
+    queryKey: ["site-conversions", slug, siteId] as const,
+    queryFn: async () =>
+      requireJson<{
+        definitions: ConversionDefinition[]
+        suggested: Array<{ eventName: string; label: string }>
+      }>(
+        await api.workspaces[":slug"].sites[":siteId"].conversions.$get({
+          param: { slug, siteId },
+        }),
+        "definitions"
+      ),
+    staleTime: "static",
+  })
+}
+
+export async function createConversionDefinition(
+  slug: string,
+  siteId: string,
+  body: { eventName: string; label: string }
+) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].conversions.$post(
+    {
+      param: { slug, siteId },
+      json: body,
+    }
+  )
+  if (response.status === 403) {
+    throw new Error("You cannot manage conversions.")
+  }
+  if (response.status === 409) {
+    throw new Error("That conversion event is already defined.")
+  }
+  if (response.status === 400) {
+    throw new Error("That event name cannot be a conversion.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not add the conversion.")
+  }
+  return requireJson<{ definition: ConversionDefinition }>(
+    response,
+    "definition"
+  )
+}
+
+export async function deleteConversionDefinition(
+  slug: string,
+  siteId: string,
+  conversionId: string
+) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].conversions[
+    ":conversionId"
+  ].$delete({
+    param: { slug, siteId, conversionId },
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot manage conversions.")
+  }
+  if (response.status === 404) {
+    throw new Error("Conversion not found.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not remove the conversion.")
+  }
 }
 
 export async function createSite(

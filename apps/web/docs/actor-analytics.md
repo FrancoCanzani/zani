@@ -22,7 +22,7 @@ Workspace-scoped via existing session + membership middleware. Aggregates on the
 | Average duration | `avg(ended_at - started_at)` for browser-like sessions only |
 | Completed / abandoned | Browser-like sessions with `pageview_count >= 2` / `<= 1` |
 | Custom events | Events whose name is not `pageview`, `identify`, or `agent_identify` |
-| Conversions | Unavailable (`null`) until sites can configure conversion event names. Custom events are never treated as conversions |
+| Conversions | Count of events matching site conversion definitions (`site_conversion`). Unavailable (`null` / not configured) when none are defined. See `docs/conversion-attribution.md` |
 | Revenue attributed | Not calculated for agents/crawlers; existing Stripe attribution unchanged |
 
 ### Previous-period percentage changes

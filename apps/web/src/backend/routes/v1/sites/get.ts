@@ -17,6 +17,7 @@ import type { AppEnv } from "../../../types"
 import { workspaceFromContext } from "../workspaces/lib/context"
 
 import { loadActorsAnalytics } from "./lib/actors"
+import { listConversionDefinitions } from "./lib/conversions"
 import { loadSite } from "./lib/load"
 import {
   simCustomerPrefix,
@@ -338,6 +339,38 @@ export const get = new Hono<AppEnv>()
             grain: range.grain,
           },
           ...analytics,
+        },
+        200
+      )
+    }
+  )
+  .get(
+    "/:siteId/conversions",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const definitions = await listConversionDefinitions(db, matched.id)
+      return c.json(
+        {
+          site: {
+            id: matched.id,
+            name: matched.name,
+            domain: matched.domain,
+            revokedAt: matched.revokedAt,
+          },
+          definitions,
+          suggested: [{ eventName: "signup", label: "Signup" }],
         },
         200
       )

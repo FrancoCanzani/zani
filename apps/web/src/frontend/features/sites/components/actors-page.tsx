@@ -7,6 +7,7 @@ import {
   actorsAnalyticsQueryOptions,
   changePercent,
   type ActorsAnalytics,
+  type ConversionsAnalytics,
 } from "../api"
 import { useSiteSearch } from "../lib/use-site-search"
 import { Toolbar } from "./toolbar"
@@ -457,6 +458,8 @@ function ActorsBody({ data }: { data: ActorsAnalytics }) {
         </div>
       </Section>
 
+      <ConversionsSection data={data.conversions} />
+
       <Section title="Limitations">
         <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
           {data.limitations.map((item) => (
@@ -465,6 +468,273 @@ function ActorsBody({ data }: { data: ActorsAnalytics }) {
         </ul>
       </Section>
     </div>
+  )
+}
+
+function formatRate(value: number | null) {
+  if (value == null || !Number.isFinite(value)) return "—"
+  return `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`
+}
+
+function ConversionsSection({ data }: { data: ConversionsAnalytics }) {
+  if (!data.configured || !data.overview) {
+    return (
+      <Section
+        title="Conversions"
+        description="Configure named conversion events in site settings."
+      >
+        <div className="rounded-xl border border-dashed border-border/80 px-4 py-8 text-center text-[13px] text-muted-foreground">
+          Conversion tracking is not configured. Ordinary custom events are not
+          counted as conversions.
+        </div>
+      </Section>
+    )
+  }
+
+  const overview = data.overview
+
+  return (
+    <Section
+      title="Conversions"
+      description={`Definitions: ${data.definitions.map((row) => row.eventName).join(", ")}. Rate uses eligible journeys only (browser humans/agents and server tasks).`}
+    >
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-border/70 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[12px] text-muted-foreground">Conversions</div>
+            <Delta
+              current={overview.conversions}
+              previous={overview.previousConversions}
+            />
+          </div>
+          <div className="mt-1 font-mono text-[18px] tabular-nums">
+            {overview.conversions.toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-xl border border-border/70 px-3 py-2.5">
+          <div className="text-[12px] text-muted-foreground">
+            Conversion rate
+          </div>
+          <div className="mt-1 font-mono text-[18px] tabular-nums">
+            {formatRate(overview.conversionRate)}
+          </div>
+          <div className="mt-1 text-[12px] text-muted-foreground">
+            {overview.eligibleJourneys.toLocaleString()} eligible journeys
+          </div>
+        </div>
+        <div className="rounded-xl border border-border/70 px-3 py-2.5">
+          <div className="text-[12px] text-muted-foreground">
+            Previous conversions
+          </div>
+          <div className="mt-1 font-mono text-[18px] tabular-nums">
+            {overview.previousConversions.toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-xl border border-border/70 px-3 py-2.5">
+          <div className="text-[12px] text-muted-foreground">
+            Revenue attributed
+          </div>
+          <div className="mt-1 font-mono text-[18px] tabular-nums">—</div>
+          <div className="mt-1 text-[12px] text-muted-foreground">
+            Use Revenue / Attribution for human Stripe
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Actor</th>
+                <th className="px-3 py-2 font-medium">Conversions</th>
+                <th className="px-3 py-2 font-medium">Eligible</th>
+                <th className="px-3 py-2 font-medium">Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.byActor.map((row) => (
+                <tr
+                  key={row.actorType}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2">
+                    {actorLabels[row.actorType] ?? row.actorType}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.conversions.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatNullable(row.eligibleJourneys)}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatRate(row.conversionRate)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Provider</th>
+                <th className="px-3 py-2 font-medium">Conversions</th>
+                <th className="px-3 py-2 font-medium">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.byProvider.map((row) => (
+                <tr
+                  key={row.provider}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2 font-medium">{row.provider}</td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.conversions.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatShare(row.share)}
+                  </td>
+                </tr>
+              ))}
+              {data.byProvider.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={3}
+                    className="px-3 py-6 text-center text-muted-foreground"
+                  >
+                    No provider-tagged conversions.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border/70">
+        <table className="w-full min-w-[40rem] text-left text-[13px]">
+          <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 font-medium">Landing</th>
+              <th className="px-3 py-2 font-medium">Actor</th>
+              <th className="px-3 py-2 font-medium">Conversions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.byLanding.map((row) => (
+              <tr
+                key={`${row.actorType}:${row.path}`}
+                className="border-b border-border/50 last:border-0"
+              >
+                <td className="max-w-[16rem] truncate px-3 py-2 font-medium">
+                  {row.path}
+                </td>
+                <td className="px-3 py-2">
+                  {actorLabels[row.actorType] ?? row.actorType}
+                </td>
+                <td className="px-3 py-2 font-mono tabular-nums">
+                  {row.conversions.toLocaleString()}
+                </td>
+              </tr>
+            ))}
+            {data.byLanding.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
+                  No associated landing pages.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border/70">
+        <table className="w-full min-w-[48rem] text-left text-[13px]">
+          <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 font-medium">Journey</th>
+              <th className="px-3 py-2 font-medium">Event</th>
+              <th className="px-3 py-2 font-medium">Kind</th>
+              <th className="px-3 py-2 font-medium">Actor</th>
+              <th className="px-3 py-2 font-medium">Confidence</th>
+              <th className="px-3 py-2 font-medium">Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.journeys.map((row) => (
+              <tr
+                key={`${row.journeyId}:${row.eventName}:${row.sessionKind}`}
+                className="border-b border-border/50 last:border-0"
+              >
+                <td className="max-w-[12rem] truncate px-3 py-2 font-mono text-[12px]">
+                  {row.journeyId}
+                </td>
+                <td className="px-3 py-2 font-mono text-[12px]">
+                  {row.eventName}
+                </td>
+                <td className="px-3 py-2 font-mono text-[12px]">
+                  {row.sessionKind}
+                </td>
+                <td className="px-3 py-2">
+                  {actorLabels[row.actorType] ?? row.actorType}
+                </td>
+                <td className="px-3 py-2 font-mono text-[12px]">
+                  {row.confidence}
+                </td>
+                <td className="px-3 py-2 font-mono tabular-nums">
+                  {row.conversions.toLocaleString()}
+                </td>
+              </tr>
+            ))}
+            {data.journeys.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
+                  No conversion journeys in this range.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+
+      {data.trends.length > 0 ? (
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Day</th>
+                <th className="px-3 py-2 font-medium">Conversions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.trends.map((row) => (
+                <tr
+                  key={row.bucket}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2 font-mono text-[12px]">
+                    {new Date(row.bucket).toISOString().slice(0, 10)}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.conversions.toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </Section>
   )
 }
 

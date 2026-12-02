@@ -108,3 +108,20 @@ export const actorsQuerySchema = z.object({
   grain: z.enum(grains).optional(),
   tz: z.string().trim().min(1).max(64).optional(),
 })
+
+export const conversionsQuerySchema = actorsQuerySchema
+
+const conversionEventNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_-]{1,32}$/, "Use a-z, 0-9, _ or - (max 32).")
+
+export const createConversionBodySchema = z.object({
+  eventName: conversionEventNameSchema,
+  label: z.string().trim().min(1).max(80),
+})
+
+export const updateConversionBodySchema = z.object({
+  label: z.string().trim().min(1).max(80),
+})
