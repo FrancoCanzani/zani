@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm"
 
 import {
+  resolveScenarioUrl,
   scenarioById,
   type ScenarioAction,
   type ScenarioDefinition,
@@ -152,7 +153,7 @@ async function runHttpGet(
   userAgent: string
 ): Promise<{ status: number; error?: string }> {
   try {
-    const url = new URL(path, baseUrl)
+    const url = resolveScenarioUrl(baseUrl, path)
     const response = await fetch(url, {
       method: "GET",
       headers: { "user-agent": userAgent },

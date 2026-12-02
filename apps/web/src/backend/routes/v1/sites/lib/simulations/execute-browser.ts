@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm"
 import { launch, type Page } from "@cloudflare/playwright"
 import {
+  resolveScenarioUrl,
   type ScenarioAction,
   type ScenarioDefinition,
   type SimulationDiagnostic,
@@ -384,7 +385,7 @@ export async function executeBrowserSimulation(
         try {
           switch (action.type) {
             case "goto": {
-              const url = new URL(action.path, `${origin}/`)
+              const url = resolveScenarioUrl(origin, action.path)
               if (input.writeKey) {
                 url.searchParams.set("zani_key", input.writeKey)
               }

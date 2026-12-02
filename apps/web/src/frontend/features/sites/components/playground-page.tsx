@@ -30,6 +30,7 @@ import {
   sitesQueryOptions,
   startPlaygroundSimulation,
   stopPlaygroundSimulation,
+  updateSite,
   type PlaygroundScenario,
   type PlaygroundSimulation,
 } from "../api"
@@ -113,6 +114,13 @@ export function PlaygroundPage() {
   const { data: sitesData } = useSuspenseQuery(sitesQueryOptions(slug))
   useSuspenseQuery(workspaceQueryOptions(slug))
   const site = matchSite(sitesData.sites, siteId)
+  const currentHost =
+    typeof window === "undefined" ? "" : window.location.hostname
+  const domainMismatch =
+    Boolean(site?.domain) &&
+    Boolean(currentHost) &&
+    site!.domain.toLowerCase().replace(/^www\./, "") !==
+      currentHost.toLowerCase().replace(/^www\./, "")
   const scenariosQuery = useQuery(playgroundScenariosQueryOptions(slug, siteId))
   const simulationsQuery = useQuery(
     playgroundSimulationsQueryOptions(slug, siteId)
@@ -195,6 +203,20 @@ export function PlaygroundPage() {
     onError: (error) => toast.error(error.message),
   })
 
+  const syncDomain = useMutation({
+    mutationFn: () => updateSite(slug, siteId, { domain: currentHost }),
+    onSuccess: async (result) => {
+      toast.success(`Site domain set to ${result.site.domain}`)
+      queryClient.removeQueries({ queryKey: ["sites", slug] })
+      await queryClient.invalidateQueries({ queryKey: ["sites", slug] })
+      await navigate({
+        to: "/$slug/$siteId/playground",
+        params: { slug, siteId: result.site.domain },
+      })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 pb-16">
       <div className="flex flex-col gap-2">
@@ -215,6 +237,25 @@ export function PlaygroundPage() {
           modes open a Live View so you can watch the session. Simulated
           traffic stays out of production analytics.
         </p>
+        {domainMismatch ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
+            <p>
+              Site domain is <code>{site?.domain}</code>, but this page is on{" "}
+              <code>{currentHost}</code>. Collect will reject events until they
+              match.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              disabled={syncDomain.isPending}
+              onClick={() => syncDomain.mutate()}
+            >
+              {syncDomain.isPending
+                ? "Updating…"
+                : `Use ${currentHost}`}
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <section className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">

@@ -1,4 +1,5 @@
 import {
+  resolveScenarioUrl,
   type ScenarioAction,
   type ScenarioDefinition,
   type SimulationDiagnostic,
@@ -325,7 +326,7 @@ export async function runBrowserSimulation(input: {
         try {
           switch (action.type) {
             case "goto": {
-              const url = new URL(action.path, origin).toString()
+              const url = resolveScenarioUrl(origin, action.path).toString()
               await page.goto(url, { waitUntil: "domcontentloaded" })
               pagesVisited.push(action.path)
               const ready = await waitForSdk(page)
