@@ -117,6 +117,7 @@ function BreakdownBody({
   range,
   filters,
   includeBots,
+  includeSimulated,
   search,
   onSelect,
 }: {
@@ -127,12 +128,21 @@ function BreakdownBody({
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
+  includeSimulated: boolean
   search: SiteSearch
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const dataKey = breakdownKey(tab)
   const { data } = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, dataKey, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      dataKey,
+      range,
+      filters,
+      includeBots,
+      includeSimulated
+    )
   )
 
   const rows = useMemo(
@@ -224,6 +234,7 @@ export function BreakdownPanel({
   range,
   filters,
   includeBots,
+  includeSimulated = false,
   search,
   onSelect,
 }: {
@@ -233,6 +244,7 @@ export function BreakdownPanel({
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
+  includeSimulated?: boolean
   search: SiteSearch
   onSelect: (key: FilterKey, value: string) => void
 }) {
@@ -262,7 +274,8 @@ export function BreakdownPanel({
         breakdown,
         range,
         filters,
-        includeBots
+        includeBots,
+        includeSimulated
       )
     )
   }
@@ -295,6 +308,7 @@ export function BreakdownPanel({
           range={range}
           filters={filters}
           includeBots={includeBots}
+          includeSimulated={includeSimulated}
           search={search}
           onSelect={onSelect}
         />

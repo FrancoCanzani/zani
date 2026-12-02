@@ -36,8 +36,7 @@ export const post = new Hono<AppEnv>().post(
       c.req.header("origin"),
       {
         environment: c.env.ENVIRONMENT,
-        simulationId:
-          body.action === "start" ? body.simulationId : undefined,
+        simulationId: body.simulationId,
       }
     )
     if ("error" in resolved) {

@@ -9,7 +9,8 @@ export const Route = createFileRoute(
 )({
   loaderDeps: ({ search }) => statsSearch(search),
   loader: async ({ context, params, deps }) => {
-    const { range, filters, includeBots } = statsQueryFromSearch(deps)
+    const { range, filters, includeBots, includeSimulated } =
+      statsQueryFromSearch(deps)
     await context.queryClient.infiniteQuery(
       activityQueryOptions(
         params.slug,
@@ -17,7 +18,8 @@ export const Route = createFileRoute(
         "all",
         range,
         filters,
-        includeBots
+        includeBots,
+        includeSimulated
       )
     )
   },

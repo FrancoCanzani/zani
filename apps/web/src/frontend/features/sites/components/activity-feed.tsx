@@ -105,6 +105,7 @@ function FeedList({
   range,
   filters,
   includeBots,
+  includeSimulated,
   live,
   framed,
   now,
@@ -117,13 +118,22 @@ function FeedList({
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
+  includeSimulated: boolean
   live: boolean
   now: number
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useSuspenseInfiniteQuery(
-      activityQueryOptions(slug, siteId, type, range, filters, includeBots)
+      activityQueryOptions(
+        slug,
+        siteId,
+        type,
+        range,
+        filters,
+        includeBots,
+        includeSimulated
+      )
     )
   const items = data.pages.flatMap((page) => page.items)
   const sentinel = useCallback(
@@ -215,6 +225,7 @@ export function ActivityFeed(props: {
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
+  includeSimulated?: boolean
   live: boolean
   framed: boolean
   now: number
@@ -240,7 +251,11 @@ export function ActivityFeed(props: {
         />
       </div>
       <Suspense fallback={<FeedFallback />}>
-        <FeedList {...props} type={type} />
+        <FeedList
+          {...props}
+          includeSimulated={props.includeSimulated ?? false}
+          type={type}
+        />
       </Suspense>
     </section>
   )

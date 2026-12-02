@@ -7,8 +7,16 @@ import { ActivityFeed } from "./activity-feed"
 import { useSiteSearch } from "../lib/use-site-search"
 
 export function ActivityPage() {
-  const { slug, siteId, range, filters, includeBots, search, toggleFilter } =
-    useSiteSearch()
+  const {
+    slug,
+    siteId,
+    range,
+    filters,
+    includeBots,
+    includeSimulated,
+    search,
+    toggleFilter,
+  } = useSiteSearch()
   const [now] = useState(Date.now)
   const simulationId = search.simulation_id
 
@@ -38,6 +46,7 @@ export function ActivityPage() {
         range={range}
         filters={filters}
         includeBots={includeBots}
+        includeSimulated={includeSimulated}
         live={false}
         framed={false}
         now={now}

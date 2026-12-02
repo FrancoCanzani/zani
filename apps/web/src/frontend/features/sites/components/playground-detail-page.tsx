@@ -310,20 +310,47 @@ export function PlaygroundDetailPage() {
         </span>
         <CopyId value={simulation.id} />
         {events > 0 ? (
-          <Button asChild size="xs" variant="ghost">
-            <Link
-              to="/$slug/$siteId/activity"
-              params={{ slug, siteId }}
-              search={(prev) => ({
-                ...prev,
-                simulation_id: simulation.id,
-                simulated: true,
-                bots: true,
-              })}
-            >
-              Open in Activity
-            </Link>
-          </Button>
+          <>
+            <Button asChild size="xs" variant="ghost">
+              <Link
+                to="/$slug/$siteId/activity"
+                params={{ slug, siteId }}
+                search={(prev) => ({
+                  ...prev,
+                  simulation_id: simulation.id,
+                  simulated: true,
+                  bots: true,
+                })}
+              >
+                Activity
+              </Link>
+            </Button>
+            <Button asChild size="xs" variant="ghost">
+              <Link
+                to="/$slug/$siteId/replay"
+                params={{ slug, siteId }}
+                search={(prev) => ({
+                  ...prev,
+                  simulationId: simulation.id,
+                })}
+              >
+                Replay
+              </Link>
+            </Button>
+            <Button asChild size="xs" variant="ghost">
+              <Link
+                to="/$slug/$siteId/heatmaps"
+                params={{ slug, siteId }}
+                search={(prev) => ({
+                  ...prev,
+                  simulation_id: simulation.id,
+                  simulated: true,
+                })}
+              >
+                Heatmaps
+              </Link>
+            </Button>
+          </>
         ) : !isLive ? (
           <span className="text-xs">
             No events were collected for this run.

@@ -30,13 +30,22 @@ function Dashboard() {
     range,
     filters,
     includeBots,
+    includeSimulated,
     timeZone,
     patchSearch,
     toggleFilter,
   } = useSiteSearch()
   const previousRange = previousStatsRange(range)
   const { data: totals } = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, undefined, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      undefined,
+      range,
+      filters,
+      includeBots,
+      includeSimulated
+    )
   )
   const previousTotals = useSuspenseQuery(
     siteStatsQueryOptions(
@@ -45,7 +54,8 @@ function Dashboard() {
       undefined,
       previousRange,
       filters,
-      includeBots
+      includeBots,
+      includeSimulated
     )
   )
   const metric = trafficMetricFromSearch(search.metric)
@@ -83,6 +93,7 @@ function Dashboard() {
             range={range}
             filters={filters}
             includeBots={includeBots}
+            includeSimulated={includeSimulated}
             search={search}
             onSelect={toggleFilter}
           />

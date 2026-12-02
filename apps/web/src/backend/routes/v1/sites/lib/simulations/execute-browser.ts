@@ -182,6 +182,7 @@ async function ensureSdk(page: Page, writeKey: string | null, apiOrigin: string)
       script.dataset.key = key
       script.dataset.zaniSdk = "1"
       script.dataset.interactions = "all"
+      script.dataset.replay = "true"
       document.documentElement.appendChild(script)
     },
     { key: writeKey, scriptSrc: `${apiOrigin}/script.js` }
@@ -194,6 +195,25 @@ async function ensureSdk(page: Page, writeKey: string | null, apiOrigin: string)
     return true
   } catch {
     return false
+  }
+}
+
+async function flushClientTelemetry(page: Page) {
+  try {
+    await page.evaluate(async () => {
+      const api = (
+        window as {
+          zani?: {
+            stopRecording?: () => void
+          }
+        }
+      ).zani
+      api?.stopRecording?.()
+      // Let the SDK's queued chunk + finalize POSTs leave the page.
+      await new Promise((resolve) => setTimeout(resolve, 1_200))
+    })
+  } catch {
+    // Page may already be navigating or closed.
   }
 }
 
@@ -385,6 +405,9 @@ export async function executeBrowserSimulation(
         try {
           switch (action.type) {
             case "goto": {
+              if (pagesVisited.length > 0) {
+                await flushClientTelemetry(page)
+              }
               const url = resolveScenarioUrl(origin, action.path)
               if (input.writeKey) {
                 url.searchParams.set("zani_key", input.writeKey)
@@ -404,16 +427,23 @@ export async function executeBrowserSimulation(
                 await identifyBrowserAgent(page, taskId)
                 await sleep(150)
               }
+              // Give rrweb a moment to emit the initial full snapshot.
+              await sleep(250)
+              // Drive scroll so playground runs also seed scroll heatmaps.
+              await page.mouse.wheel(0, 900).catch(() => {})
+              await sleep(200)
               break
             }
             case "click":
               await page.click(action.selector, { timeout: 5_000 })
+              await sleep(200)
               break
             case "click_text":
               await page
                 .getByText(action.text, { exact: false })
                 .first()
                 .click({ timeout: 5_000 })
+              await sleep(200)
               break
             case "wait":
               await sleep(action.ms)
@@ -427,6 +457,7 @@ export async function executeBrowserSimulation(
               break
             case "submit":
               await page.locator(action.selector).press("Enter")
+              await sleep(200)
               break
             case "abandon":
               diagnostics.push({
@@ -472,6 +503,7 @@ export async function executeBrowserSimulation(
         if (simulation.speedMs > 0) await sleep(simulation.speedMs)
       }
       if (stopped) break
+      await flushClientTelemetry(page)
     }
 
     if (eventsGenerated === 0) {
@@ -491,6 +523,7 @@ export async function executeBrowserSimulation(
       })
     }
 
+    await flushClientTelemetry(page)
     await context.close().catch(() => {})
 
     const result = await buildSimulationResult(

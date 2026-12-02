@@ -140,7 +140,8 @@ export function FilterMenu({
   range: StatsRange
   patchSearch: (patch: Partial<SiteSearch>) => void
 }) {
-  const { slug, siteId, filters, includeBots } = useSiteSearch()
+  const { slug, siteId, filters, includeBots, includeSimulated } =
+    useSiteSearch()
   const [open, setOpen] = useState(false)
   const activeCount = Object.keys(filters).length
 
@@ -190,6 +191,7 @@ export function FilterMenu({
                     range={range}
                     filters={filters}
                     includeBots={includeBots}
+                    includeSimulated={includeSimulated}
                     option={only}
                     selected={search[only.filterKey]}
                     onSelect={(value) => apply(only.filterKey, value)}
@@ -216,6 +218,7 @@ export function FilterMenu({
                         range={range}
                         filters={filters}
                         includeBots={includeBots}
+                        includeSimulated={includeSimulated}
                         option={option}
                         selected={search[option.filterKey]}
                         onSelect={(value) => apply(option.filterKey, value)}
@@ -238,6 +241,7 @@ function FilterValueCommand({
   range,
   filters,
   includeBots,
+  includeSimulated = false,
   option,
   selected,
   onSelect,
@@ -247,6 +251,7 @@ function FilterValueCommand({
   range: StatsRange
   filters: Partial<Record<FilterKey, string>>
   includeBots: boolean
+  includeSimulated?: boolean
   option: FilterOption
   selected: string | undefined
   onSelect: (value: string) => void
@@ -259,7 +264,8 @@ function FilterValueCommand({
       option.breakdown,
       range,
       filters,
-      includeBots
+      includeBots,
+      includeSimulated
     )
   )
   const rows = (data?.points ?? []).map((point) => ({

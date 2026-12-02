@@ -234,6 +234,7 @@ type StatsQuery = {
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
+  includeSimulated: boolean
 }
 
 const statsStaleMs = 30_000
@@ -273,13 +274,19 @@ export function sitesQueryOptions(slug: string) {
   })
 }
 
-export function rangeQuery(range: StatsRange, filters: StatsFilters) {
+export function rangeQuery(
+  range: StatsRange,
+  filters: StatsFilters,
+  includeSimulated = false
+) {
   return {
     start: range.start,
     end: range.end,
     ...(range.tz ? { tz: range.tz } : {}),
     ...filters,
-    ...(filters.simulation_id ? { simulated: "1" as const } : {}),
+    ...(filters.simulation_id || includeSimulated
+      ? { simulated: "1" as const }
+      : {}),
   }
 }
 
@@ -289,7 +296,8 @@ export function siteStatsQueryOptions(
   breakdown: Breakdown | undefined,
   range: StatsRange,
   filters: StatsFilters = {},
-  includeBots = false
+  includeBots = false,
+  includeSimulated = false
 ) {
   return queryOptions({
     queryKey: [
@@ -300,13 +308,14 @@ export function siteStatsQueryOptions(
       range,
       filters,
       includeBots,
+      includeSimulated,
     ] as const,
     queryFn: async () =>
       requireJson<SiteStats>(
         await api.workspaces[":slug"].sites[":siteId"].stats.$get({
           param: { slug, siteId },
           query: {
-            ...rangeQuery(range, filters),
+            ...rangeQuery(range, filters, includeSimulated),
             grain: range.grain,
             ...(breakdown ? { breakdown } : {}),
             ...(includeBots ? { bots: "1" as const } : {}),
@@ -866,6 +875,7 @@ export function statsQueryFromSearch(search: StatsSearch): StatsQuery {
     range: { ...range, tz: search.tz },
     filters: filtersFromSearch(search),
     includeBots: Boolean(search.bots),
+    includeSimulated: Boolean(search.simulated || search.simulation_id),
   }
 }
 
@@ -897,7 +907,8 @@ export async function preloadSiteStats(
   siteId: string,
   search: StatsSearch
 ) {
-  const { range, filters, includeBots } = statsQueryFromSearch(search)
+  const { range, filters, includeBots, includeSimulated } =
+    statsQueryFromSearch(search)
   const previous = previousStatsRange(range)
   await Promise.all([
     queryClient.query(
@@ -907,7 +918,8 @@ export async function preloadSiteStats(
         undefined,
         range,
         filters,
-        includeBots
+        includeBots,
+        includeSimulated
       )
     ),
     queryClient.query(
@@ -917,7 +929,8 @@ export async function preloadSiteStats(
         undefined,
         previous,
         filters,
-        includeBots
+        includeBots,
+        includeSimulated
       )
     ),
     ...defaultPanelBreakdowns.map((breakdown) =>
@@ -928,7 +941,8 @@ export async function preloadSiteStats(
           breakdown,
           range,
           filters,
-          includeBots
+          includeBots,
+          includeSimulated
         )
       )
     ),
@@ -987,7 +1001,8 @@ export function activityQueryOptions(
   type: ActivityType,
   range: StatsRange,
   filters: StatsFilters,
-  includeBots: boolean
+  includeBots: boolean,
+  includeSimulated = false
 ) {
   return infiniteQueryOptions({
     queryKey: [
@@ -998,6 +1013,7 @@ export function activityQueryOptions(
       range,
       filters,
       includeBots,
+      includeSimulated,
     ] as const,
     queryFn: async ({ pageParam }) =>
       (
@@ -1005,7 +1021,7 @@ export function activityQueryOptions(
           await api.workspaces[":slug"].sites[":siteId"].activity.$get({
             param: { slug, siteId },
             query: {
-              ...rangeQuery(range, filters),
+              ...rangeQuery(range, filters, includeSimulated),
               type,
               ...(includeBots ? { bots: "1" as const } : {}),
               ...(pageParam === null ? {} : { before: String(pageParam) }),
@@ -1228,7 +1244,8 @@ export type HeatmapFilters = StatsFilters & {
 function heatmapQuery(
   range: StatsRange,
   filters: HeatmapFilters,
-  path?: string
+  path?: string,
+  includeSimulated = false
 ) {
   return {
     start: range.start,
@@ -1236,8 +1253,13 @@ function heatmapQuery(
     ...(range.tz ? { tz: range.tz } : {}),
     ...(path ? { path } : {}),
     ...(filters.device ? { device: filters.device } : {}),
-    ...(filters.simulation_id
-      ? { simulation_id: filters.simulation_id, simulated: "1" as const }
+    ...(filters.simulation_id || includeSimulated
+      ? {
+          simulated: "1" as const,
+          ...(filters.simulation_id
+            ? { simulation_id: filters.simulation_id }
+            : {}),
+        }
       : {}),
     ...(filters.actor_type ? { actor_type: filters.actor_type } : {}),
     ...(filters.actor_provider
@@ -1250,15 +1272,23 @@ export function heatmapPagesQueryOptions(
   slug: string,
   siteId: string,
   range: StatsRange,
-  filters: HeatmapFilters = {}
+  filters: HeatmapFilters = {},
+  includeSimulated = false
 ) {
   return queryOptions({
-    queryKey: ["heatmap-pages", slug, siteId, range, filters] as const,
+    queryKey: [
+      "heatmap-pages",
+      slug,
+      siteId,
+      range,
+      filters,
+      includeSimulated,
+    ] as const,
     queryFn: async () =>
       requireJson<{ pages: HeatmapPageRow[] }>(
         await api.workspaces[":slug"].sites[":siteId"].heatmaps.pages.$get({
           param: { slug, siteId },
-          query: heatmapQuery(range, filters),
+          query: heatmapQuery(range, filters, undefined, includeSimulated),
         }),
         "pages"
       ),
@@ -1272,15 +1302,24 @@ export function clickHeatmapQueryOptions(
   siteId: string,
   range: StatsRange,
   path: string,
-  filters: HeatmapFilters = {}
+  filters: HeatmapFilters = {},
+  includeSimulated = false
 ) {
   return queryOptions({
-    queryKey: ["heatmap-clicks", slug, siteId, range, path, filters] as const,
+    queryKey: [
+      "heatmap-clicks",
+      slug,
+      siteId,
+      range,
+      path,
+      filters,
+      includeSimulated,
+    ] as const,
     queryFn: async () =>
       requireJson<{ heatmap: ClickHeatmap }>(
         await api.workspaces[":slug"].sites[":siteId"].heatmaps.clicks.$get({
           param: { slug, siteId },
-          query: heatmapQuery(range, filters, path),
+          query: heatmapQuery(range, filters, path, includeSimulated),
         }),
         "heatmap"
       ),
@@ -1295,15 +1334,24 @@ export function scrollHeatmapQueryOptions(
   siteId: string,
   range: StatsRange,
   path: string,
-  filters: HeatmapFilters = {}
+  filters: HeatmapFilters = {},
+  includeSimulated = false
 ) {
   return queryOptions({
-    queryKey: ["heatmap-scroll", slug, siteId, range, path, filters] as const,
+    queryKey: [
+      "heatmap-scroll",
+      slug,
+      siteId,
+      range,
+      path,
+      filters,
+      includeSimulated,
+    ] as const,
     queryFn: async () =>
       requireJson<{ heatmap: ScrollHeatmap }>(
         await api.workspaces[":slug"].sites[":siteId"].heatmaps.scroll.$get({
           param: { slug, siteId },
-          query: heatmapQuery(range, filters, path),
+          query: heatmapQuery(range, filters, path, includeSimulated),
         }),
         "heatmap"
       ),

@@ -26,15 +26,31 @@ import { PageHeader } from "./page-header"
 import { ScrollHeatmapChart } from "./scroll-heatmap"
 
 export function HeatmapsPage() {
-  const { slug, siteId, range, filters, search, patchSearch, includeBots } =
-    useSiteSearch()
+  const {
+    slug,
+    siteId,
+    range,
+    filters,
+    search,
+    patchSearch,
+    includeBots,
+    includeSimulated,
+  } = useSiteSearch()
   const [actorType, setActorType] = useState<HeatmapActorType | undefined>()
   const [actorProvider, setActorProvider] = useState<string | undefined>()
   const [panel, setPanel] = useState<"clicks" | "scroll">("clicks")
   const activePageRef = useRef<HTMLButtonElement>(null)
 
   const siteQuery = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, undefined, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      undefined,
+      range,
+      filters,
+      includeBots,
+      includeSimulated
+    )
   )
   const domain = siteQuery.data.site.domain
 
@@ -45,7 +61,13 @@ export function HeatmapsPage() {
   }
 
   const pagesQuery = useQuery(
-    heatmapPagesQueryOptions(slug, siteId, range, heatmapFilters)
+    heatmapPagesQueryOptions(
+      slug,
+      siteId,
+      range,
+      heatmapFilters,
+      includeSimulated
+    )
   )
   const pages = useMemo(
     () => pagesQuery.data?.pages ?? [],
@@ -75,7 +97,8 @@ export function HeatmapsPage() {
       siteId,
       range,
       selectedPath,
-      heatmapFilters
+      heatmapFilters,
+      includeSimulated
     )
   )
   const scrollQuery = useQuery(
@@ -84,7 +107,8 @@ export function HeatmapsPage() {
       siteId,
       range,
       selectedPath,
-      heatmapFilters
+      heatmapFilters,
+      includeSimulated
     )
   )
 

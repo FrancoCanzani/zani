@@ -15,11 +15,11 @@ export const scenarios: ScenarioDefinition[] = [
     initialPath: "/",
     actions: [
       { type: "goto", path: "/", note: "Open homepage" },
-      { type: "wait", ms: 500 },
+      { type: "wait", ms: 700 },
       { type: "click", selector: "[data-testid=hero-cta-pricing]", note: "CTA to pricing" },
-      { type: "wait", ms: 500 },
+      { type: "wait", ms: 700 },
       { type: "goto", path: "/docs", note: "Open docs hub" },
-      { type: "wait", ms: 400 },
+      { type: "wait", ms: 500 },
       {
         type: "fill",
         selector: "[data-testid=docs-search-input]",
@@ -31,8 +31,9 @@ export const scenarios: ScenarioDefinition[] = [
         selector: "[data-testid=docs-search-submit]",
         note: "Submit docs search",
       },
-      { type: "wait", ms: 400 },
+      { type: "wait", ms: 500 },
       { type: "goto", path: "/missing-page", note: "Hit 404 path" },
+      { type: "wait", ms: 400 },
     ],
     expected: {
       minPageviews: 3,

@@ -27,6 +27,7 @@ export const recordingChunkSchema = z.object({
   events: z.array(z.unknown()).min(1).max(2_000),
   startedAt: z.number().int().positive(),
   endedAt: z.number().int().positive(),
+  simulationId: uuid.optional(),
 })
 
 export const recordingFinalizeSchema = z.object({
@@ -34,6 +35,7 @@ export const recordingFinalizeSchema = z.object({
   recordingId: uuid,
   status: z.enum(["completed", "incomplete", "failed"]).default("completed"),
   endedAt: z.number().int().positive().optional(),
+  simulationId: uuid.optional(),
 })
 
 export const recordingIngestSchema = z.discriminatedUnion("action", [

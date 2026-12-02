@@ -71,8 +71,16 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 export function LiveDashboard() {
-  const { slug, siteId, search, filters, includeBots, timeZone, toggleFilter } =
-    useSiteSearch()
+  const {
+    slug,
+    siteId,
+    search,
+    filters,
+    includeBots,
+    includeSimulated,
+    timeZone,
+    toggleFilter,
+  } = useSiteSearch()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const handle = window.setInterval(() => {
@@ -83,7 +91,15 @@ export function LiveDashboard() {
 
   const range = { ...liveRange(now), tz: search.tz }
   const totals = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, undefined, range, filters, includeBots)
+    siteStatsQueryOptions(
+      slug,
+      siteId,
+      undefined,
+      range,
+      filters,
+      includeBots,
+      includeSimulated
+    )
   )
   const online = useQuery(siteOnlineQueryOptions(slug, siteId))
 
@@ -114,6 +130,7 @@ export function LiveDashboard() {
             range={range}
             filters={filters}
             includeBots={includeBots}
+            includeSimulated={includeSimulated}
             search={search}
             onSelect={toggleFilter}
           />
@@ -124,6 +141,7 @@ export function LiveDashboard() {
           range={range}
           filters={filters}
           includeBots={includeBots}
+          includeSimulated={includeSimulated}
           live
           framed
           now={now}
