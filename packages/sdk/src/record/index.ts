@@ -76,6 +76,15 @@ export function installRecording(input: {
     return starting
   }
 
+  const shouldRetryChunk = (response: Response | undefined) => {
+    if (!response) return true
+    if (response.ok) return false
+    // Closed recordings and oversize payloads should not be retried.
+    if (response.status === 409 || response.status === 413) return false
+    return response.status >= 500 || response.status === 429
+  }
+
+  // Runs only inside the serial queue (or unload's synchronous drain path).
   const sendChunk = async (keepalive = false) => {
     if (!started || !recordingId || buffer.length === 0) return
     const events = buffer
@@ -96,7 +105,7 @@ export function installRecording(input: {
       },
       keepalive
     )
-    if (!response) {
+    if (shouldRetryChunk(response)) {
       buffer = events.concat(buffer)
       bufferStartedAt = startedAt
       seq = currentSeq
@@ -104,6 +113,65 @@ export function installRecording(input: {
   }
 
   const flush = (keepalive = false) => enqueue(() => sendChunk(keepalive))
+
+  // Single queued finalization — calls sendChunk directly (never flush/enqueue).
+  const finalize = (status: "completed" | "incomplete" | "failed") =>
+    enqueue(async () => {
+      if (!started || !recordingId || stopped) return
+      stopped = true
+      await sendChunk(true)
+      await transport.post(
+        {
+          action: "finalize",
+          recordingId,
+          status,
+          endedAt: Date.now(),
+        },
+        true
+      )
+      started = false
+    })
+
+  // Unload cannot wait on the queue. Snapshot + keepalive outside the queue,
+  // after claiming stopped so later queued flushes become no-ops.
+  const unloadFinalize = (status: "completed" | "incomplete") => {
+    if (!started || !recordingId || stopped) return
+    stopped = true
+    const id = recordingId
+    const events = buffer
+    const startedAt = bufferStartedAt || Date.now()
+    const endedAt = Date.now()
+    buffer = []
+    bufferStartedAt = 0
+    const currentSeq = seq
+    if (events.length > 0) {
+      seq += 1
+      void transport.post(
+        {
+          action: "chunk",
+          recordingId: id,
+          seq: currentSeq,
+          events,
+          startedAt,
+          endedAt,
+        },
+        true
+      )
+    }
+    void transport.post(
+      {
+        action: "finalize",
+        recordingId: id,
+        status,
+        endedAt,
+      },
+      true
+    )
+    started = false
+    // Drain any in-flight queued sendChunk that already captured a prior buffer;
+    // those tasks check started/recordingId and will no-op once flags clear, or
+    // complete a pre-snapshot upload that the server dedupes by seq.
+  }
 
   const onEmit = (event: unknown) => {
     if (stopped) return
@@ -143,42 +211,6 @@ export function installRecording(input: {
     void flush()
   }, options.flushIntervalMs)
 
-  const unloadFinalize = (status: "completed" | "incomplete") => {
-    if (!started || !recordingId || stopped) return
-    stopped = true
-    const id = recordingId
-    const events = buffer
-    const startedAt = bufferStartedAt || Date.now()
-    const endedAt = Date.now()
-    buffer = []
-    bufferStartedAt = 0
-    const currentSeq = seq
-    if (events.length > 0) {
-      seq += 1
-      void transport.post(
-        {
-          action: "chunk",
-          recordingId: id,
-          seq: currentSeq,
-          events,
-          startedAt,
-          endedAt,
-        },
-        true
-      )
-    }
-    void transport.post(
-      {
-        action: "finalize",
-        recordingId: id,
-        status,
-        endedAt,
-      },
-      true
-    )
-    started = false
-  }
-
   const onHide = () => {
     if (document.visibilityState === "hidden") void flush(true)
   }
@@ -198,6 +230,7 @@ export function installRecording(input: {
     } catch {
       // ignore
     }
-    unloadFinalize("completed")
+    // Prefer queued finalize when the page is still alive (stopRecording()).
+    void finalize("completed")
   }
 }

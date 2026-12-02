@@ -72,7 +72,9 @@ export function ReplayPlayer({
         })
         playerRef.current = player
         const meta = player.getMetaData()
-        setDuration(meta.totalTime || recording.durationMs || 0)
+        setDuration(
+          Math.max(meta.totalTime || 0, recording.durationMs || 0)
+        )
         const nextMarkers: Array<{ time: number; label: string }> = []
         for (const event of events as Array<{
           type?: number

@@ -181,6 +181,9 @@ export const post = new Hono<AppEnv>().post(
         matched.id,
         recording.sessionId
       )
+      // Late chunks after an unload finalize must not reopen the recording.
+      const nextStatus =
+        recording.status === "incomplete" ? "incomplete" : "recording"
       await db
         .update(sessionRecording)
         .set({
@@ -198,14 +201,23 @@ export const post = new Hono<AppEnv>().post(
           sessionKind: sessionMeta?.sessionKind || recording.sessionKind,
           simulationId: sessionMeta?.simulationId || recording.simulationId,
           entryPath: sessionMeta?.entryPath || recording.entryPath,
-          status: "recording",
+          status: nextStatus,
         })
         .where(eq(sessionRecording.id, recording.id))
 
       return c.json({ ok: true as const }, 200)
     }
 
-    if (recording.status === "completed") {
+    if (
+      recording.status === "completed" ||
+      recording.status === "failed"
+    ) {
+      return c.json({ recording: serializeRecording(recording) }, 200)
+    }
+    if (
+      recording.status === "incomplete" &&
+      body.status === "incomplete"
+    ) {
       return c.json({ recording: serializeRecording(recording) }, 200)
     }
 

@@ -7,7 +7,8 @@ import {
 import type { Database } from "../../../../lib/db"
 import { nowMs } from "../../../../lib/utils"
 
-const staleRecordingMs = 24 * 60 * 60 * 1000
+// Abandoned "recording" rows become incomplete so partial R2 chunks stay playable.
+const staleRecordingMs = 30 * 60 * 1000
 
 export async function enrichFromAnalyticsSession(
   db: Database,
