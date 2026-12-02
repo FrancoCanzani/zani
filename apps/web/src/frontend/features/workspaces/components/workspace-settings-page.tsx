@@ -1,9 +1,19 @@
 import { useForm } from "@tanstack/react-form"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router"
+import { useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@components/ui/alert-dialog"
 import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
@@ -11,14 +21,23 @@ import { Input } from "@components/ui/input"
 import { fieldErrors } from "@lib/utils"
 
 import {
+  deleteWorkspace,
   updateWorkspace,
   workspaceQueryOptions,
   workspacesQueryOptions,
   type Workspace,
 } from "../api"
-import { writeLastWorkspaceSlug } from "../lib/last-workspace"
+import {
+  clearLastWorkspaceSlug,
+  readLastWorkspaceSlug,
+  writeLastWorkspaceSlug,
+} from "../lib/last-workspace"
 import { PeoplePanel } from "./people-panel"
-import { canManageBusiness, parseWorkspaceRole } from "../lib/role"
+import {
+  canDeleteWorkspace,
+  canManageBusiness,
+  parseWorkspaceRole,
+} from "../lib/role"
 
 const routeApi = getRouteApi("/_authed/$slug/settings")
 const sessionApi = getRouteApi("/_authed")
@@ -43,8 +62,12 @@ export function WorkspaceSettingsPage() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { data } = useSuspenseQuery(workspaceQueryOptions(slug))
+  const { data: workspacesData } = useSuspenseQuery(workspacesQueryOptions())
   const role = parseWorkspaceRole(data.workspace.role)
   const canManage = role ? canManageBusiness(role) : false
+  const canDelete = role ? canDeleteWorkspace(role) : false
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState("")
 
   const save = useMutation({
     mutationFn: (body: { name: string; slug: string }) =>
@@ -83,6 +106,37 @@ export function WorkspaceSettingsPage() {
     },
   })
 
+  const remove = useMutation({
+    mutationFn: () => deleteWorkspace(slug),
+    onSuccess: async () => {
+      setDeleteOpen(false)
+      setDeleteConfirm("")
+      const remaining = workspacesData.workspaces.filter(
+        (workspace) => workspace.slug !== slug
+      )
+      queryClient.setQueryData(workspacesQueryOptions().queryKey, {
+        workspaces: remaining,
+      })
+      queryClient.removeQueries({ queryKey: ["workspace", slug] })
+      queryClient.removeQueries({ queryKey: ["sites", slug] })
+      queryClient.removeQueries({ queryKey: ["sites-summary", slug] })
+      if (readLastWorkspaceSlug() === slug) {
+        clearLastWorkspaceSlug()
+      }
+      const next = remaining[0]?.slug
+      if (next) {
+        writeLastWorkspaceSlug(next)
+        await router.navigate({ to: "/$slug", params: { slug: next } })
+      } else {
+        await router.navigate({ to: "/welcome" })
+      }
+      toast.success("Workspace deleted.")
+    },
+    onError: (error) => {
+      toast.error(error.message)
+    },
+  })
+
   const form = useForm({
     defaultValues: { name: data.workspace.name, slug: data.workspace.slug },
     validators: { onSubmit: settingsSchema },
@@ -93,6 +147,9 @@ export function WorkspaceSettingsPage() {
       })
     },
   })
+
+  const deleteReady =
+    deleteConfirm.trim().toLowerCase() === data.workspace.slug.toLowerCase()
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-10">
@@ -192,6 +249,75 @@ export function WorkspaceSettingsPage() {
       </section>
 
       <PeoplePanel slug={slug} email={session.user.email} />
+
+      {canDelete ? (
+        <section className="space-y-3 border-t border-border/60 pt-8">
+          <div className="space-y-1">
+            <h2 className="text-sm font-medium">Delete workspace</h2>
+            <p className="text-sm text-muted-foreground">
+              Removes every site, member, and invite in this workspace.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => {
+              remove.reset()
+              setDeleteConfirm("")
+              setDeleteOpen(true)
+            }}
+          >
+            Delete workspace
+          </Button>
+        </section>
+      ) : null}
+
+      <AlertDialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) {
+            setDeleteOpen(false)
+            setDeleteConfirm("")
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {data.workspace.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Sites and analytics for this workspace are removed. Type{" "}
+              {data.workspace.slug} to confirm.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={deleteConfirm}
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            disabled={remove.isPending}
+            aria-label={`Type ${data.workspace.slug} to delete`}
+            placeholder={data.workspace.slug}
+            onChange={(event) => setDeleteConfirm(event.target.value)}
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={remove.isPending || !deleteReady}
+              onClick={() => {
+                void remove.mutate()
+              }}
+            >
+              {remove.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

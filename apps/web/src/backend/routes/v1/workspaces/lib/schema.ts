@@ -52,6 +52,20 @@ export function canManageBusiness(role: WorkspaceRole) {
   }
 }
 
+export function canDeleteWorkspace(role: WorkspaceRole) {
+  switch (role) {
+    case "owner":
+      return true
+    case "admin":
+    case "member":
+      return false
+    default: {
+      const exhaustive: never = role
+      return exhaustive
+    }
+  }
+}
+
 export function canInvite(role: WorkspaceRole) {
   return canManageBusiness(role)
 }

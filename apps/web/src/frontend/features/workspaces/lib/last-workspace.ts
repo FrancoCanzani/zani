@@ -15,3 +15,11 @@ export function writeLastWorkspaceSlug(slug: string) {
     return
   }
 }
+
+export function clearLastWorkspaceSlug() {
+  try {
+    localStorage.removeItem(LAST_WORKSPACE_SLUG_KEY)
+  } catch {
+    return
+  }
+}

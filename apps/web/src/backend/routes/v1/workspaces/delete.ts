@@ -1,14 +1,23 @@
 import { and, eq } from "drizzle-orm"
 import { Hono } from "hono"
 
-import { workspaceInvite, workspaceMember } from "../../../db/schema"
+import {
+  workspace,
+  workspaceInvite,
+  workspaceMember,
+} from "../../../db/schema"
 import { createDb } from "../../../lib/db"
 import { requireSession } from "../../../middleware/session"
 import { requireWorkspaceMember } from "../../../middleware/workspace"
 import type { AppEnv } from "../../../types"
 
 import { workspaceFromContext } from "./lib/context"
-import { canInvite, canRemoveMember, parseWorkspaceRole } from "./lib/schema"
+import {
+  canDeleteWorkspace,
+  canInvite,
+  canRemoveMember,
+  parseWorkspaceRole,
+} from "./lib/schema"
 
 export const remove = new Hono<AppEnv>()
   .delete(
@@ -102,3 +111,14 @@ export const remove = new Hono<AppEnv>()
       return c.json({ ok: true as const }, 200)
     }
   )
+  .delete("/:slug", requireSession, requireWorkspaceMember, async (c) => {
+    const current = workspaceFromContext(c.var)
+    const role = parseWorkspaceRole(current.membership.role)
+    if (!role || !canDeleteWorkspace(role)) {
+      return c.json({ error: "forbidden" as const }, 403)
+    }
+
+    const db = createDb(c.env)
+    await db.delete(workspace).where(eq(workspace.id, current.workspace.id))
+    return c.json({ ok: true as const }, 200)
+  })

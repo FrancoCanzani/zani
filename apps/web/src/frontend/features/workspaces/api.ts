@@ -111,6 +111,18 @@ export async function updateWorkspace(
   return requireJson<{ workspace: Workspace }>(response, "workspace")
 }
 
+export async function deleteWorkspace(slug: string) {
+  const response = await api.workspaces[":slug"].$delete({
+    param: { slug },
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot delete this workspace.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not delete the workspace.")
+  }
+}
+
 export async function sendInvite(
   slug: string,
   body: { email: string; role: "member" | "admin" }
