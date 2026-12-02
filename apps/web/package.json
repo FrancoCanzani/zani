@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node ./node_modules/vite/bin/vite.js",
+    "prep:demo": "bun run --cwd ../demo build && node ./scripts/copy-playground-demo.mjs",
+    "dev": "bun run prep:demo && node ./node_modules/vite/bin/vite.js",
     "build:sdk": "bun run --cwd ../../packages/sdk build",
-    "build": "bun run build:sdk && vite build",
+    "build": "bun run build:sdk && bun run prep:demo && vite build",
     "preview": "bun run build && vite preview",
     "deploy": "bun run build && wrangler deploy",
     "lint": "eslint .",
@@ -20,6 +21,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.5",
+    "@cloudflare/playwright": "^1.4.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/source-code-pro": "^5.3.0",
     "@hono/zod-validator": "^0.9.1",

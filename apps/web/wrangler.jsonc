@@ -34,6 +34,12 @@
       "bucket_name": "zani-recordings",
     },
   ],
+  "browser": {
+    "binding": "BROWSER",
+  },
+  "alias": {
+    "playwright": "@cloudflare/playwright",
+  },
   "send_email": [
     {
       "name": "EMAIL",

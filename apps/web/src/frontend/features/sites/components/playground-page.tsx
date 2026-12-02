@@ -4,7 +4,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
-import { Link, getRouteApi } from "@tanstack/react-router"
+import { Link, getRouteApi, useNavigate } from "@tanstack/react-router"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
@@ -21,6 +21,7 @@ import {
 } from "@components/ui/select"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 
+import { readWriteKey } from "../lib/write-key"
 import {
   matchSite,
   playgroundScenariosQueryOptions,
@@ -53,16 +54,24 @@ function statusTone(status: PlaygroundSimulation["status"]) {
 }
 
 function runnerCommand(input: {
+  apiOrigin: string
   siteId: string
   simulationId: string
   token: string
   baseUrl: string
 }) {
-  return `bun run --cwd apps/playground start -- --api=http://localhost:5173 --site=${input.siteId} --simulation=${input.simulationId} --token=${input.token} --base-url=${input.baseUrl} --collect-rewrite=http://localhost:5173/api/v1/collect`
+  const collectRewrite = `${input.apiOrigin}/api/v1/collect`
+  return `bun run --cwd apps/playground start -- --api=${input.apiOrigin} --site=${input.siteId} --simulation=${input.simulationId} --token=${input.token} --base-url=${input.baseUrl} --collect-rewrite=${collectRewrite}`
+}
+
+function defaultDemoBaseUrl() {
+  if (typeof window === "undefined") return "/__playground__/demo"
+  return `${window.location.origin}/__playground__/demo`
 }
 
 export function PlaygroundPage() {
   const { slug, siteId } = routeApi.useParams()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: sitesData } = useSuspenseQuery(sitesQueryOptions(slug))
   useSuspenseQuery(workspaceQueryOptions(slug))
@@ -80,9 +89,8 @@ export function PlaygroundPage() {
   const [scenarioId, setScenarioId] = useState("")
   const [runs, setRuns] = useState("1")
   const [speedMs, setSpeedMs] = useState("250")
-  const demoDefaultBaseUrl =
-    site?.domain === "localhost" ? "http://localhost:5180" : ""
-  const [baseUrl, setBaseUrl] = useState(demoDefaultBaseUrl)
+  const [baseUrl, setBaseUrl] = useState(defaultDemoBaseUrl)
+  const [preferLocalRunner, setPreferLocalRunner] = useState(false)
   const [lastRunner, setLastRunner] = useState<{
     command: string
     simulationId: string
@@ -100,9 +108,9 @@ export function PlaygroundPage() {
         scenarioId: effectiveScenarioId,
         runs: Math.max(1, Number(runs) || 1),
         speedMs: Math.max(0, Number(speedMs) || 0),
-        baseUrl:
-          baseUrl.trim() ||
-          (site?.domain === "localhost" ? "http://localhost:5180" : undefined),
+        baseUrl: baseUrl.trim() || defaultDemoBaseUrl(),
+        writeKey: readWriteKey(site?.id ?? siteId) ?? undefined,
+        preferLocalRunner,
       }),
     onSuccess: async (result) => {
       toast.success(`Started ${result.simulation.scenarioName}`)
@@ -110,6 +118,7 @@ export function PlaygroundPage() {
         setLastRunner({
           simulationId: result.simulation.id,
           command: runnerCommand({
+            apiOrigin: window.location.origin,
             siteId: result.simulation.siteId,
             simulationId: result.simulation.id,
             token: result.simulation.runnerToken,
@@ -118,6 +127,19 @@ export function PlaygroundPage() {
         })
       } else {
         setLastRunner(null)
+        if (
+          result.simulation.mode === "human" ||
+          result.simulation.mode === "browser_agent"
+        ) {
+          await navigate({
+            to: "/$slug/$siteId/playground/$simulationId",
+            params: {
+              slug,
+              siteId,
+              simulationId: result.simulation.id,
+            },
+          })
+        }
       }
       await queryClient.invalidateQueries({
         queryKey: ["playground-simulations", slug, siteId],
@@ -155,9 +177,9 @@ export function PlaygroundPage() {
         </div>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Run controlled human, browser-agent, crawler, and server scenarios
-          against {site?.domain ?? siteId}. Simulated traffic is tagged with a
-          simulation id and stays out of production analytics unless you open
-          it from here.
+          against {site?.domain ?? siteId}. Browser modes run on Cloudflare
+          Browser Run with a realtime Live View. Simulated traffic stays out of
+          production analytics unless you open it from here.
         </p>
       </div>
 
@@ -207,20 +229,28 @@ export function PlaygroundPage() {
               <Input
                 value={baseUrl}
                 onChange={(event) => setBaseUrl(event.target.value)}
-                placeholder={
-                  site?.domain === "localhost"
-                    ? "http://localhost:5180"
-                    : site
-                      ? `https://${site.domain}`
-                      : "http://localhost:5180"
-                }
+                placeholder={defaultDemoBaseUrl()}
               />
               <p className="text-xs text-muted-foreground">
-                Use the Lumenboard demo at{" "}
-                <code>http://localhost:5180</code> with a site whose domain is{" "}
-                <code>localhost</code>.
+                Defaults to the embedded Lumenboard demo at{" "}
+                <code>/__playground__/demo</code> on this origin (works with
+                tunnels). Site domain must match this host (e.g.{" "}
+                <code>localhost</code>).
               </p>
             </Field>
+            {(selected?.mode === "human" ||
+              selected?.mode === "browser_agent") && (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={preferLocalRunner}
+                  onChange={(event) =>
+                    setPreferLocalRunner(event.target.checked)
+                  }
+                />
+                Use local Playwright CLI instead of Browser Run
+              </label>
+            )}
           </FieldGroup>
           <Button
             type="button"
@@ -235,9 +265,8 @@ export function PlaygroundPage() {
             <div className="space-y-2 rounded-lg border border-border/70 p-3">
               <p className="text-sm font-medium">Local Playwright runner</p>
               <p className="text-xs text-muted-foreground">
-                Browser modes need the separate runner process. Paste this in
-                another terminal after `bun run --cwd apps/playground
-                install:browsers`.
+                Paste this in another terminal after{" "}
+                <code>bun run --cwd apps/playground install:browsers</code>.
               </p>
               <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted/50 p-2 text-[11px] leading-relaxed">
                 {lastRunner.command}

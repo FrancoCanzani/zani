@@ -18,10 +18,12 @@ export async function createSimulationRecord(
     runs: number
     speedMs: number
     baseUrl: string
+    preferLocalRunner?: boolean
   }
 ) {
-  const needsRunner =
+  const isBrowserMode =
     input.scenario.mode === "human" || input.scenario.mode === "browser_agent"
+  const needsRunner = isBrowserMode && input.preferLocalRunner === true
   const runnerToken = needsRunner ? randomToken() : null
   const id = newId()
   const now = Date.now()
@@ -63,5 +65,6 @@ export async function createSimulationRecord(
     runnerToken,
     baseUrl,
     needsRunner,
+    isBrowserMode,
   }
 }

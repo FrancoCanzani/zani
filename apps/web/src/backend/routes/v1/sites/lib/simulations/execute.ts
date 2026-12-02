@@ -291,7 +291,9 @@ export async function executeWorkerSimulation(
           case "track":
           case "fill":
           case "submit":
-            errors.push(`action ${action.type} requires the local Playwright runner`)
+            errors.push(
+              `action ${action.type} requires Browser Run (or the local Playwright runner)`
+            )
             break
           default: {
             const exhaustive: never = action

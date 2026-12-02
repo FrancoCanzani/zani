@@ -6,10 +6,11 @@ Instrumented fictional SaaS at `apps/demo` for validating Zani’s Agent Playgro
 
 | Piece | Role |
 | --- | --- |
-| `apps/demo` | Vite multi-page site (port `5180`) |
+| `apps/demo` | Vite multi-page site (standalone port `5180`, or embedded) |
+| Embedded copy | Served by Zani at `/__playground__/demo` (same origin / tunnels) |
 | `@zani-analytics/sdk` via `/script.js` | Real browser collection |
-| Zani site `domain=localhost` | Origin-matched write key |
-| Playwright runner | Injects `simulationId`, drives scenarios |
+| Zani site domain = browser Origin host | Origin-matched write key |
+| Browser Run (default) or local Playwright | Injects `simulationId`, drives scenarios |
 | Worker crawler/server modes | HTTP probes + server ingest (unchanged) |
 
 Simulated traffic keeps `simulation_id` and stays excluded from default analytics.
@@ -17,19 +18,21 @@ Simulated traffic keeps `simulation_id` and stays excluded from default analytic
 ## Startup
 
 ```bash
-# Terminal 1 — Zani (Node launches Vite; Bun currently trips the Cloudflare plugin)
+# Zani (embeds a built copy of the demo under /__playground__/demo)
 bun install
 bun run --filter @zani-analytics/playground build
 bun run db:migrate:dev
-bun run --cwd apps/playground install:browsers
 bun run --cwd apps/web dev
-
-# Terminal 2 — demo
-bun run --cwd apps/demo setup
-bun run demo
 ```
 
-Playground → select the `localhost` site → base URL `http://localhost:5180`.
+Playground → site domain `localhost` → default base URL `http://localhost:5173/__playground__/demo`.
+
+Optional standalone demo (still supported):
+
+```bash
+bun run --cwd apps/demo setup
+bun run demo   # http://localhost:5180
+```
 
 ## Scenario expectations
 

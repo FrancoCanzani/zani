@@ -4,6 +4,7 @@ import { Hono } from "hono"
 
 import { siteSimulation } from "../../../../db/schema"
 import { createDb } from "../../../../lib/db"
+import { sha256Hex } from "../../../../lib/utils"
 import { requireSession } from "../../../../middleware/session"
 import { requireWorkspaceMember } from "../../../../middleware/workspace"
 import type { AppEnv } from "../../../../types"
@@ -11,12 +12,14 @@ import { workspaceFromContext } from "../../workspaces/lib/context"
 import { loadSite } from "../lib/load"
 import { createSimulationRecord } from "../lib/simulations/create"
 import { rejectUnlessPlayground } from "../lib/simulations/dev-only"
+import { executeBrowserSimulation } from "../lib/simulations/execute-browser"
 import {
   executeWorkerSimulation,
   loadRunnableScenario,
 } from "../lib/simulations/execute"
 import { createSimulationBodySchema } from "../lib/simulations/schema"
 import { serializeSimulation } from "../lib/simulations/serialize"
+import { DEMO_PREFIX } from "../../../playground-demo"
 
 export const post = new Hono<AppEnv>()
   .post(
@@ -48,14 +51,43 @@ export const post = new Hono<AppEnv>()
         return c.json({ error: "unknown_scenario" as const }, 400)
       }
 
+      let writeKey: string | null = null
+      if (body.writeKey) {
+        const hash = await sha256Hex(body.writeKey)
+        if (hash !== matched.writeKeyHash) {
+          return c.json({ error: "invalid_write_key" as const }, 400)
+        }
+        writeKey = body.writeKey
+      }
+
+      const requestOrigin = new URL(c.req.url).origin
+      const defaultBaseUrl = `${requestOrigin}${DEMO_PREFIX}`
       const created = await createSimulationRecord(db, matched, {
         scenario,
         runs: body.runs,
         speedMs: body.speedMs,
-        baseUrl: body.baseUrl?.trim() || `https://${matched.domain}`,
+        baseUrl: body.baseUrl?.trim() || defaultBaseUrl,
+        preferLocalRunner: body.preferLocalRunner,
       })
 
-      if (!created.needsRunner) {
+      if (!created.needsRunner && created.isBrowserMode) {
+        c.executionCtx.waitUntil(
+          executeBrowserSimulation(
+            db,
+            c.env,
+            matched,
+            created.row,
+            scenario,
+            {
+              baseUrl: created.baseUrl,
+              apiOrigin: requestOrigin,
+              writeKey,
+            }
+          ).catch((error: unknown) => {
+            console.error("playground browser simulation failed", error)
+          })
+        )
+      } else if (!created.needsRunner) {
         c.executionCtx.waitUntil(
           executeWorkerSimulation(
             db,
@@ -123,14 +155,33 @@ export const post = new Hono<AppEnv>()
         return c.json({ error: "unknown_scenario" as const }, 400)
       }
 
+      const requestOrigin = new URL(c.req.url).origin
       const created = await createSimulationRecord(db, matched, {
         scenario,
         runs: previous.runs,
         speedMs: previous.speedMs,
-        baseUrl: previous.baseUrl || `https://${matched.domain}`,
+        baseUrl: previous.baseUrl || `${requestOrigin}${DEMO_PREFIX}`,
+        preferLocalRunner: false,
       })
 
-      if (!created.needsRunner) {
+      if (created.isBrowserMode) {
+        c.executionCtx.waitUntil(
+          executeBrowserSimulation(
+            db,
+            c.env,
+            matched,
+            created.row,
+            scenario,
+            {
+              baseUrl: created.baseUrl,
+              apiOrigin: requestOrigin,
+              writeKey: null,
+            }
+          ).catch((error: unknown) => {
+            console.error("playground browser simulation failed", error)
+          })
+        )
+      } else {
         c.executionCtx.waitUntil(
           executeWorkerSimulation(
             db,

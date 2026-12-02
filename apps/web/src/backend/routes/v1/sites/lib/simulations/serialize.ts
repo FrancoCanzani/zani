@@ -52,6 +52,8 @@ export function serializeSimulation(
 ) {
   const scenario = scenarioById(row.scenarioId)
   const result = parseJsonObject(row.resultJson)
+  const isBrowserMode = row.mode === "human" || row.mode === "browser_agent"
+  const needsRunner = isBrowserMode && row.runnerTokenHash !== null
   return {
     id: row.id,
     siteId: row.siteId,
@@ -78,10 +80,12 @@ export function serializeSimulation(
     pageviews:
       typeof result?.pageviews === "number" ? result.pageviews : null,
     journeys: typeof result?.journeys === "number" ? result.journeys : null,
+    liveViewUrl:
+      typeof result?.liveViewUrl === "string" ? result.liveViewUrl : null,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
-    needsRunner: row.mode === "human" || row.mode === "browser_agent",
+    needsRunner,
     runnerToken: options?.runnerToken,
     runnerClaimed: row.runnerClaimedAt !== null,
     runnerExpiresAt: row.runnerExpiresAt,
