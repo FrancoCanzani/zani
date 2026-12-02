@@ -267,28 +267,26 @@ export const post = new Hono<AppEnv>()
               like(visitorIdentity.userRef, `${simUserPrefix}%`)
             )
           ),
-        ...chunk(simulation.events, rowsPerInsert(20)).map((part) =>
+        ...chunk(simulation.events, rowsPerInsert(26)).map((part) =>
           db.insert(event).values(part)
         ),
-        ...chunk(simulation.sessions, rowsPerInsert(14)).map((part) =>
+        ...chunk(simulation.sessions, rowsPerInsert(16)).map((part) =>
           db.insert(analyticsSession).values(part)
         ),
         ...chunk(simulation.props, rowsPerInsert(6)).map((part) =>
           db.insert(eventProp).values(part)
         ),
-        ...chunk(simulation.identities, rowsPerInsert(20)).map((part) =>
+        ...chunk(simulation.identities, rowsPerInsert(19)).map((part) =>
           db.insert(visitorIdentity).values(part)
         ),
-        ...chunk(simulation.customers, rowsPerInsert(13)).map((part) =>
+        ...chunk(simulation.customers, rowsPerInsert(10)).map((part) =>
           db.insert(stripeCustomer).values(part)
         ),
         ...chunk(simulation.snapshots, rowsPerInsert(7)).map((part) =>
           db.insert(mrrSnapshot).values(part)
         ),
       ]
-      for (const part of chunk(statements, 50)) {
-        await runBatch(db, part)
-      }
+      await runBatch(db, statements)
       for (const customer of simulation.customers) {
         await recomputeCustomer(db, matched.id, customer.id)
       }
