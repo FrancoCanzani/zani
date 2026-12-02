@@ -1,12 +1,38 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { CheckCircle2Icon } from "lucide-react"
 import { useEffect } from "react"
 
-import { StepStatus } from "@components/setup-step"
 import { formatRelative } from "@lib/utils"
 
 import { siteSetupQueryOptions } from "../api"
 
 const pollMs = 4_000
+
+function StatusLabel({
+  state,
+  label,
+}: {
+  state: "done" | "waiting"
+  label: string
+}) {
+  return (
+    <span
+      className={`ml-auto flex shrink-0 items-center gap-1.5 text-xs ${
+        state === "done" ? "text-emerald-700" : "text-muted-foreground"
+      }`}
+    >
+      {state === "done" ? (
+        <CheckCircle2Icon aria-hidden className="size-3.5" />
+      ) : (
+        <span className="relative flex size-2">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-500 opacity-60" />
+          <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+        </span>
+      )}
+      {label}
+    </span>
+  )
+}
 
 export function InstallStatus({
   slug,
@@ -56,7 +82,7 @@ export function InstallStatus({
             .
           </p>
         </div>
-        <StepStatus state="done" label="Receiving" />
+        <StatusLabel state="done" label="Receiving" />
       </div>
     )
   }
@@ -70,7 +96,7 @@ export function InstallStatus({
           seconds.
         </p>
       </div>
-      <StepStatus state="waiting" label="Listening" />
+      <StatusLabel state="waiting" label="Listening" />
     </div>
   )
 }

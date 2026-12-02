@@ -1,8 +1,8 @@
 import { changePercent, type SiteStats } from "../api"
-import { metricLabels, type TrafficMetric } from "../lib/search"
+import { metricLabels, type Metric } from "../lib/search"
 
 type Kpi = {
-  metric: TrafficMetric
+  metric: Metric
   value: string
   delta: number | null
   invert?: boolean
@@ -35,8 +35,8 @@ export function KpiCards({
 }: {
   totals: SiteStats
   previousTotals: SiteStats
-  selected: TrafficMetric
-  onSelect: (metric: TrafficMetric) => void
+  selected: Metric
+  onSelect: (metric: Metric) => void
 }) {
   const kpis: Kpi[] = [
     {

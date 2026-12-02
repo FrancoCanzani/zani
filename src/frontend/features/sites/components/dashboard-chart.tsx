@@ -16,7 +16,7 @@ import {
   metricLabels,
   zonedOffsetMs,
   type Grain,
-  type ChartTrafficMetric,
+  type ChartMetric,
 } from "../lib/search"
 
 const trafficAccent = "#3B82F6"
@@ -92,7 +92,7 @@ export function DashboardChart({
   points: StatsPoint[]
   previousPoints: StatsPoint[]
   range: StatsRange
-  metric: ChartTrafficMetric
+  metric: ChartMetric
   compare: boolean
   timeZone: string
   framed?: boolean

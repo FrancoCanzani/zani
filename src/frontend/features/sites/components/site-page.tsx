@@ -9,7 +9,6 @@ import { DashboardChart } from "./dashboard-chart"
 import { KpiCards } from "./kpi-cards"
 import { LiveDashboard } from "./live-dashboard"
 import { breakdownPanels } from "../lib/panels"
-import { trafficMetricFromSearch } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
 
 export function SitePage() {
@@ -48,7 +47,7 @@ function Dashboard() {
       includeBots
     )
   )
-  const metric = trafficMetricFromSearch(search.metric)
+  const metric = search.metric
   const chartMetric = metric === "bounce" ? "visitors" : metric
 
   return (

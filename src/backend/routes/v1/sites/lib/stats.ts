@@ -159,7 +159,7 @@ export function trafficConditions(input: {
   return conditions
 }
 
-export function bucketSql(
+function bucketSql(
   grain: Grain,
   timeZone?: string,
   column: AnyColumn = event.timestamp
@@ -173,7 +173,7 @@ export function bucketSql(
   return sql<number>`cast(((${column} + ${offsetMs}) / ${size}) as integer) * ${size} - ${offsetMs}`
 }
 
-export function timezoneOffsetMs(timeZone: string, atMs: number): number {
+function timezoneOffsetMs(timeZone: string, atMs: number): number {
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone,

@@ -372,19 +372,5 @@ export const rangeLabels: Record<RangePreset, string> = {
   custom: "Custom",
 }
 
-export type TrafficMetric = "visitors" | "sessions" | "views" | "bounce"
-export type ChartTrafficMetric = "visitors" | "sessions" | "views"
+export type ChartMetric = Exclude<Metric, "bounce">
 
-export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
-  switch (metric) {
-    case "visitors":
-    case "sessions":
-    case "views":
-    case "bounce":
-      return metric
-    default: {
-      const exhaustive: never = metric
-      return exhaustive
-    }
-  }
-}
