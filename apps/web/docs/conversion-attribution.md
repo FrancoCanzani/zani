@@ -43,7 +43,7 @@ Landing-page breakdown joins `analytics_session` on `event.session_id = analytic
 | Conversions | Count of `event` rows in range whose `name` is in the site’s conversion definitions |
 | Custom events | Non-system events that are not treated as conversions unless listed |
 | Eligible journeys | `analytics_session` rows with kind `browser_human`, `browser_agent`, or `server_task` |
-| Conversion rate | Conversions ÷ eligible journeys; `null` when eligible is 0. Crawler / bot / `server_activity` are not in the denominator |
+| Conversion rate | Conversions from eligible session kinds (`browser_human`, `browser_agent`, `server_task`) ÷ eligible journeys; `null` when eligible is 0. Total conversion counts still include every matching event name. Crawler / bot / `server_activity` are excluded from the rate numerator and denominator |
 | Actor / provider / landing / journey breakdowns | Grouped counts of matching conversion events |
 | Trends | Daily buckets of conversion counts in range |
 | Revenue attributed | Always unavailable (`null`) in this view |

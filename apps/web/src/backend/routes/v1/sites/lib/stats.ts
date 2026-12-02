@@ -267,7 +267,7 @@ async function loadSourceBreakdown(
       referrerHost: event.referrerHost,
       views: sql<number>`count(*)`,
       visitors: sql<number>`count(distinct ${event.visitorId})`,
-      sessions: sql<number>`count(distinct ${event.sessionId})`,
+      sessions: sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`,
     })
     .from(event)
     .where(where)
@@ -319,7 +319,7 @@ export async function loadBreakdownRows(
   const { breakdown, where, grain, timeZone, filters } = input
   const views = sql<number>`count(*)`
   const visitors = sql<number>`count(distinct ${event.visitorId})`
-  const sessions = sql<number>`count(distinct ${event.sessionId})`
+  const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
 
   if (breakdown === "entry" || breakdown === "exit") {
     return loadEdgeBreakdown(db, { breakdown, where })
@@ -376,7 +376,7 @@ async function loadPropBreakdown(
       : sql<string>`${eventProp.value}`
   const views = sql<number>`count(*)`
   const visitors = sql<number>`count(distinct ${event.visitorId})`
-  const sessions = sql<number>`count(distinct ${event.sessionId})`
+  const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
 
   return db
     .select({ series, views, visitors, sessions })

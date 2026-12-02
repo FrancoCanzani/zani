@@ -10,7 +10,6 @@ import {
   type ConversionsAnalytics,
 } from "../api"
 import { useSiteSearch } from "../lib/use-site-search"
-import { Toolbar } from "./toolbar"
 
 const actorLabels: Record<string, string> = {
   human: "Human",
@@ -739,7 +738,7 @@ function ConversionsSection({ data }: { data: ConversionsAnalytics }) {
 }
 
 function ActorsContent() {
-  const { slug, siteId, search, range, timeZone, patchSearch } = useSiteSearch()
+  const { slug, siteId, range } = useSiteSearch()
   const { data } = useSuspenseQuery(
     actorsAnalyticsQueryOptions(slug, siteId, range)
   )
@@ -752,12 +751,6 @@ function ActorsContent() {
           How humans, agents, crawlers, and unknown traffic use this site.
         </p>
       </div>
-      <Toolbar
-        search={search}
-        range={range}
-        timeZone={timeZone}
-        patchSearch={patchSearch}
-      />
       <ActorsBody data={data} />
     </div>
   )

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import {
   analyticsSession,
@@ -7,11 +7,14 @@ import {
 } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
 
+import {
+  eventRangeWhere,
+  sessionRangeWhere,
+  systemEventNames,
+} from "./range"
 import { asNumber, type StatsRange } from "./stats"
 
-const systemEventNames = ["pageview", "identify", "agent_identify"] as const
-
-export const eligibleSessionKinds = [
+const eligibleSessionKinds = [
   "browser_human",
   "browser_agent",
   "server_task",
@@ -109,25 +112,13 @@ export function associationConfidence(input: {
   return "unassociated"
 }
 
-function rangeWhere(siteId: string, range: StatsRange) {
-  return and(
-    eq(event.siteId, siteId),
-    gte(event.timestamp, range.start),
-    lt(event.timestamp, range.end)
-  )
-}
-
-function sessionRangeWhere(siteId: string, range: StatsRange) {
-  return and(
-    eq(analyticsSession.siteId, siteId),
-    gte(analyticsSession.startedAt, range.start),
-    lt(analyticsSession.startedAt, range.end)
-  )
-}
-
 function rate(conversions: number, eligible: number): number | null {
   if (eligible <= 0) return null
   return conversions / eligible
+}
+
+function isEligibleConversionKind() {
+  return sql`${event.sessionKind} in ('browser_human', 'browser_agent', 'server_task')`
 }
 
 export async function listConversionDefinitions(
@@ -207,11 +198,15 @@ export async function loadConversionsAnalytics(
 
   const names = definitions.map((row) => row.eventName)
   const conversionWhere = (rangeValue: StatsRange) =>
-    and(rangeWhere(siteId, rangeValue), inArray(event.name, names))
+    and(eventRangeWhere(siteId, rangeValue), inArray(event.name, names))
+  const rateWhere = (rangeValue: StatsRange) =>
+    and(conversionWhere(rangeValue), isEligibleConversionKind())
 
   const [
     currentTotals,
     previousTotals,
+    currentRateTotals,
+    previousRateTotals,
     currentEligible,
     previousEligible,
     actorRows,
@@ -232,12 +227,25 @@ export async function loadConversionsAnalytics(
       })
       .from(event)
       .where(conversionWhere(previous)),
+    db
+      .select({
+        conversions: sql<number>`count(*)`,
+      })
+      .from(event)
+      .where(rateWhere(range)),
+    db
+      .select({
+        conversions: sql<number>`count(*)`,
+      })
+      .from(event)
+      .where(rateWhere(previous)),
     loadEligibleJourneyCounts(db, siteId, range),
     loadEligibleJourneyCounts(db, siteId, previous),
     db
       .select({
         actorType: event.actorType,
         conversions: sql<number>`count(*)`,
+        rateConversions: sql<number>`sum(case when ${isEligibleConversionKind()} then 1 else 0 end)`,
       })
       .from(event)
       .where(conversionWhere(range))
@@ -333,6 +341,8 @@ export async function loadConversionsAnalytics(
 
   const conversions = asNumber(currentTotals[0]?.conversions)
   const previousConversions = asNumber(previousTotals[0]?.conversions)
+  const rateConversions = asNumber(currentRateTotals[0]?.conversions)
+  const previousRateConversions = asNumber(previousRateTotals[0]?.conversions)
   const eligibleJourneys = currentEligible.reduce(
     (sum, row) => sum + asNumber(row.journeys),
     0
@@ -348,6 +358,7 @@ export async function loadConversionsAnalytics(
   const byActor: ConversionActorRow[] = actorRows.map((row) => {
     const actorType = row.actorType || "unknown"
     const actorConversions = asNumber(row.conversions)
+    const actorRateConversions = asNumber(row.rateConversions)
     const eligible =
       actorType === "crawler" || actorType === "bot"
         ? null
@@ -357,7 +368,7 @@ export async function loadConversionsAnalytics(
       conversions: actorConversions,
       eligibleJourneys: eligible,
       conversionRate:
-        eligible == null ? null : rate(actorConversions, eligible),
+        eligible == null ? null : rate(actorRateConversions, eligible),
     }
   })
 
@@ -386,9 +397,9 @@ export async function loadConversionsAnalytics(
       previousConversions,
       eligibleJourneys,
       previousEligibleJourneys,
-      conversionRate: rate(conversions, eligibleJourneys),
+      conversionRate: rate(rateConversions, eligibleJourneys),
       previousConversionRate: rate(
-        previousConversions,
+        previousRateConversions,
         previousEligibleJourneys
       ),
     },

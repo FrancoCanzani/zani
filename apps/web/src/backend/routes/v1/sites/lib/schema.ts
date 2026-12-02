@@ -109,8 +109,6 @@ export const actorsQuerySchema = z.object({
   tz: z.string().trim().min(1).max(64).optional(),
 })
 
-export const conversionsQuerySchema = actorsQuerySchema
-
 const conversionEventNameSchema = z
   .string()
   .trim()

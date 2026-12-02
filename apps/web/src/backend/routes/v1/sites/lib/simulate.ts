@@ -1,4 +1,5 @@
 import type {
+  analyticsSession,
   event,
   eventProp,
   mrrSnapshot,
@@ -311,6 +312,12 @@ function visitorsOn(day: number, dayStartMs: number, random: () => number) {
   )
 }
 
+function sessionKindForActor(actorType: string) {
+  if (actorType === "agent") return "browser_agent"
+  if (actorType === "crawler" || actorType === "bot") return "crawler_visit"
+  return "browser_human"
+}
+
 export function buildSimulation(siteId: string, now = Date.now()) {
   const random = seeded(11)
   const events: Array<typeof event.$inferInsert> = []
@@ -318,6 +325,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
   const identities: Array<typeof visitorIdentity.$inferInsert> = []
   const customers: Array<typeof stripeCustomer.$inferInsert> = []
   const snapshots: Array<typeof mrrSnapshot.$inferInsert> = []
+  const sessions: Array<typeof analyticsSession.$inferInsert> = []
   const dayStart = Math.floor(now / dayMs) * dayMs - historyDays * dayMs
   let visitorIndex = 0
 
@@ -351,6 +359,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
               : ""
       const visitorId = `${simVisitorPrefix}${index.toString(36)}`
       const sessionId = `sim_ses_${index.toString(36)}`
+      const sessionKind = sessionKindForActor(actorType)
       const visitStart =
         dayStart + day * dayMs + Math.round(random() * (dayMs - 10 * 60_000))
       if (visitStart > now - 60_000) continue
@@ -367,6 +376,9 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         siteId,
         visitorId,
         sessionId,
+        journeyId: sessionId,
+        sessionKind,
+        taskId: "",
         referrerHost: channel.referrer,
         referrerPath: channel.referrer
           ? pick(referrerPaths[channel.referrer] ?? ["/"], random())
@@ -396,6 +408,25 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         })
         at += 20_000 + Math.round(random() * 100_000)
       }
+      const endedAt = Math.max(visitStart, at - 20_000)
+      sessions.push({
+        id: sessionId,
+        siteId,
+        visitorId,
+        journeyId: sessionId,
+        sessionKind,
+        actorType,
+        actorProvider,
+        ingestChannel: "browser",
+        taskId: "",
+        startedAt: visitStart,
+        endedAt,
+        eventCount: pages.length,
+        pageviewCount: pages.length,
+        entryPath: landing,
+        exitPath: pages.at(-1) ?? landing,
+        landingPath: landing,
+      })
       if (automated) continue
 
       const sawPricing = pages.includes("/pricing")
@@ -419,6 +450,12 @@ export function buildSimulation(siteId: string, now = Date.now()) {
           key,
           value,
         })
+      }
+      const openSession = sessions.at(-1)
+      if (openSession && openSession.id === sessionId) {
+        openSession.eventCount = (openSession.eventCount ?? 0) + 1
+        openSession.endedAt = Math.max(openSession.endedAt, signedUpAt)
+        openSession.exitPath = "/signup"
       }
 
       const source = sourceFor(channel.utmSource, channel.referrer)
@@ -502,5 +539,5 @@ export function buildSimulation(siteId: string, now = Date.now()) {
     }
   }
 
-  return { events, props, identities, customers, snapshots }
+  return { events, props, identities, customers, snapshots, sessions }
 }

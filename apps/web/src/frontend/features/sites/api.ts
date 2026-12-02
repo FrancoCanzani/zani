@@ -418,6 +418,33 @@ export async function deleteConversionDefinition(
   }
 }
 
+export async function updateConversionDefinition(
+  slug: string,
+  siteId: string,
+  conversionId: string,
+  body: { label: string }
+) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].conversions[
+    ":conversionId"
+  ].$patch({
+    param: { slug, siteId, conversionId },
+    json: body,
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot manage conversions.")
+  }
+  if (response.status === 404) {
+    throw new Error("Conversion not found.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not update the conversion.")
+  }
+  return requireJson<{ definition: ConversionDefinition }>(
+    response,
+    "definition"
+  )
+}
+
 export async function createSite(
   slug: string,
   body: { name: string; domain: string }

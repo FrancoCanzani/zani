@@ -207,7 +207,7 @@ export const get = new Hono<AppEnv>()
         query.breakdown === "prop_value"
       const views = sql<number>`count(distinct ${event.id})`
       const visitors = sql<number>`count(distinct ${event.visitorId})`
-      const sessions = sql<number>`count(distinct ${event.sessionId})`
+      const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
       const totalsWhere =
         propFilters.length > 0 ? and(where, ...propFilters) : where
 

@@ -71,6 +71,12 @@ export function SiteLayout() {
         queryClient.invalidateQueries({
           queryKey: ["site-stats", slug, siteId],
         }),
+        queryClient.invalidateQueries({
+          queryKey: ["site-actors", slug, siteId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["site-conversions", slug, siteId],
+        }),
         queryClient.invalidateQueries({ queryKey: ["revenue", slug, siteId] }),
         queryClient.invalidateQueries({
           queryKey: ["activity", slug, siteId],

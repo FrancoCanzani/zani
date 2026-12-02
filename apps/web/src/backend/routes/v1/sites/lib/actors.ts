@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
 
 import { analyticsSession, event } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
@@ -7,10 +7,14 @@ import {
   loadConversionsAnalytics,
   type ConversionsAnalytics,
 } from "./conversions"
+import {
+  eventRangeWhere,
+  sessionRangeWhere,
+  systemEventNames,
+} from "./range"
 import { asNumber, type StatsRange } from "./stats"
 
 const pageviewName = "pageview"
-const systemEventNames = ["pageview", "identify", "agent_identify"] as const
 const actorOrder = ["human", "agent", "crawler", "bot", "unknown"] as const
 
 const journeyKeySql = sql`${event.sessionKind} || ':' || case
@@ -36,22 +40,6 @@ function actorLabel(value: string): ActorTypeKey {
 function providerLabel(value: string): string {
   const trimmed = value.trim()
   return trimmed ? trimmed : "unknown"
-}
-
-function rangeWhere(siteId: string, range: StatsRange) {
-  return and(
-    eq(event.siteId, siteId),
-    gte(event.timestamp, range.start),
-    lt(event.timestamp, range.end)
-  )
-}
-
-function sessionRangeWhere(siteId: string, range: StatsRange) {
-  return and(
-    eq(analyticsSession.siteId, siteId),
-    gte(analyticsSession.startedAt, range.start),
-    lt(analyticsSession.startedAt, range.end)
-  )
 }
 
 export type ActorBucket = {
@@ -164,11 +152,11 @@ async function loadActorEventTotals(
       pageviews: sql<number>`sum(case when ${event.name} = ${pageviewName} then 1 else 0 end)`,
       visitors: sql<number | null>`count(distinct case
         when ${event.actorType} = 'human' then ${event.visitorId}
-        when ${event.actorType} = 'agent' and ${event.sessionKind} in ('browser_agent', 'browser_human') then ${event.visitorId}
+        when ${event.actorType} = 'agent' and ${event.sessionKind} = 'browser_agent' then ${event.visitorId}
         else null end)`,
     })
     .from(event)
-    .where(rangeWhere(siteId, range))
+    .where(eventRangeWhere(siteId, range))
     .groupBy(event.actorType)
 }
 
@@ -200,17 +188,17 @@ async function loadProviderRows(
       pageviews: sql<number>`sum(case when ${event.name} = ${pageviewName} then 1 else 0 end)`,
       visitors: sql<number | null>`count(distinct case
         when ${event.actorType} = 'human' then ${event.visitorId}
-        when ${event.actorType} = 'agent' and ${event.sessionKind} in ('browser_agent', 'browser_human') then ${event.visitorId}
+        when ${event.actorType} = 'agent' and ${event.sessionKind} = 'browser_agent' then ${event.visitorId}
         else null end)`,
       journeys: sql<number>`count(distinct ${journeyKeySql})`,
     })
     .from(event)
-    .where(rangeWhere(siteId, range))
+    .where(eventRangeWhere(siteId, range))
     .groupBy(event.actorProvider, event.actorType)
 }
 
 async function loadPageRows(db: Database, siteId: string, range: StatsRange) {
-  const where = and(rangeWhere(siteId, range), eq(event.name, pageviewName))
+  const where = and(eventRangeWhere(siteId, range), eq(event.name, pageviewName))
   const [rows, journeyRows] = await Promise.all([
     db
       .select({
@@ -437,21 +425,28 @@ async function loadComparisonSide(
   actorType: ActorTypeKey,
   conversionNames: string[]
 ): Promise<ComparisonSide> {
-  const [[eventTotals], [sessionTotals], [customEventTotals], [conversionTotals]] =
+  const browserLikeWhere =
+    actorType === "human"
+      ? eq(analyticsSession.sessionKind, "browser_human")
+      : actorType === "agent"
+        ? eq(analyticsSession.sessionKind, "browser_agent")
+        : actorType === "crawler"
+          ? eq(analyticsSession.sessionKind, "crawler_visit")
+          : undefined
+
+  const [[eventTotals], [sessionTotals], [browserTotals], [customEventTotals], [conversionTotals]] =
     await Promise.all([
       db
         .select({
           pageviews: sql<number>`sum(case when ${event.name} = ${pageviewName} then 1 else 0 end)`,
         })
         .from(event)
-        .where(and(rangeWhere(siteId, range), eq(event.actorType, actorType))),
+        .where(
+          and(eventRangeWhere(siteId, range), eq(event.actorType, actorType))
+        ),
       db
         .select({
           journeys: sql<number>`count(*)`,
-          pagesPerJourney: sql<number | null>`avg(${analyticsSession.pageviewCount})`,
-          averageDurationMs: sql<
-            number | null
-          >`avg(case when ${analyticsSession.endedAt} > ${analyticsSession.startedAt} then ${analyticsSession.endedAt} - ${analyticsSession.startedAt} else null end)`,
         })
         .from(analyticsSession)
         .where(
@@ -460,6 +455,28 @@ async function loadComparisonSide(
             eq(analyticsSession.actorType, actorType)
           )
         ),
+      browserLikeWhere
+        ? db
+            .select({
+              pagesPerJourney: sql<number | null>`avg(${analyticsSession.pageviewCount})`,
+              averageDurationMs: sql<
+                number | null
+              >`avg(case when ${analyticsSession.endedAt} > ${analyticsSession.startedAt} then ${analyticsSession.endedAt} - ${analyticsSession.startedAt} else null end)`,
+            })
+            .from(analyticsSession)
+            .where(
+              and(
+                sessionRangeWhere(siteId, range),
+                eq(analyticsSession.actorType, actorType),
+                browserLikeWhere
+              )
+            )
+        : Promise.resolve([
+            {
+              pagesPerJourney: null as number | null,
+              averageDurationMs: null as number | null,
+            },
+          ]),
       db
         .select({
           customEvents: sql<number>`count(*)`,
@@ -467,7 +484,7 @@ async function loadComparisonSide(
         .from(event)
         .where(
           and(
-            rangeWhere(siteId, range),
+            eventRangeWhere(siteId, range),
             eq(event.actorType, actorType),
             sql`${event.name} not in (${sql.join(
               systemEventNames.map((name) => sql`${name}`),
@@ -484,7 +501,7 @@ async function loadComparisonSide(
             .from(event)
             .where(
               and(
-                rangeWhere(siteId, range),
+                eventRangeWhere(siteId, range),
                 eq(event.actorType, actorType),
                 inArray(event.name, conversionNames)
               )
@@ -493,15 +510,15 @@ async function loadComparisonSide(
 
   const meaningfulDuration =
     actorType === "human" || actorType === "agent"
-      ? sessionTotals?.averageDurationMs == null
+      ? browserTotals?.averageDurationMs == null
         ? null
-        : Number(sessionTotals.averageDurationMs)
+        : Number(browserTotals.averageDurationMs)
       : null
   const meaningfulPages =
     actorType === "human" || actorType === "agent" || actorType === "crawler"
-      ? sessionTotals?.pagesPerJourney == null
+      ? browserTotals?.pagesPerJourney == null
         ? null
-        : Number(sessionTotals.pagesPerJourney)
+        : Number(browserTotals.pagesPerJourney)
       : null
 
   return {

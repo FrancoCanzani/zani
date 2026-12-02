@@ -3,6 +3,7 @@ import { and, eq, like } from "drizzle-orm"
 import { Hono } from "hono"
 
 import {
+  analyticsSession,
   event,
   eventProp,
   mrrSnapshot,
@@ -227,6 +228,14 @@ export const post = new Hono<AppEnv>()
             )
           ),
         db
+          .delete(analyticsSession)
+          .where(
+            and(
+              eq(analyticsSession.siteId, matched.id),
+              like(analyticsSession.visitorId, `${simVisitorPrefix}%`)
+            )
+          ),
+        db
           .delete(revenueMovement)
           .where(
             and(
@@ -260,6 +269,9 @@ export const post = new Hono<AppEnv>()
           ),
         ...chunk(simulation.events, rowsPerInsert(20)).map((part) =>
           db.insert(event).values(part)
+        ),
+        ...chunk(simulation.sessions, rowsPerInsert(14)).map((part) =>
+          db.insert(analyticsSession).values(part)
         ),
         ...chunk(simulation.props, rowsPerInsert(6)).map((part) =>
           db.insert(eventProp).values(part)
