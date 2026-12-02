@@ -23,6 +23,7 @@ export type CollectEventPayload = {
   utmTerm?: string
   props?: Record<string, EventPropValue>
   anonymousId?: string
+  sessionId?: string
   userId?: string
   email?: string
   firstPath?: string
@@ -60,6 +61,8 @@ export type ServerCollectPayload = {
   }
   properties?: Record<string, EventPropValue>
   anonymousId?: string
+  sessionId?: string
+  taskId?: string
 }
 
 export type StoredEventActor = {

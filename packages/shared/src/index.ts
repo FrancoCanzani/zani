@@ -26,5 +26,9 @@ export type {
   AnalyticsSessionId,
   AnonymousVisitorId,
   ClientIdentity,
+  JourneyEventRole,
+  JourneyId,
+  SessionKind,
   SessionMetadata,
 } from "./session"
+export { sessionKinds } from "./session"

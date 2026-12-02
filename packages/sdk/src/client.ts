@@ -13,6 +13,7 @@ import type {
 } from "./types"
 import {
   aidKey,
+  browserSessionTimeoutMs,
   ftKey,
   ltKey,
   namePattern,
@@ -21,6 +22,8 @@ import {
   pagePath,
   readUtm,
   screenSize,
+  sidAtKey,
+  sidKey,
   uuidPattern,
 } from "./utils"
 
@@ -38,6 +41,29 @@ function loadAnonymousId(): string | undefined {
     if (existing && uuidPattern.test(existing)) return existing
     const id = newId()
     localStorage.setItem(aidKey, id)
+    return id
+  } catch {
+    return undefined
+  }
+}
+
+function loadBrowserSessionId(): string | undefined {
+  try {
+    const existing = localStorage.getItem(sidKey)
+    const atRaw = localStorage.getItem(sidAtKey)
+    const at = atRaw ? Number(atRaw) : NaN
+    const fresh =
+      existing &&
+      uuidPattern.test(existing) &&
+      Number.isFinite(at) &&
+      Date.now() - at < browserSessionTimeoutMs
+    if (fresh) {
+      localStorage.setItem(sidAtKey, String(Date.now()))
+      return existing
+    }
+    const id = newId()
+    localStorage.setItem(sidKey, id)
+    localStorage.setItem(sidAtKey, String(Date.now()))
     return id
   } catch {
     return undefined
@@ -114,6 +140,8 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
   }
   let warnedOrigin = false
   const anonymousId = loadAnonymousId()
+
+  const currentSessionId = () => loadBrowserSessionId()
 
   const captureUtms = () => {
     const next: Utms = {
@@ -192,6 +220,8 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
       firstUtmTerm: firstTouch.utmTerm || undefined,
     }
     if (anonymousId) body.anonymousId = anonymousId
+    const sessionId = currentSessionId()
+    if (sessionId) body.sessionId = sessionId
     if (identity?.userId) body.userId = identity.userId
     if (identity?.email) body.email = identity.email
     if (props) body.props = props
@@ -250,6 +280,7 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
         taskId: taskId || undefined,
       },
       anonymousId: anonymousId || undefined,
+      sessionId: currentSessionId() || undefined,
       props,
     })
   }

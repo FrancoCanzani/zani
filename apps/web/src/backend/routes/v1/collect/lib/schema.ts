@@ -24,6 +24,7 @@ export const collectBodySchema = z.object({
   utmTerm: z.string().trim().max(80).optional(),
   props: z.record(z.string(), propValueSchema).optional(),
   anonymousId: anonymousIdSchema.optional(),
+  sessionId: anonymousIdSchema.optional(),
   userId: z.string().trim().min(1).max(128).optional(),
   email: z.string().trim().email().max(254).optional(),
   firstPath: z.string().trim().min(1).max(2048).optional(),

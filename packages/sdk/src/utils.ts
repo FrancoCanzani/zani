@@ -7,8 +7,11 @@ export const uuidPattern =
 export const maxPropKeys = 8
 export const maxPropValueLength = 255
 export const aidKey = "zani_aid"
+export const sidKey = "zani_sid"
+export const sidAtKey = "zani_sid_at"
 export const ftKey = "zani_ft"
 export const ltKey = "zani_lt"
+export const browserSessionTimeoutMs = 30 * 60 * 1000
 
 export function pagePath(): string {
   const hash = location.hash

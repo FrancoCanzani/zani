@@ -159,6 +159,9 @@ export const event = sqliteTable(
     name: text("name").notNull(),
     visitorId: text("visitor_id").notNull(),
     sessionId: text("session_id").notNull(),
+    journeyId: text("journey_id").notNull().default(""),
+    sessionKind: text("session_kind").notNull().default("browser_human"),
+    taskId: text("task_id").notNull().default(""),
     path: text("path").notNull(),
     referrerHost: text("referrer_host").notNull().default(""),
     referrerPath: text("referrer_path").notNull().default(""),
@@ -179,6 +182,51 @@ export const event = sqliteTable(
   },
   (table) => [
     index("event_site_timestamp_idx").on(table.siteId, table.timestamp),
+    index("event_site_session_timestamp_idx").on(
+      table.siteId,
+      table.sessionId,
+      table.timestamp
+    ),
+    index("event_site_journey_idx").on(table.siteId, table.journeyId),
+    index("event_site_task_idx").on(table.siteId, table.taskId),
+  ]
+)
+
+export const analyticsSession = sqliteTable(
+  "analytics_session",
+  {
+    id: text("id").primaryKey(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    visitorId: text("visitor_id").notNull(),
+    journeyId: text("journey_id").notNull().default(""),
+    sessionKind: text("session_kind").notNull().default("browser_human"),
+    actorType: text("actor_type").notNull().default("human"),
+    actorProvider: text("actor_provider").notNull().default(""),
+    ingestChannel: text("ingest_channel").notNull().default("browser"),
+    taskId: text("task_id").notNull().default(""),
+    startedAt: integer("started_at").notNull(),
+    endedAt: integer("ended_at").notNull(),
+    eventCount: integer("event_count").notNull().default(0),
+    pageviewCount: integer("pageview_count").notNull().default(0),
+    entryPath: text("entry_path").notNull().default(""),
+    exitPath: text("exit_path").notNull().default(""),
+    landingPath: text("landing_path").notNull().default(""),
+  },
+  (table) => [
+    index("analytics_session_site_started_idx").on(
+      table.siteId,
+      table.startedAt
+    ),
+    index("analytics_session_site_visitor_idx").on(
+      table.siteId,
+      table.visitorId
+    ),
+    index("analytics_session_site_journey_idx").on(
+      table.siteId,
+      table.journeyId
+    ),
   ]
 )
 

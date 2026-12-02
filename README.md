@@ -54,6 +54,8 @@ zani.agent.identify({
 
 Server-side crawlers and agents use a separate **server key** with `POST /api/v1/collect/server`. See [apps/web/docs/server-ingestion.md](apps/web/docs/server-ingestion.md).
 
+Session / journey model (visitor vs session vs actor vs source): [apps/web/docs/session-journey.md](apps/web/docs/session-journey.md).
+
 ## Local development
 
 ```bash

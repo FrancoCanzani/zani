@@ -14,7 +14,7 @@ import {
   sanitizeSelfReportedActor,
 } from "../../../lib/actor"
 import { notifyFirstPageview } from "./lib/first-pageview"
-import { clientIp, privacyIds } from "./lib/identity"
+import { clientIp } from "./lib/identity"
 import {
   cityFromRequest,
   countryFromRequest,
@@ -24,6 +24,8 @@ import {
 } from "./lib/normalize"
 import { originAllowed, originHost } from "./lib/origin"
 import { collectBodySchema } from "./lib/schema"
+import { sessionize } from "./lib/sessionize"
+import { touchAnalyticsSession } from "./lib/touch-session"
 import { upsertVisitor, type FirstTouch } from "./lib/visitor"
 
 function firstTouchFromBody(
@@ -112,15 +114,6 @@ export const post = new Hono<AppEnv>().post(
     const body = c.req.valid("json")
     const userAgent = c.req.header("user-agent") ?? ""
     const now = Date.now()
-    const ids = await privacyIds({
-      secret: c.env.BETTER_AUTH_SECRET,
-      siteId: matched.id,
-      ip: clientIp(c.req.raw),
-      userAgent,
-      now,
-    })
-    const visitorId = body.anonymousId ?? ids.visitorId
-    const sessionId = ids.sessionId
 
     if (body.anonymousId) {
       await upsertVisitor(db, {
@@ -159,6 +152,19 @@ export const post = new Hono<AppEnv>().post(
       selfReported,
     })
     const actorFields = actorFieldsFromClassification(actor)
+    const session = await sessionize({
+      secret: c.env.BETTER_AUTH_SECRET,
+      siteId: matched.id,
+      ip: clientIp(c.req.raw),
+      userAgent,
+      now,
+      ingestChannel: "browser",
+      actorType: actor.type,
+      actorProvider: actor.provider,
+      anonymousId: body.anonymousId,
+      clientSessionId: body.sessionId,
+      taskId: body.actor?.taskId,
+    })
 
     const identityProps: Array<{ key: string; value: string }> = []
     if (body.actor?.agent) {
@@ -173,10 +179,10 @@ export const post = new Hono<AppEnv>().post(
         value: body.actor.runtime.trim().slice(0, 255),
       })
     }
-    if (body.actor?.taskId) {
+    if (session.taskId) {
       identityProps.push({
         key: "task_id",
-        value: body.actor.taskId.trim().slice(0, 255),
+        value: session.taskId.slice(0, 255),
       })
     }
     if (selfReported) {
@@ -195,10 +201,24 @@ export const post = new Hono<AppEnv>().post(
       siteId: matched.id,
       timestamp: now,
       ...dims,
-      visitorId,
-      sessionId,
+      visitorId: session.visitorId,
+      sessionId: session.sessionId,
+      journeyId: session.journeyId,
+      sessionKind: session.sessionKind,
+      taskId: session.taskId,
       ...actorFields,
       ingestChannel: "browser",
+    })
+
+    await touchAnalyticsSession(db, {
+      siteId: matched.id,
+      session,
+      actorType: actorFields.actorType,
+      actorProvider: actorFields.actorProvider,
+      ingestChannel: "browser",
+      timestamp: now,
+      path: dims.path,
+      eventName: dims.name,
     })
 
     if (mergedProps.length > 0) {

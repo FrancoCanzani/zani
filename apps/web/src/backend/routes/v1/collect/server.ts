@@ -14,7 +14,7 @@ import { newId, sha256Hex } from "../../../lib/utils"
 import type { AppEnv } from "../../../types"
 
 import { isDocumentPath } from "./lib/document"
-import { clientIp, privacyIds } from "./lib/identity"
+import { clientIp } from "./lib/identity"
 import {
   cityFromRequest,
   countryFromRequest,
@@ -23,6 +23,8 @@ import {
   normalizeProps,
 } from "./lib/normalize"
 import { serverCollectBodySchema } from "./lib/server-schema"
+import { sessionize } from "./lib/sessionize"
+import { touchAnalyticsSession } from "./lib/touch-session"
 
 function eventNameFor(
   type: (typeof serverCollectBodySchema)["_output"]["type"],
@@ -109,13 +111,6 @@ export const server = new Hono<AppEnv>().post(
         : now
 
     const ip = body.request?.ip?.trim() || clientIp(c.req.raw)
-    const ids = await privacyIds({
-      secret: c.env.BETTER_AUTH_SECRET,
-      siteId: matched.id,
-      ip,
-      userAgent,
-      now: timestamp,
-    })
 
     const selfReported = sanitizeSelfReportedActor({
       type:
@@ -130,6 +125,7 @@ export const server = new Hono<AppEnv>().post(
         ...(body.actor?.agent ? [`agent:${body.actor.agent}`] : []),
         ...(body.actor?.runtime ? [`runtime:${body.actor.runtime}`] : []),
         ...(body.actor?.taskId ? [`task:${body.actor.taskId}`] : []),
+        ...(body.taskId ? [`task:${body.taskId}`] : []),
       ],
     })
 
@@ -157,6 +153,21 @@ export const server = new Hono<AppEnv>().post(
       return c.json({ error: "invalid_event" as const }, 400)
     }
 
+    const session = await sessionize({
+      secret: c.env.BETTER_AUTH_SECRET,
+      siteId: matched.id,
+      ip,
+      userAgent,
+      now: timestamp,
+      ingestChannel: "server",
+      actorType: actor.type,
+      actorProvider: actor.provider,
+      anonymousId: body.anonymousId,
+      clientSessionId: body.sessionId,
+      taskId: body.taskId || body.actor?.taskId,
+      serverCollectType: body.type,
+    })
+
     const eventId = newId()
     const baseProps = normalizeProps(dims.name, body.properties)
     const identityProps: Array<{ key: string; value: string }> = []
@@ -172,10 +183,10 @@ export const server = new Hono<AppEnv>().post(
         value: body.actor.runtime.trim().slice(0, 255),
       })
     }
-    if (body.actor?.taskId) {
+    if (session.taskId) {
       identityProps.push({
         key: "task_id",
-        value: body.actor.taskId.trim().slice(0, 255),
+        value: session.taskId.slice(0, 255),
       })
     }
     if (actor.method === "self_reported") {
@@ -195,10 +206,24 @@ export const server = new Hono<AppEnv>().post(
       siteId: matched.id,
       timestamp,
       ...dims,
-      visitorId: body.anonymousId ?? ids.visitorId,
-      sessionId: ids.sessionId,
+      visitorId: session.visitorId,
+      sessionId: session.sessionId,
+      journeyId: session.journeyId,
+      sessionKind: session.sessionKind,
+      taskId: session.taskId,
       ...actorFields,
       ingestChannel: "server",
+    })
+
+    await touchAnalyticsSession(db, {
+      siteId: matched.id,
+      session,
+      actorType: actorFields.actorType,
+      actorProvider: actorFields.actorProvider,
+      ingestChannel: "server",
+      timestamp,
+      path: dims.path,
+      eventName: dims.name,
     })
 
     if (props.length > 0) {
