@@ -6,15 +6,10 @@ import {
   analyticsSession,
   event,
   eventProp,
-  mrrSnapshot,
-  revenueMovement,
   site,
   siteConversion,
-  stripeCustomer,
-  visitorIdentity,
 } from "../../../db/schema"
 import { chunk, createDb, rowsPerInsert, runBatch } from "../../../lib/db"
-import { recomputeCustomer } from "../../../lib/revenue"
 import { newId, nowMs, randomToken, sha256Hex } from "../../../lib/utils"
 import { requireSession } from "../../../middleware/session"
 import { requireWorkspaceMember } from "../../../middleware/workspace"
@@ -29,12 +24,7 @@ import {
   createSiteBodySchema,
 } from "./lib/schema"
 import { serializeSite } from "./lib/serialize"
-import {
-  buildSimulation,
-  simCustomerPrefix,
-  simUserPrefix,
-  simVisitorPrefix,
-} from "./lib/simulate"
+import { buildSimulation, simVisitorPrefix } from "./lib/simulate"
 
 export const post = new Hono<AppEnv>()
   .post(
@@ -217,7 +207,6 @@ export const post = new Hono<AppEnv>()
       }
 
       const simulation = buildSimulation(matched.id)
-      const simCustomer = `${simCustomerPrefix}%`
       const statements = [
         db
           .delete(event)
@@ -235,39 +224,7 @@ export const post = new Hono<AppEnv>()
               like(analyticsSession.visitorId, `${simVisitorPrefix}%`)
             )
           ),
-        db
-          .delete(revenueMovement)
-          .where(
-            and(
-              eq(revenueMovement.siteId, matched.id),
-              like(revenueMovement.customerId, simCustomer)
-            )
-          ),
-        db
-          .delete(mrrSnapshot)
-          .where(
-            and(
-              eq(mrrSnapshot.siteId, matched.id),
-              like(mrrSnapshot.customerId, simCustomer)
-            )
-          ),
-        db
-          .delete(stripeCustomer)
-          .where(
-            and(
-              eq(stripeCustomer.siteId, matched.id),
-              like(stripeCustomer.id, simCustomer)
-            )
-          ),
-        db
-          .delete(visitorIdentity)
-          .where(
-            and(
-              eq(visitorIdentity.siteId, matched.id),
-              like(visitorIdentity.userRef, `${simUserPrefix}%`)
-            )
-          ),
-        ...chunk(simulation.events, rowsPerInsert(26)).map((part) =>
+        ...chunk(simulation.events, rowsPerInsert(20)).map((part) =>
           db.insert(event).values(part)
         ),
         ...chunk(simulation.sessions, rowsPerInsert(16)).map((part) =>
@@ -276,26 +233,15 @@ export const post = new Hono<AppEnv>()
         ...chunk(simulation.props, rowsPerInsert(6)).map((part) =>
           db.insert(eventProp).values(part)
         ),
-        ...chunk(simulation.identities, rowsPerInsert(19)).map((part) =>
-          db.insert(visitorIdentity).values(part)
-        ),
-        ...chunk(simulation.customers, rowsPerInsert(10)).map((part) =>
-          db.insert(stripeCustomer).values(part)
-        ),
-        ...chunk(simulation.snapshots, rowsPerInsert(7)).map((part) =>
-          db.insert(mrrSnapshot).values(part)
-        ),
       ]
-      await runBatch(db, statements)
-      for (const customer of simulation.customers) {
-        await recomputeCustomer(db, matched.id, customer.id)
+      for (const part of chunk(statements, 50)) {
+        await runBatch(db, part)
       }
 
       return c.json(
         {
           inserted: simulation.events.length,
-          signups: simulation.identities.length,
-          customers: simulation.customers.length,
+          signups: simulation.signups,
         },
         200
       )

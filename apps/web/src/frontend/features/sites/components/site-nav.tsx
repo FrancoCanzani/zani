@@ -11,14 +11,6 @@ const tabs = [
     label: "Actors",
   },
   {
-    to: "/$slug/$siteId/revenue",
-    label: "Revenue",
-  },
-  {
-    to: "/$slug/$siteId/attribution",
-    label: "Attribution",
-  },
-  {
     to: "/$slug/$siteId/activity",
     label: "Activity",
   },

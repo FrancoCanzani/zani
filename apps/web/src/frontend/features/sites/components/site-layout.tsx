@@ -65,7 +65,7 @@ export function SiteLayout() {
     mutationFn: () => simulateSiteViews(slug, siteId),
     onSuccess: async (result) => {
       toast.success(
-        `Simulated ${result.inserted.toLocaleString()} pageviews, ${result.signups} signups, and ${result.customers} customers`
+        `Simulated ${result.inserted.toLocaleString()} pageviews and ${result.signups} signups`
       )
       await Promise.all([
         queryClient.invalidateQueries({
@@ -77,7 +77,6 @@ export function SiteLayout() {
         queryClient.invalidateQueries({
           queryKey: ["site-conversions", slug, siteId],
         }),
-        queryClient.invalidateQueries({ queryKey: ["revenue", slug, siteId] }),
         queryClient.invalidateQueries({
           queryKey: ["activity", slug, siteId],
         }),
@@ -116,6 +115,8 @@ export function SiteLayout() {
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {hasDashboard ? (
               <Toolbar
+                slug={slug}
+                siteId={siteId}
                 search={search}
                 range={range}
                 timeZone={timeZone}

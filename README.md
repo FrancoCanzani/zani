@@ -1,8 +1,8 @@
 # Zani
 
-Revenue attribution for small SaaS teams, self-hostable on Cloudflare.
+First-party analytics for small teams, self-hostable on Cloudflare.
 
-Product line: **See which sources bring paying customers.**
+Product line: **See where traffic and conversions come from** — pageviews, visitors, custom events, actors, session replay, and heatmaps.
 
 ## Monorepo
 
@@ -46,7 +46,6 @@ const zani = createClient({
 })
 
 zani.track("signup", { plan: "pro" })
-zani.identify(user.id, { email: user.email })
 zani.agent.identify({
   provider: "openai",
   agent: "research-agent",
@@ -79,23 +78,3 @@ For browser playground modes, also install Chromium once:
 ```bash
 bun run --cwd apps/playground install:browsers
 ```
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `bun run dev` | Develop `apps/web` |
-| `bun run build` | Build all packages (turbo) |
-| `bun run build:sdk` | Build SDK only (ESM + IIFE + CDN artifact) |
-| `bun run check-types` | Typecheck all packages |
-| `bun run deploy` | Build + `wrangler deploy` for `apps/web` |
-
-## Stack
-
-- Bun workspaces + Turborepo
-- TanStack Router + React
-- Tailwind CSS + shadcn/ui
-- Hono on Cloudflare Workers
-- Cloudflare D1 + Email
-- Drizzle
-- Better Auth (email OTP)

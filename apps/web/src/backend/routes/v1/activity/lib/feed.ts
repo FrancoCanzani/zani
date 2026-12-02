@@ -1,20 +1,17 @@
 import { and, desc, eq, gte, lt, ne, type SQL } from "drizzle-orm"
 
 import {
+  analyticsSession,
   event,
   eventProp,
-  revenueMovement,
-  stripeCustomer,
-  visitorIdentity,
+  visitor,
 } from "../../../../db/schema"
 import {
   humanTrafficCondition,
   liveEventCondition,
 } from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
-import type { MovementKind } from "../../../../lib/revenue"
 import { sourceFor } from "../../../../lib/source"
-import { identityFilters } from "../../revenue/lib/filters"
 import {
   filterConditions,
   propFilterConditions,
@@ -50,18 +47,6 @@ export type ActivityItem =
       country: string
       firstSeenAt: number
     }
-  | {
-      kind: "revenue"
-      id: string
-      at: number
-      movement: MovementKind
-      amount: number
-      mrrAfter: number
-      currency: string
-      customer: string
-      firstSource: string | null
-      firstSeenAt: number | null
-    }
 
 async function loadTraffic(
   db: Database,
@@ -79,7 +64,6 @@ async function loadTraffic(
   if (query.simulated !== "1" && !query.simulation_id) {
     conditions.push(liveEventCondition())
   }
-  // The signup row already represents identify, so the raw event would show twice.
   if (query.event === undefined) conditions.push(ne(event.name, "identify"))
   if (query.source) {
     conditions.push(
@@ -131,86 +115,73 @@ async function loadSignups(
   db: Database,
   siteId: string,
   range: StatsRange,
-  conditions: SQL[]
+  query: ActivityQuery
 ): Promise<ActivityItem[]> {
-  const rows = await db
-    .select({
-      id: visitorIdentity.id,
-      at: visitorIdentity.signedUpAt,
-      firstSource: visitorIdentity.firstSource,
-      lastSource: visitorIdentity.lastSource,
-      landing: visitorIdentity.firstLanding,
-      country: visitorIdentity.country,
-      firstSeenAt: visitorIdentity.firstSeenAt,
-    })
-    .from(visitorIdentity)
-    .where(
-      and(
-        eq(visitorIdentity.siteId, siteId),
-        gte(visitorIdentity.signedUpAt, range.start),
-        lt(visitorIdentity.signedUpAt, range.end),
-        ...conditions
-      )
+  const conditions: SQL[] = [
+    eq(event.siteId, siteId),
+    eq(event.name, "signup"),
+    gte(event.timestamp, range.start),
+    lt(event.timestamp, range.end),
+    ...filterConditions(query),
+  ]
+  if (query.bots !== "1") conditions.push(humanTrafficCondition())
+  if (query.simulated !== "1" && !query.simulation_id) {
+    conditions.push(liveEventCondition())
+  }
+  if (query.source) {
+    conditions.push(
+      await sourceCondition(db, siteId, range, query.source, {
+        includeSimulated:
+          query.simulated === "1" || Boolean(query.simulation_id),
+      })
     )
-    .orderBy(desc(visitorIdentity.signedUpAt))
-    .limit(activityLimit)
-
-  return rows.map((row) => ({ kind: "signup" as const, ...row }))
-}
-
-async function loadRevenue(
-  db: Database,
-  siteId: string,
-  range: StatsRange,
-  conditions: SQL[]
-): Promise<ActivityItem[]> {
-  const rows = await db
+  }
+  const propFilters = propFilterConditions(query)
+  const select = db
     .select({
-      id: revenueMovement.id,
-      at: revenueMovement.at,
-      movement: revenueMovement.kind,
-      amount: revenueMovement.amount,
-      mrrAfter: revenueMovement.mrrAfter,
-      currency: revenueMovement.currency,
-      name: stripeCustomer.name,
-      email: stripeCustomer.email,
-      firstSource: visitorIdentity.firstSource,
-      firstSeenAt: visitorIdentity.firstSeenAt,
+      id: event.id,
+      at: event.timestamp,
+      utmSource: event.utmSource,
+      referrerHost: event.referrerHost,
+      country: event.country,
+      landingPath: analyticsSession.landingPath,
+      sessionStartedAt: analyticsSession.startedAt,
+      firstUtmSource: visitor.firstUtmSource,
+      firstReferrerHost: visitor.firstReferrerHost,
+      firstSeenAt: visitor.firstSeenAt,
     })
-    .from(revenueMovement)
+    .from(event)
     .leftJoin(
-      stripeCustomer,
+      analyticsSession,
       and(
-        eq(stripeCustomer.siteId, revenueMovement.siteId),
-        eq(stripeCustomer.id, revenueMovement.customerId)
+        eq(analyticsSession.siteId, event.siteId),
+        eq(analyticsSession.id, event.sessionId)
       )
     )
     .leftJoin(
-      visitorIdentity,
-      eq(visitorIdentity.id, stripeCustomer.identityId)
+      visitor,
+      and(eq(visitor.siteId, event.siteId), eq(visitor.anonymousId, event.visitorId))
     )
-    .where(
-      and(
-        eq(revenueMovement.siteId, siteId),
-        gte(revenueMovement.at, range.start),
-        lt(revenueMovement.at, range.end),
-        ...conditions
-      )
-    )
-    .orderBy(desc(revenueMovement.at))
-    .limit(activityLimit)
+  const scoped =
+    propFilters.length > 0
+      ? select
+          .innerJoin(eventProp, eq(eventProp.eventId, event.id))
+          .where(and(...conditions, ...propFilters))
+      : select.where(and(...conditions))
+  const rows = await scoped.orderBy(desc(event.timestamp)).limit(activityLimit)
 
   return rows.map((row) => ({
-    kind: "revenue" as const,
+    kind: "signup" as const,
     id: row.id,
     at: row.at,
-    movement: row.movement as MovementKind,
-    amount: row.amount,
-    mrrAfter: row.mrrAfter,
-    currency: row.currency,
-    customer: row.name || row.email || "",
-    firstSource: row.firstSource,
-    firstSeenAt: row.firstSeenAt,
+    firstSource: sourceFor(
+      row.firstUtmSource || row.utmSource,
+      row.firstReferrerHost || row.referrerHost
+    ),
+    lastSource: sourceFor(row.utmSource, row.referrerHost),
+    landing: row.landingPath || "/",
+    country: row.country,
+    firstSeenAt: row.firstSeenAt ?? row.sessionStartedAt ?? row.at,
   }))
 }
 
@@ -227,20 +198,12 @@ export async function loadActivity(
         ? range.end
         : Math.min(range.end, query.before),
   }
-  const identity = identityFilters(query)
-  // Signups and payments only carry what was captured at signup, so a filter they can't match hides them.
-  const identityMatchable = identity.ignored.length === 0
   const wants = (type: Exclude<ActivityQuery["type"], "all">) =>
     query.type === "all" || query.type === type
 
   const groups = await Promise.all([
     wants("pageviews") ? loadTraffic(db, siteId, window, query) : [],
-    wants("signups") && identityMatchable
-      ? loadSignups(db, siteId, window, identity.conditions)
-      : [],
-    wants("revenue") && identityMatchable
-      ? loadRevenue(db, siteId, window, identity.conditions)
-      : [],
+    wants("signups") ? loadSignups(db, siteId, window, query) : [],
   ])
 
   const items = groups

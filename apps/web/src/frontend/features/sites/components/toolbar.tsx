@@ -1,3 +1,4 @@
+import { useMatchRoute } from "@tanstack/react-router"
 import { XIcon } from "lucide-react"
 
 import { Button } from "@components/ui/button"
@@ -49,23 +50,100 @@ function rangeTriggerLabel(search: SiteSearch) {
   return rangeLabels[search.range]
 }
 
+type ToolbarSurface =
+  | "traffic"
+  | "activity"
+  | "actors"
+  | "replay"
+  | "heatmaps"
+  | "other"
+
+function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
+  const matchRoute = useMatchRoute()
+  const params = { slug, siteId }
+  if (
+    matchRoute({
+      to: "/$slug/$siteId/activity",
+      params,
+      fuzzy: false,
+      includeSearch: false,
+    })
+  ) {
+    return "activity"
+  }
+  if (
+    matchRoute({
+      to: "/$slug/$siteId/actors",
+      params,
+      fuzzy: false,
+      includeSearch: false,
+    })
+  ) {
+    return "actors"
+  }
+  if (
+    matchRoute({
+      to: "/$slug/$siteId/replay",
+      params,
+      fuzzy: false,
+      includeSearch: false,
+    })
+  ) {
+    return "replay"
+  }
+  if (
+    matchRoute({
+      to: "/$slug/$siteId/heatmaps",
+      params,
+      fuzzy: false,
+      includeSearch: false,
+    })
+  ) {
+    return "heatmaps"
+  }
+  if (
+    matchRoute({
+      to: "/$slug/$siteId",
+      params,
+      fuzzy: false,
+      includeSearch: false,
+    })
+  ) {
+    return "traffic"
+  }
+  return "other"
+}
+
 export function Toolbar({
+  slug,
+  siteId,
   search,
   range,
   timeZone,
   patchSearch,
 }: {
+  slug: string
+  siteId: string
   search: SiteSearch
   range: StatsRange
   timeZone: string
   patchSearch: (patch: Partial<SiteSearch>) => void
 }) {
+  const surface = useToolbarSurface(slug, siteId)
   const chips = activeFilterChips(search)
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+  const showFilter = surface === "traffic" || surface === "activity"
+  const showRange =
+    surface === "traffic" ||
+    surface === "activity" ||
+    surface === "actors" ||
+    surface === "heatmaps"
+  const showBots = surface === "traffic" || surface === "activity"
+  const showFilterChips = showFilter
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
-      {search.live ? (
+      {search.live && surface === "traffic" ? (
         <>
           <span className="flex h-[26px] items-center gap-2 rounded-[7px] bg-muted px-2.5 text-[12px] text-foreground">
             <span aria-hidden className="relative flex size-2">
@@ -83,13 +161,14 @@ export function Toolbar({
             Back to {rangeLabels[search.range].toLowerCase()}
           </Button>
         </>
-      ) : (
+      ) : null}
+
+      {!search.live && showFilter ? (
+        <FilterMenu search={search} range={range} patchSearch={patchSearch} />
+      ) : null}
+
+      {!search.live && showRange ? (
         <>
-          <FilterMenu
-            search={search}
-            range={range}
-            patchSearch={patchSearch}
-          />
           <RangePicker
             range={search.range}
             from={search.from ?? dateInputValue(range.start, timeZone)}
@@ -105,7 +184,11 @@ export function Toolbar({
                 live: undefined,
               })
             }
-            onLive={() => patchSearch({ live: true })}
+            onLive={
+              surface === "traffic"
+                ? () => patchSearch({ live: true })
+                : undefined
+            }
             onCustom={(from, to) =>
               patchSearch({
                 range: "custom",
@@ -135,16 +218,21 @@ export function Toolbar({
             </Button>
           ) : null}
         </>
-      )}
-      <Button
-        type="button"
-        size="xs"
-        variant={search.bots ? "secondary" : "ghost"}
-        aria-pressed={search.bots}
-        onClick={() => patchSearch({ bots: search.bots ? undefined : true })}
-      >
-        Bots
-      </Button>
+      ) : null}
+
+      {showBots ? (
+        <Button
+          type="button"
+          size="xs"
+          variant={search.bots ? "secondary" : "ghost"}
+          aria-pressed={Boolean(search.bots)}
+          title="Off: humans and agents only. On: also include crawler and bot traffic."
+          onClick={() => patchSearch({ bots: search.bots ? undefined : true })}
+        >
+          {search.bots ? "Bots included" : "Include bots"}
+        </Button>
+      ) : null}
+
       {search.simulated || search.simulation_id ? (
         <Button
           type="button"
@@ -164,27 +252,30 @@ export function Toolbar({
           <XIcon data-icon="inline-end" />
         </Button>
       ) : null}
-      {chips.map((chip) => (
-        <Button
-          key={`${chip.key}:${chip.value}`}
-          type="button"
-          size="xs"
-          variant="secondary"
-          onClick={() =>
-            patchSearch({
-              ...dependentFilters(chip.key),
-              [chip.key]: undefined,
-            })
-          }
-        >
-          <span className="text-muted-foreground">
-            {filterLabels[chip.key]}
-          </span>
-          {chip.value || "(none)"}
-          <XIcon data-icon="inline-end" />
-        </Button>
-      ))}
-      {chips.length > 1 ? (
+
+      {showFilterChips
+        ? chips.map((chip) => (
+            <Button
+              key={`${chip.key}:${chip.value}`}
+              type="button"
+              size="xs"
+              variant="secondary"
+              onClick={() =>
+                patchSearch({
+                  ...dependentFilters(chip.key),
+                  [chip.key]: undefined,
+                })
+              }
+            >
+              <span className="text-muted-foreground">
+                {filterLabels[chip.key]}
+              </span>
+              {chip.value || "(none)"}
+              <XIcon data-icon="inline-end" />
+            </Button>
+          ))
+        : null}
+      {showFilterChips && chips.length > 1 ? (
         <Button
           type="button"
           size="xs"

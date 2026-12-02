@@ -1,14 +1,8 @@
 import { zValidator } from "@hono/zod-validator"
-import { and, asc, eq, gte, isNotNull, notLike, sql } from "drizzle-orm"
+import { and, asc, eq, gte, notLike, sql } from "drizzle-orm"
 import { Hono } from "hono"
 
-import {
-  event,
-  eventProp,
-  site,
-  stripeCustomer,
-  visitorIdentity,
-} from "../../../db/schema"
+import { event, eventProp, site } from "../../../db/schema"
 import {
   humanTrafficCondition,
   liveEventCondition,
@@ -23,11 +17,7 @@ import { loadActorsAnalytics } from "./lib/actors"
 import { listConversionDefinitions } from "./lib/conversions"
 import { loadSite } from "./lib/load"
 import { simulationScopeFromQuery } from "./lib/range"
-import {
-  simCustomerPrefix,
-  simUserPrefix,
-  simVisitorPrefix,
-} from "./lib/simulate"
+import { simVisitorPrefix } from "./lib/simulate"
 import { actorsQuerySchema, statsQuerySchema } from "./lib/schema"
 import { serializeSite } from "./lib/serialize"
 import { loadSiteSummaries } from "./lib/summary"
@@ -83,7 +73,7 @@ export const get = new Hono<AppEnv>()
       return c.json({ error: "not_found" as const }, 404)
     }
 
-    const [[firstView], [lastView], [signups], [linked]] = await Promise.all([
+    const [[firstView], [lastView], [signups]] = await Promise.all([
       db
         .select({ at: event.timestamp, path: event.path })
         .from(event)
@@ -109,24 +99,16 @@ export const get = new Hono<AppEnv>()
       db
         .select({
           count: sql<number>`count(*)`,
-          first: sql<number | null>`min(${visitorIdentity.signedUpAt})`,
-          last: sql<number | null>`max(${visitorIdentity.signedUpAt})`,
+          first: sql<number | null>`min(${event.timestamp})`,
+          last: sql<number | null>`max(${event.timestamp})`,
         })
-        .from(visitorIdentity)
+        .from(event)
         .where(
           and(
-            eq(visitorIdentity.siteId, matched.id),
-            notLike(visitorIdentity.userRef, `${simUserPrefix}%`)
-          )
-        ),
-      db
-        .select({ count: sql<number>`count(*)` })
-        .from(stripeCustomer)
-        .where(
-          and(
-            eq(stripeCustomer.siteId, matched.id),
-            isNotNull(stripeCustomer.identityId),
-            notLike(stripeCustomer.id, `${simCustomerPrefix}%`)
+            eq(event.siteId, matched.id),
+            eq(event.name, "signup"),
+            liveEventCondition(),
+            notLike(event.visitorId, `${simVisitorPrefix}%`)
           )
         ),
     ])
@@ -138,9 +120,8 @@ export const get = new Hono<AppEnv>()
           firstPageviewPath: firstView?.path ?? null,
           lastPageviewAt: lastView?.at ?? null,
           signups: asNumber(signups?.count ?? 0),
-          firstIdentifyAt: signups?.first ?? null,
-          lastIdentifyAt: signups?.last ?? null,
-          linkedCustomers: asNumber(linked?.count ?? 0),
+          firstSignupAt: signups?.first ?? null,
+          lastSignupAt: signups?.last ?? null,
         },
       },
       200
