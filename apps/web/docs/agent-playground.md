@@ -13,7 +13,7 @@ Traffic simulator for validating Zani analytics with controlled scenarios. Simul
 
 Simulations are stored in `site_simulation`. Every generated event/session carries `simulation_id`. Normal Traffic / Actors / Activity queries exclude `simulation_id != ''` unless you inspect with `simulation_id` (and `simulated=true` in the UI).
 
-Browser modes default to **Browser Run** on the Worker (`BROWSER` binding with `remote: true` locally so Live View works). The simulation detail page embeds a read-only **Live View** while the run is active. Advanced → **Use local Playwright CLI** remains an escape hatch.
+Browser modes default to **Browser Run** on the Worker (`BROWSER` binding). Local Chrome simulation runs without Cloudflare auth. For dashboard **Live View**, set `"remote": true` under `browser` in `wrangler.jsonc` and authenticate Wrangler (`CLOUDFLARE_API_TOKEN` or `wrangler login`). For a visible local Chrome window instead, `X_BROWSER_HEADFUL=true bun run --cwd apps/web dev`. Advanced → **Use local Playwright CLI** remains an escape hatch.
 
 ## Local setup
 

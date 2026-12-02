@@ -36,8 +36,6 @@
   ],
   "browser": {
     "binding": "BROWSER",
-    // Real Browser Run + Live View during local/tunnel; no useful local sim for Live View.
-    "remote": true,
   },
   "alias": {
     "playwright": "@cloudflare/playwright",
