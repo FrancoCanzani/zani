@@ -471,19 +471,6 @@ function ActorsBody({
         slug={slug}
         siteId={siteId}
       />
-
-      {data.limitations.length > 0 ? (
-        <Section
-          title="Notes"
-          description="Caveats for how these actor metrics are counted."
-        >
-          <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
-            {data.limitations.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
     </div>
   )
 }

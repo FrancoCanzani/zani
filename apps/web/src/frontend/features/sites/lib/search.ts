@@ -64,7 +64,7 @@ export type Grain = "minute" | "hour" | "day" | "week"
 
 export const siteSearchSchema = z.object({
   range: z.enum(rangePresets).default("30d"),
-  metric: z.enum(metrics).default("visitors"),
+  metric: z.enum(metrics).default("views"),
   by: z.enum(attributionDimensions).default("source"),
   touch: z.enum(touches).default("first"),
   from: z.string().optional(),
@@ -107,7 +107,7 @@ export type SiteSearch = z.infer<typeof siteSearchSchema>
 
 export const siteSearchDefaults = {
   range: "30d",
-  metric: "visitors",
+  metric: "views",
   by: "source",
   touch: "first",
   tz: "UTC",

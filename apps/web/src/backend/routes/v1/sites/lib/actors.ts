@@ -136,7 +136,6 @@ export type ActorsAnalytics = {
     pageviews: number
   }
   conversions: ConversionsAnalytics
-  limitations: string[]
 }
 
 async function loadActorEventTotals(
@@ -738,14 +737,5 @@ export async function loadActorsAnalytics(
     comparison: { human, agent, crawler },
     totals: { events: totalEvents, pageviews: totalPageviews },
     conversions,
-    limitations: [
-      "Unique visitors are only reported for human and browser-agent traffic with durable visitor ids.",
-      "Crawler visit grouping is low-confidence (provider + time window) and is not browser navigation.",
-      "Average duration is only reported for browser-like sessions.",
-      "Custom events are counted separately from conversions. Conversions require site-configured event names.",
-      "Journey totals come from analytics_session rows (one per session kind). Event-level journey distincts are namespaced by session_kind so browser, crawler, and server units do not collapse together.",
-      "Previous-period percentage changes are omitted when the prior value is zero or the metric is unavailable; actor-classification changes across periods are not adjusted.",
-      ...conversions.limitations,
-    ],
   }
 }

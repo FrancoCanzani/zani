@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator"
-import { and, eq, like } from "drizzle-orm"
+import { and, eq, inArray, like } from "drizzle-orm"
 import { Hono } from "hono"
 
 import {
@@ -9,7 +9,14 @@ import {
   site,
   siteConversion,
 } from "../../../db/schema"
-import { chunk, createDb, rowsPerInsert, runBatch } from "../../../lib/db"
+import {
+  chunk,
+  columnCount,
+  createDb,
+  rowsPerInsert,
+  runBatch,
+} from "../../../lib/db"
+import type { Database } from "../../../lib/db"
 import { newId, nowMs, randomToken, sha256Hex } from "../../../lib/utils"
 import { requireSession } from "../../../middleware/session"
 import { requireWorkspaceMember } from "../../../middleware/workspace"
@@ -25,6 +32,33 @@ import {
 } from "./lib/schema"
 import { serializeSite } from "./lib/serialize"
 import { buildSimulation, simVisitorPrefix } from "./lib/simulate"
+
+function clearSimulated(db: Database, siteId: string) {
+  const simulatedEvents = and(
+    eq(event.siteId, siteId),
+    like(event.visitorId, `${simVisitorPrefix}%`)
+  )
+  return [
+    db.delete(eventProp).where(
+      and(
+        eq(eventProp.siteId, siteId),
+        inArray(
+          eventProp.eventId,
+          db.select({ id: event.id }).from(event).where(simulatedEvents)
+        )
+      )
+    ),
+    db.delete(event).where(simulatedEvents),
+    db
+      .delete(analyticsSession)
+      .where(
+        and(
+          eq(analyticsSession.siteId, siteId),
+          like(analyticsSession.visitorId, `${simVisitorPrefix}%`)
+        )
+      ),
+  ]
+}
 
 export const post = new Hono<AppEnv>()
   .post(
@@ -208,31 +242,19 @@ export const post = new Hono<AppEnv>()
 
       const simulation = buildSimulation(matched.id)
       const statements = [
-        db
-          .delete(event)
-          .where(
-            and(
-              eq(event.siteId, matched.id),
-              like(event.visitorId, `${simVisitorPrefix}%`)
-            )
-          ),
-        db
-          .delete(analyticsSession)
-          .where(
-            and(
-              eq(analyticsSession.siteId, matched.id),
-              like(analyticsSession.visitorId, `${simVisitorPrefix}%`)
-            )
-          ),
-        ...chunk(simulation.events, rowsPerInsert(20)).map((part) =>
-          db.insert(event).values(part)
-        ),
-        ...chunk(simulation.sessions, rowsPerInsert(16)).map((part) =>
-          db.insert(analyticsSession).values(part)
-        ),
-        ...chunk(simulation.props, rowsPerInsert(6)).map((part) =>
-          db.insert(eventProp).values(part)
-        ),
+        ...clearSimulated(db, matched.id),
+        ...chunk(
+          simulation.events,
+          rowsPerInsert(columnCount(simulation.events[0]))
+        ).map((part) => db.insert(event).values(part)),
+        ...chunk(
+          simulation.sessions,
+          rowsPerInsert(columnCount(simulation.sessions[0]))
+        ).map((part) => db.insert(analyticsSession).values(part)),
+        ...chunk(
+          simulation.props,
+          rowsPerInsert(columnCount(simulation.props[0]))
+        ).map((part) => db.insert(eventProp).values(part)),
       ]
       for (const part of chunk(statements, 50)) {
         await runBatch(db, part)
@@ -245,6 +267,33 @@ export const post = new Hono<AppEnv>()
         },
         200
       )
+    }
+  )
+  .post(
+    "/:siteId/purge",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      if (c.env.ENVIRONMENT !== "development") {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+      if (matched.revokedAt !== null) {
+        return c.json({ error: "revoked" as const }, 409)
+      }
+
+      await runBatch(db, clearSimulated(db, matched.id))
+      return c.json({ removed: true }, 200)
     }
   )
   .post(

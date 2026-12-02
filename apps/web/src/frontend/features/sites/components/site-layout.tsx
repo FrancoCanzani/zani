@@ -5,11 +5,18 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query"
 import { Link, Outlet, useNavigate } from "@tanstack/react-router"
-import { Hashvatar } from "hashvatar/react"
-import { startTransition, useEffect } from "react"
+import { ChevronDownIcon } from "lucide-react"
+import { startTransition, useEffect, useState } from "react"
 import { toast } from "sonner"
+import { cn } from "cn"
 
 import { Button } from "@components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@components/ui/dropdown-menu"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 import {
   canManageBusiness,
@@ -17,6 +24,7 @@ import {
 } from "@features/workspaces/lib/role"
 
 import {
+  purgeSiteData,
   simulateSiteViews,
   siteSetupQueryOptions,
   siteStatsQueryOptions,
@@ -68,32 +76,60 @@ export function SiteLayout() {
     })
   }
 
+  async function refreshSite() {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["site-stats", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["site-actors", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["site-conversions", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["activity", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["heatmap-pages", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["heatmap-clicks", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["heatmap-scroll", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["site-setup", slug, siteId],
+      }),
+      queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] }),
+    ])
+  }
+
   const simulate = useMutation({
     mutationFn: () => simulateSiteViews(slug, siteId),
     onSuccess: async (result) => {
       toast.success(
         `Simulated ${result.inserted.toLocaleString()} pageviews and ${result.signups} signups`
       )
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["site-stats", slug, siteId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["site-actors", slug, siteId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["site-conversions", slug, siteId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["activity", slug, siteId],
-        }),
-        queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] }),
-      ])
+      await refreshSite()
     },
     onError: (error) => {
       toast.error(error.message)
     },
   })
+  const purge = useMutation({
+    mutationFn: () => purgeSiteData(slug, siteId),
+    onSuccess: async () => {
+      toast.success("Dummy data removed")
+      await refreshSite()
+    },
+    onError: (error) => {
+      toast.error(error.message)
+    },
+  })
+  const [dummyOpen, setDummyOpen] = useState(false)
+  const dummyBusy = simulate.isPending || purge.isPending
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -102,7 +138,11 @@ export function SiteLayout() {
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="truncate text-lg font-medium tracking-tight">
               <a
-                href={`https://${site.domain}`}
+                href={
+                  import.meta.env.DEV && site.domain === "localhost"
+                    ? "http://localhost:5180"
+                    : `https://${site.domain}`
+                }
                 target="_blank"
                 rel="noreferrer"
                 className="hover:underline"
@@ -131,15 +171,45 @@ export function SiteLayout() {
               />
             ) : null}
             {import.meta.env.DEV ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={simulate.isPending || revoked}
-                onClick={() => simulate.mutate()}
-              >
-                {simulate.isPending ? "Simulating…" : "Simulate data"}
-              </Button>
+              <DropdownMenu open={dummyOpen} onOpenChange={setDummyOpen}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="gap-1.5"
+                    disabled={dummyBusy || revoked}
+                  >
+                    {simulate.isPending
+                      ? "Simulating…"
+                      : purge.isPending
+                        ? "Purging…"
+                        : "Dummy data"}
+                    <ChevronDownIcon
+                      data-icon="inline-end"
+                      className={cn(
+                        "opacity-60 transition-transform",
+                        dummyOpen && "rotate-180"
+                      )}
+                    />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-40">
+                  <DropdownMenuItem
+                    disabled={dummyBusy}
+                    onSelect={() => simulate.mutate()}
+                  >
+                    Simulate traffic
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={dummyBusy}
+                    onSelect={() => purge.mutate()}
+                  >
+                    Purge data
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
             <Button asChild variant="outline" size="xs">
               <Link to="/$slug/$siteId/settings" params={{ slug, siteId }}>
@@ -207,39 +277,26 @@ function WaitingForViews({
 
   return (
     <section className="flex flex-1 flex-col items-center justify-center px-6 pb-16 text-center">
-      <div className="flex flex-col items-center gap-6">
-        <Hashvatar
-          hash={domain}
-          size={88}
-          animated
-          tones={["#2563eb", "#0ea5e9", "#38bdf8"]}
-          className="size-[88px] shadow-lg shadow-sky-900/10"
-        />
-        <div className="max-w-xs space-y-2">
-          <p className="text-sm text-muted-foreground">Listening</p>
-          <h2 className="text-xl font-medium tracking-tight">
-            Waiting for the first pageview
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Traffic from {domain} shows up here once the script is live.
-          </p>
-        </div>
-        {canManage ? (
-          <Button asChild variant="ghost" size="sm">
-            <Link
-              to="/$slug/$siteId/settings"
-              params={{ slug, siteId }}
-              hash="install"
-            >
-              Get the script
-            </Link>
-          </Button>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Ask an owner to reconnect the script in Settings.
-          </p>
-        )}
+      <div className="max-w-xs space-y-2">
+        <h2 className="text-xl font-medium tracking-tight">
+          Waiting for the first pageview
+        </h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Traffic from {domain} shows up here once the script is live.
+        </p>
       </div>
+      {import.meta.env.DEV && domain === "localhost" ? (
+        <Button asChild variant="outline" className="mt-6">
+          <a href="http://localhost:5180" target="_blank" rel="noreferrer">
+            Open demo
+          </a>
+        </Button>
+      ) : null}
+      {canManage ? null : (
+        <p className="mt-6 text-sm text-muted-foreground">
+          Ask an owner to reconnect the script in Settings.
+        </p>
+      )}
     </section>
   )
 }

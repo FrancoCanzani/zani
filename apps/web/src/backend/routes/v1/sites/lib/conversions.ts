@@ -86,7 +86,6 @@ export type ConversionsAnalytics = {
   byLanding: ConversionLandingRow[]
   journeys: ConversionJourneyRow[]
   trends: ConversionTrendPoint[]
-  limitations: string[]
 }
 
 export function isReservedConversionName(name: string) {
@@ -170,11 +169,6 @@ export async function loadConversionsAnalytics(
   previous: StatsRange
 ): Promise<ConversionsAnalytics> {
   const definitions = await listConversionDefinitions(db, siteId)
-  const limitations = [
-    "Conversions only count events whose names match site conversion definitions.",
-    "Eligible journeys for conversion rate are browser_human, browser_agent, and server_task sessions. Crawler visits and server_activity are excluded from the denominator.",
-    "Journey association uses the event's own journey_id, session_id, or task_id. Relationships are never inferred from IP, user-agent, referrer, or the most recent session.",
-  ]
 
   if (definitions.length === 0) {
     return {
@@ -186,10 +180,6 @@ export async function loadConversionsAnalytics(
       byLanding: [],
       journeys: [],
       trends: [],
-      limitations: [
-        "Conversion tracking is not configured for this site. Add named conversion events in site settings.",
-        ...limitations,
-      ],
     }
   }
 
@@ -433,6 +423,5 @@ export async function loadConversionsAnalytics(
       bucket: asNumber(row.bucket),
       conversions: asNumber(row.conversions),
     })),
-    limitations,
   }
 }

@@ -114,6 +114,14 @@ export function HeatmapsPage() {
           ?.medianDepth ?? scrollHeatmap?.medianDepth)
       : (scrollHeatmap?.medianDepth ?? null)
 
+  if (!pagesQuery.isLoading && pages.length === 0) {
+    return (
+      <p className="flex flex-1 items-center justify-center pb-16 text-center text-sm text-muted-foreground">
+        No interactions in this range
+      </p>
+    )
+  }
+
   return (
     <div className="space-y-6 pb-24">
       <PageHeader
@@ -129,10 +137,10 @@ export function HeatmapsPage() {
                 )
               }
             >
-              <SelectTrigger size="sm" className="w-[160px]">
+              <SelectTrigger size="xs" className="w-fit">
                 <SelectValue placeholder="Actor" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper" align="end">
                 <SelectItem value="all">All browsers</SelectItem>
                 <SelectItem value="human">Humans</SelectItem>
                 <SelectItem value="agent">Browser agents</SelectItem>

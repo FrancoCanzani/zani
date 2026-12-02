@@ -179,7 +179,6 @@ export type ActorsAnalytics = {
     pageviews: number
   }
   conversions: ConversionsAnalytics
-  limitations: string[]
 }
 
 export type ConversionDefinition = {
@@ -231,7 +230,6 @@ export type ConversionsAnalytics = {
     conversions: number
   }>
   revenueAttributed: null
-  limitations: string[]
 }
 
 type StatsQuery = {
@@ -584,6 +582,21 @@ export function siteSetupQueryOptions(slug: string, siteId: string) {
         "setup"
       ),
   })
+}
+
+export async function purgeSiteData(slug: string, siteId: string) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].purge.$post({
+    param: { slug, siteId },
+  })
+  if (response.status === 404) {
+    throw new Error("Purge is only available in development.")
+  }
+  if (response.status === 409) {
+    throw new Error("This site is revoked.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not purge dummy data.")
+  }
 }
 
 export async function simulateSiteViews(slug: string, siteId: string) {

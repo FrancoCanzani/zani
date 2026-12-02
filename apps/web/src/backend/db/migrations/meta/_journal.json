@@ -5,57 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1795946925475,
-      "tag": "0000_wonderful_spitfire",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1796200852248,
-      "tag": "0001_keen_spot",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1796205000000,
-      "tag": "0002_session_journey",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1796208000000,
-      "tag": "0003_actor_analytics_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1796211000000,
-      "tag": "0004_site_conversions",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1796214000000,
-      "tag": "0005_site_simulations",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1796217000000,
-      "tag": "0006_simulation_observability",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1796219000000,
-      "tag": "0007_zippy_night_thrasher",
+      "when": 1796246779722,
+      "tag": "0000_stiff_spirit",
       "breakpoints": true
     }
   ]

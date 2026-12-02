@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
 import { getRouteApi } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 
 import {
   AlertDialog,
@@ -13,7 +13,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@components/ui/alert-dialog"
-import { Badge } from "@components/ui/badge"
 import { Button } from "@components/ui/button"
 
 import {
@@ -22,19 +21,17 @@ import {
   recordingsQueryOptions,
   type SessionRecording,
 } from "../api"
-import {
-  recordingStatusHint,
-  recordingStatusLabel,
-} from "../lib/recording-status"
-import { PageHeader } from "./page-header"
+import { recordingStatusLabel } from "../lib/recording-status"
 import { ReplayPlayer } from "./replay-player"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/_dashboard/replay")
 
 function formatWhen(ms: number) {
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   }).format(ms)
 }
 
@@ -44,16 +41,16 @@ function formatDuration(ms: number) {
   if (total < 60) return `${total}s`
   const minutes = Math.floor(total / 60)
   const seconds = total % 60
+  if (seconds === 0) return `${minutes}m`
   return `${minutes}m ${seconds}s`
 }
 
-function actorLabel(row: SessionRecording) {
+function sessionTitle(row: SessionRecording) {
   const agent =
     row.sessionKind === "browser_agent" || row.actorType === "agent"
-  const base = agent
-    ? `Browser agent${row.actorProvider ? ` · ${row.actorProvider}` : ""}`
-    : "Human"
-  return base
+  if (!agent) return row.entryPath || "/"
+  const provider = row.actorProvider ? ` · ${row.actorProvider}` : ""
+  return `Agent${provider}`
 }
 
 export function ReplayPage() {
@@ -63,7 +60,6 @@ export function ReplayPage() {
   const [selectedId, setSelectedId] = useState<string | undefined>(
     search.recordingId
   )
-  const activeItemRef = useRef<HTMLButtonElement>(null)
 
   const list = useInfiniteQuery(
     recordingsQueryOptions(slug, siteId, {
@@ -81,194 +77,126 @@ export function ReplayPage() {
     enabled: Boolean(activeId),
   })
 
-  useEffect(() => {
-    if (!activeId) return
-    activeItemRef.current?.scrollIntoView({
-      block: "nearest",
-      behavior: "smooth",
-    })
-  }, [activeId, recordings.length])
+  if (recordings.length === 0) {
+    return (
+      <p className="flex flex-1 items-center justify-center pb-16 text-center text-sm text-muted-foreground">
+        {list.isLoading ? "Loading…" : "No recordings yet"}
+      </p>
+    )
+  }
 
   return (
-    <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
-      <section className="lg:sticky lg:top-4 lg:self-start">
-        <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
-          <div className="space-y-2 border-b border-border/60 px-3 py-3">
-            <PageHeader
-              title="Replay"
-              description="Session history for humans and browser agents."
-            />
-            {(search.journeyId || search.actorType) && (
-              <p className="rounded-lg border border-border/70 px-2.5 py-1.5 text-[12px] text-muted-foreground">
-                Filtered
-                {search.actorType ? ` · ${search.actorType}` : ""}
-                {search.journeyId
-                  ? ` · journey ${search.journeyId.slice(0, 8)}`
-                  : ""}
-              </p>
-            )}
-          </div>
-          <div className="max-h-[min(72vh,720px)] space-y-1 overflow-y-auto p-2">
-            {recordings.map((row) => {
-              const active = row.id === activeId
-              const agent =
-                row.sessionKind === "browser_agent" || row.actorType === "agent"
-              return (
+    <div className="grid gap-3 pb-24 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
+      <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4 lg:sticky lg:top-4 lg:self-start">
+        <h2 className="text-[15px] font-medium tracking-tight">Sessions</h2>
+        {(search.journeyId || search.actorType) && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {search.actorType ? search.actorType : "Filtered"}
+            {search.journeyId ? ` · ${search.journeyId.slice(0, 8)}` : ""}
+          </p>
+        )}
+        <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
+          <span className="flex-1" />
+          <span className="w-16 text-right">Length</span>
+        </div>
+        <ul className="max-h-[min(72vh,720px)] space-y-0.5 overflow-y-auto">
+          {recordings.map((row) => {
+            const active = row.id === activeId
+            const status =
+              row.status === "completed"
+                ? ""
+                : ` · ${recordingStatusLabel(row.status)}`
+            return (
+              <li key={row.id}>
                 <button
-                  key={row.id}
-                  ref={active ? activeItemRef : undefined}
                   type="button"
                   onClick={() => setSelectedId(row.id)}
-                  className={`w-full rounded-lg px-3 py-2.5 text-left transition ${
-                    active
-                      ? "bg-foreground text-background"
-                      : "hover:bg-foreground/[0.04]"
-                  }`}
+                  className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-muted/70" : ""}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {actorLabel(row)}
-                      </p>
-                      <p
-                        className={`text-[12px] ${
-                          active
-                            ? "text-background/70"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {formatWhen(row.startedAt)} ·{" "}
-                        {formatDuration(row.durationMs)}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={active ? "secondary" : "outline"}
-                      title={recordingStatusHint(row.status)}
-                      className="shrink-0"
-                    >
-                      {recordingStatusLabel(row.status)}
-                    </Badge>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <span
-                      className={`inline-flex h-1.5 w-1.5 rounded-full ${
-                        agent
-                          ? active
-                            ? "bg-background"
-                            : "bg-foreground/70"
-                          : active
-                            ? "bg-background/60"
-                            : "bg-muted-foreground/50"
-                      }`}
-                    />
-                    <p
-                      className={`truncate font-mono text-[11px] ${
-                        active
-                          ? "text-background/70"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {row.entryPath || "/"}
-                    </p>
-                  </div>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-mono">
+                      {sessionTitle(row)}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {formatWhen(row.startedAt)}
+                      {status}
+                    </span>
+                  </span>
+                  <span className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                    {formatDuration(row.durationMs)}
+                  </span>
                 </button>
-              )
-            })}
-            {recordings.length === 0 && !list.isLoading ? (
-              <p className="rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
-                No recordings yet. Enable replay on the site SDK to capture
-                browser sessions.
-              </p>
-            ) : null}
-            {list.isLoading ? (
-              <p className="px-2 py-4 text-sm text-muted-foreground">
-                Loading recordings…
-              </p>
-            ) : null}
-            {list.hasNextPage ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full"
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                Load more
-              </Button>
-            ) : null}
-          </div>
-        </div>
+              </li>
+            )
+          })}
+        </ul>
+        {list.hasNextPage ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            className="mt-1 w-full text-muted-foreground"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            Load more
+          </Button>
+        ) : null}
       </section>
 
-      <section className="min-w-0 space-y-4">
-        {detail.data ? (
-          <>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  {actorLabel(detail.data.recording)}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {formatWhen(detail.data.recording.startedAt)} ·{" "}
-                  {recordingStatusLabel(detail.data.recording.status)}
-                  {recordingStatusHint(detail.data.recording.status)
-                    ? ` · ${recordingStatusHint(detail.data.recording.status)}`
-                    : ""}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button type="button" size="sm" variant="outline">
-                      Delete
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete recording?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This removes the recording and its stored chunks. It
-                        cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={async () => {
-                          await deleteRecording(
-                            slug,
-                            siteId,
-                            detail.data.recording.id
-                          )
-                          setSelectedId(undefined)
-                          await queryClient.invalidateQueries({
-                            queryKey: ["recordings", slug, siteId],
-                          })
-                        }}
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </div>
-            <ReplayPlayer
-              key={detail.data.recording.id}
-              slug={slug}
-              siteId={siteId}
-              recording={detail.data.recording}
-            />
-          </>
-        ) : (
-          <div className="rounded-xl border border-dashed border-border/70 px-4 py-16 text-center text-sm text-muted-foreground">
-            {list.isLoading || detail.isLoading
-              ? "Loading recording…"
-              : "Select a recording to play."}
-          </div>
-        )}
-      </section>
+      {detail.data ? (
+        <ReplayPlayer
+          key={detail.data.recording.id}
+          slug={slug}
+          siteId={siteId}
+          recording={detail.data.recording}
+          onDelete={
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  className="text-muted-foreground"
+                >
+                  Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete recording?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This removes the recording and its stored chunks. It cannot
+                    be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={async () => {
+                      await deleteRecording(
+                        slug,
+                        siteId,
+                        detail.data.recording.id
+                      )
+                      setSelectedId(undefined)
+                      await queryClient.invalidateQueries({
+                        queryKey: ["recordings", slug, siteId],
+                      })
+                    }}
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          }
+        />
+      ) : (
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          {detail.isLoading ? "Loading…" : "No recording selected"}
+        </p>
+      )}
     </div>
   )
 }

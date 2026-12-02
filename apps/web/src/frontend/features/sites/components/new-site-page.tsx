@@ -10,7 +10,7 @@ import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
 
-import { createSite } from "@features/sites/api"
+import { createSite, sitesQueryOptions } from "@features/sites/api"
 import { rememberWriteKey } from "@features/sites/lib/write-key"
 import { writeLastWorkspaceSlug } from "@features/workspaces/lib/last-workspace"
 import { fieldErrors } from "@lib/utils"
@@ -53,6 +53,13 @@ export function NewSitePage() {
       const result = await createSite(slug, value)
       writeLastWorkspaceSlug(slug)
       rememberWriteKey(result.site.id, result.writeKey)
+      queryClient.setQueryData(sitesQueryOptions(slug).queryKey, (current) => {
+        const sites = current?.sites ?? []
+        if (sites.some((item) => item.id === result.site.id)) {
+          return { sites }
+        }
+        return { sites: [result.site, ...sites] }
+      })
       return {
         slug,
         siteId: result.site.domain,

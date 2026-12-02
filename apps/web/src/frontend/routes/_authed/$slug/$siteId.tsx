@@ -8,9 +8,13 @@ import { matchSite, sitesQueryOptions } from "@features/sites/api"
 export const Route = createFileRoute("/_authed/$slug/$siteId")({
   notFoundComponent: NotFoundScreen,
   loader: async ({ context, params, location }) => {
+    const options = sitesQueryOptions(params.slug)
+    const invalidated =
+      context.queryClient.getQueryState(options.queryKey)?.isInvalidated ===
+      true
     const { sites } = await context.queryClient.query({
-      ...sitesQueryOptions(params.slug),
-      staleTime: "static",
+      ...options,
+      staleTime: invalidated ? 0 : "static",
     })
     const site = matchSite(sites, params.siteId)
     if (!site) throw notFound()

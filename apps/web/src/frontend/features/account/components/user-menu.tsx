@@ -5,8 +5,8 @@ import { CheckIcon } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@components/ui/dropdown-menu"
@@ -34,12 +34,6 @@ export function UserMenu({ name, email }: UserMenuProps) {
         <span className="truncate">{name || email}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="bottom" align="end" className="min-w-56">
-        <DropdownMenuLabel className="font-normal">
-          <span className="truncate text-xs font-normal text-muted-foreground">
-            {email}
-          </span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
         {data.workspaces.map((workspace) => (
           <DropdownMenuItem key={workspace.id} asChild>
             <Link to="/$slug" params={{ slug: workspace.slug }}>
@@ -60,6 +54,11 @@ export function UserMenu({ name, email }: UserMenuProps) {
         <DropdownMenuItem asChild>
           <Link to="/new-workspace">New workspace</Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem>Feedback</DropdownMenuItem>
+          <DropdownMenuItem>Docs</DropdownMenuItem>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/account">Account</Link>

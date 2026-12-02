@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node ./node_modules/vite/bin/vite.js",
+    "dev": "node \"$(node -p \"require('path').join(require('path').dirname(require.resolve('vite/package.json')), 'bin/vite.js')\")\"",
     "build:sdk": "bun run --cwd ../../packages/sdk build",
     "build": "bun run build:sdk && vite build",
     "preview": "bun run build && vite preview",
@@ -35,7 +35,6 @@
     "cn": "^0.3.0",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.44.5",
-    "hashvatar": "^0.1.2",
     "hono": "^4.13.8",
     "i18n-iso-countries": "^7.14.0",
     "input-otp": "^1.5.0",

@@ -12,7 +12,11 @@ import { authClient } from "@lib/auth/client"
 import { sessionQueryOptions } from "@lib/auth/session"
 import { fieldErrors } from "@lib/utils"
 
-import { createWorkspace, workspacesQueryOptions } from "../api"
+import {
+  createWorkspace,
+  workspaceQueryOptions,
+  workspacesQueryOptions,
+} from "../api"
 import { readLastWorkspaceSlug, writeLastWorkspaceSlug } from "../lib/last-workspace"
 
 const nameSchema = z.object({
@@ -56,10 +60,24 @@ export function NewWorkspacePage({
       try {
         const { workspace } = await createWorkspace(value.name.trim())
         writeLastWorkspaceSlug(workspace.slug)
-        await queryClient.invalidateQueries({ queryKey: ["workspaces"] })
+        queryClient.setQueryData(
+          workspacesQueryOptions().queryKey,
+          (current) => {
+            const workspaces = current?.workspaces ?? []
+            if (workspaces.some((item) => item.id === workspace.id)) {
+              return { workspaces }
+            }
+            return { workspaces: [workspace, ...workspaces] }
+          }
+        )
+        queryClient.setQueryData(
+          workspaceQueryOptions(workspace.slug).queryKey,
+          { workspace }
+        )
         await router.navigate({
           to: "/$slug",
           params: { slug: workspace.slug },
+          replace: onboarding,
         })
       } catch (error) {
         toast.error(

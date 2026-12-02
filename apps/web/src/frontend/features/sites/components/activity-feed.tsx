@@ -199,7 +199,7 @@ function FeedList({
       {framed ? null : (
         <div
           aria-hidden
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-32 bg-gradient-to-t from-background via-background/60 to-transparent [mask-image:linear-gradient(to_top,black_30%,transparent)] backdrop-blur-[2px]"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t from-background/70 to-transparent"
         />
       )}
     </div>

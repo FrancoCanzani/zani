@@ -293,7 +293,8 @@ export function buildSimulation(siteId: string, now = Date.now()) {
               ? pick(["pingdom", "curl", ""], random())
               : ""
       const visitorId = `${simVisitorPrefix}${index.toString(36)}`
-      const sessionId = `sim_ses_${index.toString(36)}`
+      // analytics_session.id is global, so the site id keeps two simulations apart.
+      const sessionId = `sim_ses_${siteId}_${index.toString(36)}`
       const sessionKind = sessionKindForActor(actorType)
       const visitStart =
         dayStart + day * dayMs + Math.round(random() * (dayMs - 10 * 60_000))

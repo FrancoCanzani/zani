@@ -14,6 +14,9 @@ function heatColor(weight: number): string {
 function pageUrl(domain: string, path: string) {
   const pathname = path.startsWith("/") ? path : `/${path}`
   const host = domain.replace(/^https?:\/\//, "").replace(/\/$/, "")
+  if (import.meta.env.DEV && host === "localhost") {
+    return `http://localhost:5180${pathname}`
+  }
   return `https://${host}${pathname}`
 }
 
