@@ -159,6 +159,46 @@ export function PlaygroundDetailPage() {
         </div>
       </div>
 
+      {(simulation.liveViewUrl || simulation.result?.liveViewUrl) &&
+      (simulation.status === "queued" || simulation.status === "running") ? (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium">Live View</h2>
+            <Button asChild size="sm" variant="outline">
+              <a
+                href={
+                  simulation.liveViewUrl ||
+                  (typeof simulation.result?.liveViewUrl === "string"
+                    ? simulation.result.liveViewUrl
+                    : "#")
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open in new tab
+              </a>
+            </Button>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/20">
+            <iframe
+              title="Browser Run Live View"
+              src={
+                simulation.liveViewUrl ||
+                (typeof simulation.result?.liveViewUrl === "string"
+                  ? simulation.result.liveViewUrl
+                  : undefined)
+              }
+              className="aspect-video w-full bg-black"
+              allow="clipboard-read; clipboard-write"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Read-only view of the Cloudflare Browser Run session driving this
+            scenario.
+          </p>
+        </section>
+      ) : null}
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Meta label="Status">
           <Badge variant={statusTone(simulation.status)}>

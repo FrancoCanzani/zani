@@ -92,9 +92,9 @@ Do not seed, insert, or copy data — real or fake — unless asked.
 
 Resource identifiers live in Wrangler configuration (`apps/web/wrangler.jsonc`). Do not hardcode Cloudflare IDs throughout application code.
 
-Use bindings (`env.DB`, `env.EMAIL`) rather than the Cloudflare REST API.
+Use bindings (`env.DB`, `env.EMAIL`, `env.BROWSER`, `env.RECORDINGS`) rather than the Cloudflare REST API.
 
-Do not provision KV, Analytics Engine, R2, Queues, or Durable Objects unless the current task requires them.
+Do not provision KV, Analytics Engine, Queues, or Durable Objects unless the current task requires them. Browser Run (`BROWSER`) powers Agent Playground browser modes and Live View.
 
 Do not set `send_email.remote` to `true` in local Wrangler config.
 

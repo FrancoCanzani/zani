@@ -6,6 +6,8 @@ export const createSimulationBodySchema = z.object({
   runs: z.number().int().min(1).max(20).default(1),
   speedMs: z.number().int().min(0).max(5_000).default(250),
   baseUrl: z.string().trim().url().max(2048).optional(),
+  writeKey: z.string().trim().min(8).max(256).optional(),
+  preferLocalRunner: z.boolean().optional(),
 })
 
 export const progressBodySchema = z.object({

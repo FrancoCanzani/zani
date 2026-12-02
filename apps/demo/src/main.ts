@@ -19,10 +19,17 @@ declare global {
   }
 }
 
-const writeKey = import.meta.env.VITE_ZANI_WRITE_KEY?.trim() || ""
+const queryKey =
+  typeof location !== "undefined"
+    ? new URLSearchParams(location.search).get("zani_key")?.trim() || ""
+    : ""
+const writeKey =
+  queryKey || import.meta.env.VITE_ZANI_WRITE_KEY?.trim() || ""
 const scriptUrl =
   import.meta.env.VITE_ZANI_SCRIPT_URL?.trim() ||
-  "http://localhost:5173/script.js"
+  (typeof location !== "undefined"
+    ? `${location.origin}/script.js`
+    : "http://localhost:5173/script.js")
 
 function track(
   name: string,

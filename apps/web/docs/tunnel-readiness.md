@@ -76,7 +76,8 @@ bun run demo   # http://localhost:5180
 
 ## Known testing caveats
 
-- Browser Playwright playground modes still need a local runner with network access to the tunnel API and the demo base URL.
+- Browser playground modes default to Cloudflare Browser Run + Live View against the embedded demo at `/__playground__/demo` on the tunnel origin. Site `domain` must match the tunnel hostname (not only `localhost`).
+- Optional local Playwright CLI still works when “Use local Playwright CLI” is checked.
 - Self-reported providers only persist when they match the known-provider registry or `simulated:*`.
 - “Simulate data” remains a Vite-dev helper and is hidden in production builds.
-- Site `domain` must match the browser Origin host for collect/replay ingest (e.g. `localhost` for the local demo).
+- Site `domain` must match the browser Origin host for collect/replay ingest (e.g. `localhost` locally, or the `*.trycloudflare.com` host on a quick tunnel).

@@ -704,12 +704,14 @@ export type PlaygroundSimulation = {
     expectedNotes?: string[]
     failedChecks?: number
     inspectPath?: string
+    liveViewUrl?: string
   } | null
   expected: PlaygroundScenario["expected"] | null
   actorType?: string | null
   actorProvider?: string | null
   pageviews?: number | null
   journeys?: number | null
+  liveViewUrl?: string | null
   startedAt: number | null
   completedAt: number | null
   createdAt: number
@@ -766,6 +768,8 @@ export async function startPlaygroundSimulation(
     runs: number
     speedMs: number
     baseUrl?: string
+    writeKey?: string
+    preferLocalRunner?: boolean
   }
 ) {
   const response = await api.workspaces[":slug"].sites[
@@ -781,7 +785,7 @@ export async function startPlaygroundSimulation(
     throw new Error("This site is revoked.")
   }
   if (response.status === 400) {
-    throw new Error("Unknown scenario.")
+    throw new Error("Could not start simulation (check scenario or write key).")
   }
   if (!response.ok) {
     throw new Error("Could not start simulation.")
