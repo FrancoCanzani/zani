@@ -12,8 +12,15 @@ function heatColor(weight: number): string {
 }
 
 function pageUrl(domain: string, path: string) {
-  const host = domain.replace(/^https?:\/\//, "").replace(/\/$/, "")
   const pathname = path.startsWith("/") ? path : `/${path}`
+  // Playground demo lives on the app origin, not the customer's site domain.
+  if (
+    pathname === "/__playground__/demo" ||
+    pathname.startsWith("/__playground__/demo/")
+  ) {
+    return `${window.location.origin}${pathname}`
+  }
+  const host = domain.replace(/^https?:\/\//, "").replace(/\/$/, "")
   return `https://${host}${pathname}`
 }
 
