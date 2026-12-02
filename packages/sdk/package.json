@@ -1,0 +1,37 @@
+{
+  "name": "@zani-analytics/sdk",
+  "version": "0.0.1",
+  "description": "Zani browser analytics SDK",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser-script": {
+      "types": "./dist/browser-script.d.ts",
+      "import": "./dist/browser-script.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "bun run build:esm && bun run build:iife && bun run build:browser-script && bun run build:types",
+    "build:esm": "bun build ./src/index.ts --outdir=dist --format=esm --target=browser --sourcemap=external",
+    "build:iife": "bun build ./src/auto.ts --outfile=dist/zani.js --format=iife --target=browser --minify",
+    "build:browser-script": "bun run ./scripts/emit-browser-script.ts",
+    "build:types": "tsc -p tsconfig.json --emitDeclarationOnly",
+    "check-types": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@zani-analytics/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~6"
+  }
+}

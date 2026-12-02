@@ -30,23 +30,30 @@ The only legal comment is a short `//` that explains a non-obvious **why**: a pl
 
 ## Tooling
 
-- Package manager: Bun. Prefer `bun` commands. Do not introduce npm/pnpm/yarn unless a tool requires it.
-- App: TanStack Router (file-based) + Hono on Cloudflare Workers.
-- UI: shadcn/ui in `src/frontend`.
-- Database: Drizzle + Cloudflare D1 in `src/backend/db`.
+- Package manager: Bun workspaces + Turborepo. Prefer `bun` commands. Do not introduce npm/pnpm/yarn unless a tool requires it.
+- Monorepo layout:
+  - `apps/web` — TanStack Router SPA + Hono Cloudflare Worker (single deployable; Vite Cloudflare plugin)
+  - `packages/sdk` — `@zani-analytics/sdk` browser SDK (IIFE + ESM)
+  - `packages/shared` — `@zani-analytics/shared` domain types only (no classification logic)
+  - `packages/config` — shared TypeScript config
+- UI: shadcn/ui in `apps/web/src/frontend`.
+- Database: Drizzle + Cloudflare D1 in `apps/web/src/backend/db`.
 - Email: Cloudflare Email binding `EMAIL`. In `ENVIRONMENT=development`, OTPs are logged to the console and mail is not sent.
 
-`bun run check-types` is the typecheck to run.
+`bun run check-types` is the typecheck to run (turbo across packages).
 
 HTTP API routes live under `/api/v1`. `run_worker_first` is true so the Worker handles API and auth before static assets. Create Better Auth with `createAuth(env)` per request — do not use a module-level singleton.
 
+Do not import backend actor classification into the browser SDK. The Worker remains authoritative for classification.
+
 ## Backend
 
-Hono on the Worker is native — no HTTP adapter. Keep these trees:
+Hono on the Worker is native — no HTTP adapter. Keep these trees under `apps/web/src/backend`:
 
 - `/api/v1/auth/*` — Better Auth `handler`, mounted on the Worker entry, not on the typed API
 - `/api/v1/*` — chained Hono app exported as `AppType` / `V1Api` for `hc`
 - SPA fallback — `ASSETS.fetch` from Worker `notFound` for non-API paths
+- `/script.js` — serves the built `@zani-analytics/sdk` IIFE (`browserScript`)
 
 Each resource lives in `backend/routes/v1/<resource>/{index,get,post,patch,delete}.ts` — verb files; don’t force-split tiny resources. Export `get` / `post` / `patch` / `remove` (`delete.ts` → `remove`). Mount with `.route("/", get)`. Helpers for that resource live in its `lib` folder. Auth, email, and other cross-cutting helpers stay in `backend/lib`. Do not mutate routers with `registerX(app)` helpers — that drops RPC inference.
 
@@ -56,20 +63,20 @@ The SPA talks to the versioned API through `hc<V1Api>` in `frontend/lib/api.ts`.
 
 ## Routing
 
-Never hand-edit `src/frontend/route-tree.gen.ts`. The TanStack Router Vite plugin regenerates it from `src/frontend/routes/` during `bun run dev` / build. Add or change route files only.
+Never hand-edit `apps/web/src/frontend/route-tree.gen.ts`. The TanStack Router Vite plugin regenerates it from `apps/web/src/frontend/routes/` during `bun run dev` / build. Add or change route files only.
 
-Keep the split in `src`:
+Keep the split in `apps/web/src`:
 
 - `frontend/` — TanStack Router app
 - `backend/` — Hono Worker
 
-Do not add a `shared/` package. Prefer small duplicated constants/schemas in each side over a cross-cutting module.
+Prefer `@zani-analytics/shared` for cross-cutting domain types. Do not move infrastructure or classification engines into shared packages.
 
 Route files export the route definition only (`loader`, `beforeLoad`, `validateSearch`, `component: ThePage`). Do not define components in route files. Page components live in `frontend/features` and read params with `getRouteApi`.
 
 ## Database
 
-Agents may edit `src/backend/db/schema.ts` only. Do not generate, edit, apply, or run migrations (`bun run db`, `bun run db:generate`, `bun run db:migrate:dev`, `wrangler d1 migrations apply`, drizzle-kit migrate/push) unless the user explicitly asks.
+Agents may edit `apps/web/src/backend/db/schema.ts` only. Do not generate, edit, apply, or run migrations (`bun run db`, `bun run db:generate`, `bun run db:migrate:dev`, `wrangler d1 migrations apply`, drizzle-kit migrate/push) unless the user explicitly asks.
 
 Never run remote DB commands (`wrangler d1 … --remote`) unless the user explicitly asks.
 
@@ -83,7 +90,7 @@ Do not seed, insert, or copy data — real or fake — unless asked.
 
 ## Cloudflare
 
-Resource identifiers live in Wrangler configuration. Do not hardcode Cloudflare IDs throughout application code.
+Resource identifiers live in Wrangler configuration (`apps/web/wrangler.jsonc`). Do not hardcode Cloudflare IDs throughout application code.
 
 Use bindings (`env.DB`, `env.EMAIL`) rather than the Cloudflare REST API.
 

@@ -35,7 +35,7 @@ export default defineConfig({
       ),
     },
   },
-  build: {
-    outDir: "dist/client",
+  optimizeDeps: {
+    exclude: ["@zani-analytics/sdk"],
   },
 })
