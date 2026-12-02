@@ -46,16 +46,8 @@ Landing-page breakdown joins `analytics_session` on `event.session_id = analytic
 | Conversion rate | Conversions from eligible session kinds (`browser_human`, `browser_agent`, `server_task`) ÷ eligible journeys; `null` when eligible is 0. Total conversion counts still include every matching event name. Crawler / bot / `server_activity` are excluded from the rate numerator and denominator |
 | Actor / provider / landing / journey breakdowns | Grouped counts of matching conversion events |
 | Trends | Daily buckets of conversion counts in range |
-| Revenue attributed | Always unavailable (`null`) in this view |
 
 Previous-period comparisons reuse the equal-length window before the selected range. Percentage changes omit a value when the prior period is zero and current is positive.
-
-## Revenue attribution
-
-- Existing human Stripe attribution (identify → `visitor_identity` → `stripe_customer` → movements) is unchanged.
-- Agent/crawler revenue is not attributed here.
-- ChatGPT / AI referral as acquisition source never implies agent revenue.
-- Reliable agent journey → revenue would need identify/`userRef`/`email` on the same visitor as the converting journey before Stripe linking; that instrumentation is not assumed in Phase 5.
 
 ## Indexes
 

@@ -153,7 +153,6 @@ export type ActorsAnalytics = {
       averageDurationMs: number | null
       customEvents: number
       conversions: number | null
-      revenueAttributed: null
     }
     agent: {
       pageviews: number
@@ -162,7 +161,6 @@ export type ActorsAnalytics = {
       averageDurationMs: number | null
       customEvents: number
       conversions: number | null
-      revenueAttributed: null
     }
     crawler: {
       pageviews: number
@@ -171,7 +169,6 @@ export type ActorsAnalytics = {
       averageDurationMs: number | null
       customEvents: number
       conversions: number | null
-      revenueAttributed: null
     }
   }
   totals: {
@@ -230,7 +227,6 @@ export type ConversionsAnalytics = {
     bucket: number
     conversions: number
   }>
-  revenueAttributed: null
   limitations: string[]
 }
 

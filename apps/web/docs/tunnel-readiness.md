@@ -66,7 +66,7 @@ bun run demo   # http://localhost:5180
 ## Smoke after tunnel is up
 
 1. Open the tunnel URL → sign in (OTP in console when `ENVIRONMENT=development`).
-2. Workspace → site → Traffic, Actors, Attribution, Activity, Revenue.
+2. Workspace → site → Traffic, Actors, Activity.
 3. Replay list + player; Heatmaps page selection.
 4. Playground start (worker modes) and inspect simulation detail.
 5. Confirm another workspace/site cannot read recordings or heatmaps.
