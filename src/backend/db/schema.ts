@@ -167,6 +167,8 @@ export const event = sqliteTable(
     device: text("device").notNull().default(""),
     os: text("os").notNull().default(""),
     screen: text("screen").notNull().default(""),
+    actorType: text("actor_type").notNull().default("human"),
+    actorProvider: text("actor_provider").notNull().default(""),
     utmSource: text("utm_source").notNull().default(""),
     utmMedium: text("utm_medium").notNull().default(""),
     utmCampaign: text("utm_campaign").notNull().default(""),

@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test"
+
+import { classifyActor } from "./classify"
+
+describe("classifyActor", () => {
+  test("defaults to human without automation signals", () => {
+    const result = classifyActor({
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    })
+    expect(result.type).toBe("human")
+    expect(result.verified).toBe(false)
+    expect(result.method).toBe("unknown")
+  })
+
+  test("classifies GPTBot as openai crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2)",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("openai")
+    expect(result.method).toBe("user_agent")
+    expect(result.verified).toBe(false)
+    expect(result.confidence).toBeGreaterThan(0.8)
+    expect(result.evidence).toContain("signature:openai-gptbot")
+  })
+
+  test("classifies ChatGPT-User as openai agent, not crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ChatGPT-User/1.0)",
+    })
+    expect(result.type).toBe("agent")
+    expect(result.provider).toBe("openai")
+    expect(result.evidence).toContain("signature:openai-chatgpt-user")
+    expect(result.evidence).toContain("purpose:user_retrieval")
+  })
+
+  test("classifies OAI-SearchBot as search crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 (compatible; OAI-SearchBot/1.0)",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("openai")
+    expect(result.evidence).toContain("signature:openai-searchbot")
+  })
+
+  test("classifies ClaudeBot as anthropic crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 ClaudeBot/1.0",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("anthropic")
+  })
+
+  test("classifies Claude-User as anthropic agent", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 Claude-User/1.0",
+    })
+    expect(result.type).toBe("agent")
+    expect(result.provider).toBe("anthropic")
+  })
+
+  test("classifies Claude-SearchBot as anthropic crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 Claude-SearchBot/1.0",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("anthropic")
+  })
+
+  test("classifies PerplexityBot as perplexity crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 PerplexityBot/1.0",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("perplexity")
+  })
+
+  test("classifies curl as generic bot", () => {
+    const result = classifyActor({ userAgent: "curl/8.4.0" })
+    expect(result.type).toBe("bot")
+    expect(result.provider).toBeUndefined()
+    expect(result.evidence).toContain("generic_automation_ua")
+  })
+
+  test("empty user agent is bot, not human", () => {
+    const result = classifyActor({ userAgent: "" })
+    expect(result.type).toBe("bot")
+    expect(result.evidence).toContain("empty_user_agent")
+  })
+
+  test("self-reported identity is not verified", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0",
+      selfReported: { type: "agent", provider: "acme", claims: ["token"] },
+    })
+    expect(result.type).toBe("agent")
+    expect(result.method).toBe("self_reported")
+    expect(result.verified).toBe(false)
+    expect(result.provider).toBe("acme")
+  })
+
+  test("known crawler UA outranks self-reported human claim", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 GPTBot/1.0",
+      selfReported: { type: "human" },
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.method).toBe("user_agent")
+  })
+
+  test("verified result outranks user-agent", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 GPTBot/1.0",
+      verification: {
+        provider: "openai",
+        passed: true,
+        method: "reverse_dns",
+      },
+    })
+    expect(result.method).toBe("verified")
+    expect(result.verified).toBe(true)
+    expect(result.confidence).toBe(1)
+    expect(result.type).toBe("crawler")
+  })
+
+  test("does not treat headless chrome tooling as an AI agent", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 HeadlessChrome/120.0.0.0 Safari/537.36",
+    })
+    expect(result.type).toBe("bot")
+    expect(result.type).not.toBe("agent")
+  })
+})

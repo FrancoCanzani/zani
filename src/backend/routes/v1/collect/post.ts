@@ -7,7 +7,11 @@ import { createDb } from "../../../lib/db"
 import { newId, sha256Hex } from "../../../lib/utils"
 import type { AppEnv } from "../../../types"
 
-import { botBrowser, isBot } from "./lib/bot"
+import {
+  actorFieldsFromClassification,
+  classifyActor,
+  isHumanActor,
+} from "../../../lib/actor"
 import { notifyFirstPageview } from "./lib/first-pageview"
 import { clientIp, privacyIds } from "./lib/identity"
 import {
@@ -140,7 +144,8 @@ export const post = new Hono<AppEnv>().post(
 
     const eventId = newId()
     const props = normalizeProps(dims.name, body.props)
-    const browser = isBot(userAgent) ? botBrowser : dims.browser
+    const actor = classifyActor({ userAgent })
+    const actorFields = actorFieldsFromClassification(actor)
 
     await db.insert(event).values({
       id: eventId,
@@ -149,7 +154,7 @@ export const post = new Hono<AppEnv>().post(
       ...dims,
       visitorId,
       sessionId,
-      browser,
+      ...actorFields,
     })
 
     if (props.length > 0) {
@@ -165,7 +170,7 @@ export const post = new Hono<AppEnv>().post(
       )
     }
 
-    if (dims.name === "pageview" && browser !== botBrowser) {
+    if (dims.name === "pageview" && isHumanActor(actor.type)) {
       c.executionCtx.waitUntil(
         notifyFirstPageview(c.env, db, {
           site: matched,

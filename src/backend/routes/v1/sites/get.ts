@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator"
-import { and, asc, eq, gte, isNotNull, ne, notLike, sql } from "drizzle-orm"
+import { and, asc, eq, gte, isNotNull, notLike, sql } from "drizzle-orm"
 import { Hono } from "hono"
 
 import {
@@ -9,6 +9,7 @@ import {
   stripeCustomer,
   visitorIdentity,
 } from "../../../db/schema"
+import { humanTrafficCondition } from "../../../lib/actor"
 import { createDb } from "../../../lib/db"
 import { requireSession } from "../../../middleware/session"
 import { requireWorkspaceMember } from "../../../middleware/workspace"
@@ -155,7 +156,7 @@ export const get = new Hono<AppEnv>()
         and(
           eq(event.siteId, matched.id),
           gte(event.timestamp, Date.now() - onlineWindowMs),
-          ne(event.browser, "bot")
+          humanTrafficCondition()
         )
       )
 

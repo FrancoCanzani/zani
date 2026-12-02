@@ -2,6 +2,7 @@ import type { AnyColumn, SQL } from "drizzle-orm"
 import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm"
 
 import { event, eventProp } from "../../../../db/schema"
+import { humanTrafficCondition } from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import { sourceFor } from "../../../../lib/source"
 
@@ -15,7 +16,6 @@ import {
 const hourMs = 60 * 60 * 1000
 const dayMs = 24 * hourMs
 const maxRangeMs = 400 * dayMs
-const botBrowser = "bot"
 const pageviewName = "pageview"
 const pointLimit = 500
 const maxBuckets = 1500
@@ -148,7 +148,7 @@ export function trafficConditions(input: {
 }): SQL[] {
   const conditions: SQL[] = []
   if (!input.includeBots) {
-    conditions.push(ne(event.browser, botBrowser))
+    conditions.push(humanTrafficCondition())
   }
   if (input.eventFilter !== undefined) return conditions
   conditions.push(

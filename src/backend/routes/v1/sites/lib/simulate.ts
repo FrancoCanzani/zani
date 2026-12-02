@@ -332,7 +332,23 @@ export function buildSimulation(siteId: string, now = Date.now()) {
           : weighted(channels, random())
       const country = weighted(countries, random())
       const device = weighted(devices, random())
-      const bot = random() < 0.02
+      const automated = random() < 0.02
+      const actorRoll = automated ? random() : 0
+      const actorType = !automated
+        ? "human"
+        : actorRoll < 0.45
+          ? "bot"
+          : actorRoll < 0.8
+            ? "crawler"
+            : "agent"
+      const actorProvider =
+        actorType === "crawler"
+          ? pick(["openai", "anthropic", "perplexity", "google"], random())
+          : actorType === "agent"
+            ? pick(["openai", "anthropic"], random())
+            : actorType === "bot"
+              ? pick(["pingdom", "curl", ""], random())
+              : ""
       const visitorId = `${simVisitorPrefix}${index.toString(36)}`
       const sessionId = `sim_ses_${index.toString(36)}`
       const visitStart =
@@ -357,10 +373,12 @@ export function buildSimulation(siteId: string, now = Date.now()) {
           : "",
         country: country.code,
         city: pick(country.cities, random()),
-        browser: bot ? "bot" : pick(device.browsers, random()),
+        browser: pick(device.browsers, random()),
         device: device.device,
         os: pick(device.systems, random()),
         screen: pick(device.screens, random()),
+        actorType,
+        actorProvider,
         utmSource: channel.utmSource,
         utmMedium: channel.utmMedium,
         utmCampaign: channel.utmCampaign,
@@ -377,7 +395,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         })
         at += 20_000 + Math.round(random() * 100_000)
       }
-      if (bot) continue
+      if (automated) continue
 
       const sawPricing = pages.includes("/pricing")
       if (random() > channel.signupRate * (sawPricing ? 2.4 : 0.8)) continue

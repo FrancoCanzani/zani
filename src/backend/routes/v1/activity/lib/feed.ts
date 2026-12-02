@@ -7,6 +7,7 @@ import {
   stripeCustomer,
   visitorIdentity,
 } from "../../../../db/schema"
+import { humanTrafficCondition } from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import type { MovementKind } from "../../../../lib/revenue"
 import { sourceFor } from "../../../../lib/source"
@@ -71,7 +72,7 @@ async function loadTraffic(
     lt(event.timestamp, range.end),
     ...filterConditions(query),
   ]
-  if (query.bots !== "1") conditions.push(ne(event.browser, "bot"))
+  if (query.bots !== "1") conditions.push(humanTrafficCondition())
   // The signup row already represents identify, so the raw event would show twice.
   if (query.event === undefined) conditions.push(ne(event.name, "identify"))
   if (query.source) {
