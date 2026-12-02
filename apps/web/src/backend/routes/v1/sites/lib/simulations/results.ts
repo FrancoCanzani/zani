@@ -1,55 +1,96 @@
 import { and, count, countDistinct, eq, sql } from "drizzle-orm"
-
+import type { SimulationCheck, SimulationDiagnostic } from "@zani-analytics/playground"
 import { scenarioById } from "@zani-analytics/playground"
 
-import { analyticsSession, event } from "../../../../../db/schema"
+import { event, siteConversion } from "../../../../../db/schema"
 import type { Database } from "../../../../../lib/db"
+
+function providerMatches(actual: string, expected: string) {
+  const left = actual.trim().toLowerCase()
+  const right = expected.trim().toLowerCase()
+  if (!right) return true
+  return left === right || left.endsWith(`:${right}`) || left.includes(right)
+}
 
 export async function buildSimulationResult(
   db: Database,
   siteId: string,
   simulationId: string,
   scenarioId: string,
-  errors: string[]
+  errors: string[],
+  diagnostics: SimulationDiagnostic[] = []
 ) {
   const scenario = scenarioById(scenarioId)
-  const [[totals], [pageviews], [journeys], paths] = await Promise.all([
-    db
-      .select({ events: count() })
-      .from(event)
-      .where(and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))),
-    db
-      .select({ pageviews: count() })
-      .from(event)
-      .where(
-        and(
-          eq(event.siteId, siteId),
-          eq(event.simulationId, simulationId),
-          eq(event.name, "pageview")
-        )
-      ),
-    db
-      .select({
-        journeys: countDistinct(
-          sql`case when ${analyticsSession.journeyId} != '' then ${analyticsSession.journeyId} else ${analyticsSession.id} end`
+  const [[totals], [pageviews], [journeys], paths, eventNameRows, actorRows] =
+    await Promise.all([
+      db
+        .select({ events: count() })
+        .from(event)
+        .where(
+          and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))
         ),
-      })
-      .from(analyticsSession)
-      .where(
-        and(
-          eq(analyticsSession.siteId, siteId),
-          eq(analyticsSession.simulationId, simulationId)
+      db
+        .select({ pageviews: count() })
+        .from(event)
+        .where(
+          and(
+            eq(event.siteId, siteId),
+            eq(event.simulationId, simulationId),
+            eq(event.name, "pageview")
+          )
+        ),
+      db
+        .select({
+          journeys: countDistinct(
+            sql`case when ${event.journeyId} != '' then ${event.journeyId} else ${event.sessionId} end`
+          ),
+        })
+        .from(event)
+        .where(
+          and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))
+        ),
+      db
+        .selectDistinct({ path: event.path })
+        .from(event)
+        .where(
+          and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))
+        ),
+      db
+        .selectDistinct({ name: event.name })
+        .from(event)
+        .where(
+          and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))
+        ),
+      db
+        .select({
+          actorType: event.actorType,
+          actorProvider: event.actorProvider,
+          events: count(),
+        })
+        .from(event)
+        .where(
+          and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))
         )
-      ),
-    db
-      .selectDistinct({ path: event.path })
-      .from(event)
-      .where(and(eq(event.siteId, siteId), eq(event.simulationId, simulationId))),
-  ])
+        .groupBy(event.actorType, event.actorProvider),
+    ])
 
   const conversionEvent = scenario?.expected.conversionEvent
+  const conversionRequired = scenario?.expected.conversionRequired === true
   let conversions = 0
+  let conversionDefined = false
   if (conversionEvent) {
+    const [definition] = await db
+      .select({ id: siteConversion.id })
+      .from(siteConversion)
+      .where(
+        and(
+          eq(siteConversion.siteId, siteId),
+          eq(siteConversion.eventName, conversionEvent)
+        )
+      )
+      .limit(1)
+    conversionDefined = Boolean(definition)
+
     const [row] = await db
       .select({ conversions: count() })
       .from(event)
@@ -67,39 +108,125 @@ export async function buildSimulationResult(
   const pageviewCount = Number(pageviews?.pageviews ?? 0)
   const journeyCount = Number(journeys?.journeys ?? 0)
   const pagesVisited = paths.map((row) => row.path)
+  const observedNames = new Set(eventNameRows.map((row) => row.name))
+  const dominantActor = actorRows.sort(
+    (left, right) => Number(right.events) - Number(left.events)
+  )[0]
 
-  const checks: Array<{ name: string; expected: string; actual: string; ok: boolean }> =
-    []
+  const checks: SimulationCheck[] = []
   if (scenario?.expected.minEvents !== undefined) {
+    const ok = eventsGenerated >= scenario.expected.minEvents
     checks.push({
       name: "minEvents",
       expected: `>= ${scenario.expected.minEvents}`,
       actual: String(eventsGenerated),
-      ok: eventsGenerated >= scenario.expected.minEvents,
+      verdict: ok ? "passed" : "failed",
     })
   }
   if (scenario?.expected.minPageviews !== undefined) {
+    const ok = pageviewCount >= scenario.expected.minPageviews
     checks.push({
       name: "minPageviews",
       expected: `>= ${scenario.expected.minPageviews}`,
       actual: String(pageviewCount),
-      ok: pageviewCount >= scenario.expected.minPageviews,
+      verdict: ok ? "passed" : "failed",
     })
   }
   if (scenario?.expected.hasJourney) {
+    const ok = journeyCount >= 1
     checks.push({
       name: "hasJourney",
       expected: ">= 1",
       actual: String(journeyCount),
-      ok: journeyCount >= 1,
+      verdict: ok ? "passed" : "failed",
+    })
+  }
+  if (scenario?.expected.journeyCount !== undefined) {
+    const ok = journeyCount === scenario.expected.journeyCount
+    checks.push({
+      name: "journeyCount",
+      expected: String(scenario.expected.journeyCount),
+      actual: String(journeyCount),
+      verdict: ok ? "passed" : "failed",
+    })
+  }
+  if (scenario?.expected.eventNames?.length) {
+    const missing = scenario.expected.eventNames.filter(
+      (name) => !observedNames.has(name)
+    )
+    checks.push({
+      name: "eventNames",
+      expected: scenario.expected.eventNames.join(", "),
+      actual:
+        missing.length === 0
+          ? "all present"
+          : `missing: ${missing.join(", ")}`,
+      verdict: missing.length === 0 ? "passed" : "failed",
+    })
+  }
+  if (scenario?.expected.actorType) {
+    const actual = dominantActor?.actorType ?? ""
+    checks.push({
+      name: "actorType",
+      expected: scenario.expected.actorType,
+      actual: actual || "none",
+      verdict: actual === scenario.expected.actorType ? "passed" : "failed",
+    })
+  }
+  if (scenario?.expected.actorProvider) {
+    const actual = dominantActor?.actorProvider ?? ""
+    checks.push({
+      name: "actorProvider",
+      expected: scenario.expected.actorProvider,
+      actual: actual || "none",
+      verdict: providerMatches(actual, scenario.expected.actorProvider)
+        ? "passed"
+        : "failed",
     })
   }
   if (conversionEvent) {
-    checks.push({
-      name: "conversionEvent",
-      expected: conversionEvent,
-      actual: String(conversions),
-      ok: conversions >= 1,
+    if (!conversionDefined && !conversionRequired) {
+      checks.push({
+        name: "conversionEvent",
+        expected: conversionEvent,
+        actual: "conversion definition not configured",
+        verdict: "not_applicable",
+      })
+    } else if (!conversionDefined && conversionRequired) {
+      checks.push({
+        name: "conversionEvent",
+        expected: conversionEvent,
+        actual: "conversion definition missing",
+        verdict: "failed",
+      })
+    } else {
+      checks.push({
+        name: "conversionEvent",
+        expected: `>= 1 ${conversionEvent}`,
+        actual: String(conversions),
+        verdict: conversions >= 1 ? "passed" : "failed",
+      })
+    }
+  }
+
+  const failedChecks = checks.filter((row) => row.verdict === "failed").length
+  const aggregationDiagnostics: SimulationDiagnostic[] = []
+  if (eventsGenerated === 0 && scenario?.actions.length) {
+    aggregationDiagnostics.push({
+      stage: "event_collection",
+      level: "error",
+      message: "No events stored for this simulation id",
+      at: Date.now(),
+    })
+  }
+  if (
+    scenario?.expected.eventNames?.some((name) => !observedNames.has(name))
+  ) {
+    aggregationDiagnostics.push({
+      stage: "aggregation",
+      level: "warning",
+      message: "One or more expected event names are missing from stored events",
+      at: Date.now(),
     })
   }
 
@@ -109,9 +236,14 @@ export async function buildSimulationResult(
     journeys: journeyCount,
     pagesVisited,
     conversions,
+    actorType: dominantActor?.actorType ?? "",
+    actorProvider: dominantActor?.actorProvider ?? "",
+    eventNames: [...observedNames],
     errors,
+    diagnostics: [...diagnostics, ...aggregationDiagnostics],
     checks,
     expectedNotes: scenario?.expected.notes ?? [],
+    failedChecks,
     inspectPath: `activity?simulation_id=${encodeURIComponent(simulationId)}&simulated=true`,
   }
 }

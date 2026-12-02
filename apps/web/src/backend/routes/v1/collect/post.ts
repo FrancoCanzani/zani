@@ -23,6 +23,7 @@ import {
   normalizeProps,
 } from "./lib/normalize"
 import { originAllowed, originHost } from "./lib/origin"
+import { resolveAcceptedSimulationId } from "./lib/resolve-simulation"
 import { collectBodySchema } from "./lib/schema"
 import { sessionize } from "./lib/sessionize"
 import { touchAnalyticsSession } from "./lib/touch-session"
@@ -196,7 +197,11 @@ export const post = new Hono<AppEnv>().post(
       mergedProps.push(prop)
     }
 
-    const simulationId = body.simulationId?.trim() || ""
+    const simulationId = await resolveAcceptedSimulationId(
+      db,
+      matched.id,
+      body.simulationId
+    )
 
     await db.insert(event).values({
       id: eventId,

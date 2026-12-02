@@ -1,4 +1,4 @@
-import { simulationModes } from "@zani-analytics/playground"
+import { diagnosticStages, simulationModes } from "@zani-analytics/playground"
 import { z } from "zod"
 
 export const createSimulationBodySchema = z.object({
@@ -14,7 +14,20 @@ export const progressBodySchema = z.object({
   pagesVisited: z.array(z.string().max(2048)).max(200).optional(),
   eventsGenerated: z.number().int().min(0).optional(),
   errors: z.array(z.string().max(1024)).max(50).optional(),
+  diagnostics: z
+    .array(
+      z.object({
+        stage: z.enum(diagnosticStages),
+        level: z.enum(["error", "warning", "info"]),
+        message: z.string().trim().max(1024),
+        at: z.number().int().positive().optional(),
+      })
+    )
+    .max(100)
+    .optional(),
   result: z.record(z.string(), z.unknown()).optional(),
 })
+
+export const runnerTokenTtlMs = 2 * 60 * 60 * 1000
 
 export { simulationModes }

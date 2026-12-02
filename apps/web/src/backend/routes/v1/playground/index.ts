@@ -13,37 +13,65 @@ import { buildSimulationResult } from "../sites/lib/simulations/results"
 import { progressBodySchema } from "../sites/lib/simulations/schema"
 import { serializeSimulation } from "../sites/lib/simulations/serialize"
 
+async function authorizeRunner(c: {
+  env: Env
+  req: {
+    header: (name: string) => string | undefined
+    param: (name: string) => string
+  }
+}) {
+  if (!playgroundEnabled(c.env)) {
+    return { error: { status: 404 as const, body: { error: "not_found" as const } } }
+  }
+  const token = c.req.header("x-runner-token")?.trim()
+  if (!token) {
+    return {
+      error: { status: 401 as const, body: { error: "unauthorized" as const } },
+    }
+  }
+
+  const db = createDb(c.env)
+  const [row] = await db
+    .select()
+    .from(siteSimulation)
+    .where(eq(siteSimulation.id, c.req.param("simulationId")))
+    .limit(1)
+  if (!row?.runnerTokenHash) {
+    return { error: { status: 404 as const, body: { error: "not_found" as const } } }
+  }
+  if ((await sha256Hex(token)) !== row.runnerTokenHash) {
+    return {
+      error: { status: 401 as const, body: { error: "unauthorized" as const } },
+    }
+  }
+  if (row.runnerExpiresAt !== null && row.runnerExpiresAt < Date.now()) {
+    return {
+      error: { status: 401 as const, body: { error: "expired" as const } },
+    }
+  }
+
+  const [matched] = await db
+    .select()
+    .from(site)
+    .where(eq(site.id, row.siteId))
+    .limit(1)
+  if (!matched) {
+    return { error: { status: 404 as const, body: { error: "not_found" as const } } }
+  }
+
+  return { db, row, matched }
+}
+
 export const playground = new Hono<AppEnv>()
   .get("/simulations/:simulationId/runner", async (c) => {
-    if (!playgroundEnabled(c.env)) {
-      return c.json({ error: "not_found" as const }, 404)
+    const auth = await authorizeRunner(c)
+    if ("error" in auth && auth.error) {
+      return c.json(auth.error.body, auth.error.status)
     }
-
-    const token = c.req.header("x-runner-token")?.trim()
-    if (!token) {
-      return c.json({ error: "unauthorized" as const }, 401)
-    }
-
-    const db = createDb(c.env)
-    const [row] = await db
-      .select()
-      .from(siteSimulation)
-      .where(eq(siteSimulation.id, c.req.param("simulationId")))
-      .limit(1)
-    if (!row?.runnerTokenHash) {
-      return c.json({ error: "not_found" as const }, 404)
-    }
-    if ((await sha256Hex(token)) !== row.runnerTokenHash) {
-      return c.json({ error: "unauthorized" as const }, 401)
-    }
-
-    const [matched] = await db
-      .select()
-      .from(site)
-      .where(eq(site.id, row.siteId))
-      .limit(1)
-    if (!matched) {
-      return c.json({ error: "not_found" as const }, 404)
+    const { db, row, matched } = auth as {
+      db: ReturnType<typeof createDb>
+      row: typeof siteSimulation.$inferSelect
+      matched: typeof site.$inferSelect
     }
 
     const scenario = scenarioById(row.scenarioId)
@@ -51,23 +79,34 @@ export const playground = new Hono<AppEnv>()
       return c.json({ error: "unknown_scenario" as const }, 400)
     }
 
-    if (row.status === "queued") {
-      await db
-        .update(siteSimulation)
-        .set({
-          status: "running",
-          startedAt: Date.now(),
-          currentAction: "runner_claimed",
-        })
-        .where(eq(siteSimulation.id, row.id))
-      row.status = "running"
-      row.currentAction = "runner_claimed"
-      row.startedAt = Date.now()
+    if (row.status === "stopped" || row.status === "completed" || row.status === "failed") {
+      return c.json({ error: "already_finished" as const }, 409)
     }
+
+    if (row.runnerClaimedAt !== null) {
+      // Claim is single-use; progress updates continue with the same token.
+      return c.json({ error: "already_claimed" as const }, 409)
+    }
+
+    const now = Date.now()
+    await db
+      .update(siteSimulation)
+      .set({
+        status: "running",
+        startedAt: row.startedAt ?? now,
+        runnerClaimedAt: now,
+        currentAction: "runner_claimed",
+      })
+      .where(eq(siteSimulation.id, row.id))
+
+    row.status = "running"
+    row.startedAt = row.startedAt ?? now
+    row.runnerClaimedAt = now
+    row.currentAction = "runner_claimed"
 
     return c.json(
       {
-        simulation: serializeSimulation(row),
+        simulation: serializeSimulation(row, { siteDomain: matched.domain }),
         scenario,
         site: {
           id: matched.id,
@@ -81,27 +120,15 @@ export const playground = new Hono<AppEnv>()
     "/simulations/:simulationId/progress",
     zValidator("json", progressBodySchema),
     async (c) => {
-      if (!playgroundEnabled(c.env)) {
-        return c.json({ error: "not_found" as const }, 404)
+      const auth = await authorizeRunner(c)
+      if ("error" in auth && auth.error) {
+        return c.json(auth.error.body, auth.error.status)
+      }
+      const { db, row } = auth as {
+        db: ReturnType<typeof createDb>
+        row: typeof siteSimulation.$inferSelect
       }
 
-      const token = c.req.header("x-runner-token")?.trim()
-      if (!token) {
-        return c.json({ error: "unauthorized" as const }, 401)
-      }
-
-      const db = createDb(c.env)
-      const [row] = await db
-        .select()
-        .from(siteSimulation)
-        .where(eq(siteSimulation.id, c.req.param("simulationId")))
-        .limit(1)
-      if (!row?.runnerTokenHash) {
-        return c.json({ error: "not_found" as const }, 404)
-      }
-      if ((await sha256Hex(token)) !== row.runnerTokenHash) {
-        return c.json({ error: "unauthorized" as const }, 401)
-      }
       if (row.status === "stopped") {
         return c.json(
           { simulation: serializeSimulation(row), stopped: true },
@@ -113,20 +140,21 @@ export const playground = new Hono<AppEnv>()
       const nextStatus = body.status ?? row.status
       let resultJson = row.resultJson
       const errors = body.errors ?? JSON.parse(row.errorsJson || "[]")
+      const diagnostics =
+        body.diagnostics ?? JSON.parse(row.diagnosticsJson || "[]")
+      const terminal =
+        nextStatus === "completed" ||
+        nextStatus === "failed" ||
+        nextStatus === "stopped"
 
-      if (
-        (nextStatus === "completed" ||
-          nextStatus === "failed" ||
-          nextStatus === "stopped") &&
-        !body.result &&
-        !resultJson
-      ) {
+      if (terminal && !body.result && !resultJson) {
         const result = await buildSimulationResult(
           db,
           row.siteId,
           row.id,
           row.scenarioId,
-          Array.isArray(errors) ? errors.map(String) : []
+          Array.isArray(errors) ? errors.map(String) : [],
+          Array.isArray(diagnostics) ? diagnostics : []
         )
         resultJson = JSON.stringify(result)
       }
@@ -146,14 +174,13 @@ export const playground = new Hono<AppEnv>()
           errorsJson: body.errors
             ? JSON.stringify(body.errors)
             : row.errorsJson,
+          diagnosticsJson: body.diagnostics
+            ? JSON.stringify(body.diagnostics)
+            : row.diagnosticsJson,
           resultJson: body.result ? JSON.stringify(body.result) : resultJson,
-          completedAt:
-            nextStatus === "completed" ||
-            nextStatus === "failed" ||
-            nextStatus === "stopped"
-              ? Date.now()
-              : row.completedAt,
+          completedAt: terminal ? Date.now() : row.completedAt,
           startedAt: row.startedAt ?? Date.now(),
+          runnerTokenHash: terminal ? null : row.runnerTokenHash,
         })
         .where(eq(siteSimulation.id, row.id))
 

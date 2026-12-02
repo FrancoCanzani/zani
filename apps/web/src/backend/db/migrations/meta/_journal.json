@@ -43,6 +43,13 @@
       "when": 1796214000000,
       "tag": "0005_site_simulations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796217000000,
+      "tag": "0006_simulation_observability",
+      "breakpoints": true
     }
   ]
 }

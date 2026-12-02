@@ -15,6 +15,7 @@ import {
   normalizePath,
   normalizeProps,
 } from "./normalize"
+import { resolveAcceptedSimulationId } from "./resolve-simulation"
 import type { ServerCollectBody } from "./server-schema"
 import { sessionize } from "./sessionize"
 import { touchAnalyticsSession } from "./touch-session"
@@ -167,7 +168,11 @@ export async function ingestServerEvent(
     props.push(prop)
   }
 
-  const simulationId = body.simulationId?.trim() || ""
+  const simulationId = await resolveAcceptedSimulationId(
+    db,
+    matched.id,
+    body.simulationId
+  )
 
   await db.insert(event).values({
     id: eventId,

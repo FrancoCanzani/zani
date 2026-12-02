@@ -1,4 +1,5 @@
 import { scenarioById } from "@zani-analytics/playground"
+import type { SimulationDiagnostic } from "@zani-analytics/playground"
 
 import type { siteSimulation } from "../../../../../db/schema"
 
@@ -27,29 +28,63 @@ function parseJsonObject(value: string): Record<string, unknown> | null {
   }
 }
 
-export function serializeSimulation(row: Row, options?: { runnerToken?: string }) {
+function parseDiagnostics(value: string): SimulationDiagnostic[] {
+  try {
+    const parsed = JSON.parse(value || "[]") as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((row): row is SimulationDiagnostic => {
+      if (!row || typeof row !== "object") return false
+      const item = row as Record<string, unknown>
+      return (
+        typeof item.stage === "string" &&
+        typeof item.level === "string" &&
+        typeof item.message === "string"
+      )
+    })
+  } catch {
+    return []
+  }
+}
+
+export function serializeSimulation(
+  row: Row,
+  options?: { runnerToken?: string; siteDomain?: string }
+) {
   const scenario = scenarioById(row.scenarioId)
+  const result = parseJsonObject(row.resultJson)
   return {
     id: row.id,
     siteId: row.siteId,
+    siteDomain: options?.siteDomain,
     mode: row.mode,
     scenarioId: row.scenarioId,
     scenarioName: scenario?.name ?? row.scenarioId,
     scenarioDescription: scenario?.description ?? "",
     runs: row.runs,
     speedMs: row.speedMs,
+    baseUrl: row.baseUrl,
     status: row.status,
     currentAction: row.currentAction,
     pagesVisited: parseJsonArray(row.pagesVisited),
     eventsGenerated: row.eventsGenerated,
     errors: parseJsonArray(row.errorsJson),
-    result: parseJsonObject(row.resultJson),
+    diagnostics: parseDiagnostics(row.diagnosticsJson),
+    result,
     expected: scenario?.expected ?? null,
+    actorType:
+      typeof result?.actorType === "string" ? result.actorType : null,
+    actorProvider:
+      typeof result?.actorProvider === "string" ? result.actorProvider : null,
+    pageviews:
+      typeof result?.pageviews === "number" ? result.pageviews : null,
+    journeys: typeof result?.journeys === "number" ? result.journeys : null,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
     needsRunner: row.mode === "human" || row.mode === "browser_agent",
     runnerToken: options?.runnerToken,
+    runnerClaimed: row.runnerClaimedAt !== null,
+    runnerExpiresAt: row.runnerExpiresAt,
   }
 }
 

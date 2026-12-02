@@ -11,6 +11,7 @@ import {
   eventRangeWhere,
   sessionRangeWhere,
   systemEventNames,
+  type SimulationScope,
 } from "./range"
 import { asNumber, type StatsRange } from "./stats"
 
@@ -147,7 +148,8 @@ export async function listConversionDefinitions(
 async function loadEligibleJourneyCounts(
   db: Database,
   siteId: string,
-  range: StatsRange
+  range: StatsRange,
+  scope: SimulationScope = {}
 ) {
   return db
     .select({
@@ -157,7 +159,7 @@ async function loadEligibleJourneyCounts(
     .from(analyticsSession)
     .where(
       and(
-        sessionRangeWhere(siteId, range),
+        sessionRangeWhere(siteId, range, scope),
         inArray(analyticsSession.sessionKind, [...eligibleSessionKinds])
       )
     )
@@ -168,7 +170,8 @@ export async function loadConversionsAnalytics(
   db: Database,
   siteId: string,
   range: StatsRange,
-  previous: StatsRange
+  previous: StatsRange,
+  scope: SimulationScope = {}
 ): Promise<ConversionsAnalytics> {
   const definitions = await listConversionDefinitions(db, siteId)
   const limitations = [
@@ -198,7 +201,7 @@ export async function loadConversionsAnalytics(
 
   const names = definitions.map((row) => row.eventName)
   const conversionWhere = (rangeValue: StatsRange) =>
-    and(eventRangeWhere(siteId, rangeValue), inArray(event.name, names))
+    and(eventRangeWhere(siteId, rangeValue, scope), inArray(event.name, names))
   const rateWhere = (rangeValue: StatsRange) =>
     and(conversionWhere(rangeValue), isEligibleConversionKind())
 
@@ -239,8 +242,8 @@ export async function loadConversionsAnalytics(
       })
       .from(event)
       .where(rateWhere(previous)),
-    loadEligibleJourneyCounts(db, siteId, range),
-    loadEligibleJourneyCounts(db, siteId, previous),
+    loadEligibleJourneyCounts(db, siteId, range, scope),
+    loadEligibleJourneyCounts(db, siteId, previous, scope),
     db
       .select({
         actorType: event.actorType,

@@ -17,6 +17,29 @@ export const simulationStatuses = [
 
 export type SimulationStatus = (typeof simulationStatuses)[number]
 
+export const diagnosticStages = [
+  "scenario_execution",
+  "browser_navigation",
+  "browser_interaction",
+  "sdk_initialization",
+  "event_collection",
+  "authentication",
+  "actor_classification",
+  "sessionization",
+  "aggregation",
+] as const
+
+export type DiagnosticStage = (typeof diagnosticStages)[number]
+
+export const checkVerdicts = [
+  "passed",
+  "failed",
+  "warning",
+  "not_applicable",
+] as const
+
+export type CheckVerdict = (typeof checkVerdicts)[number]
+
 export type ScenarioAction =
   | { type: "goto"; path: string; note?: string }
   | { type: "click"; selector: string; note?: string }
@@ -40,6 +63,19 @@ export type ScenarioAction =
   | { type: "expect_status"; status: number; note?: string }
   | { type: "abandon"; note?: string }
 
+export type ScenarioExpected = {
+  minEvents?: number
+  minPageviews?: number
+  hasJourney?: boolean
+  journeyCount?: number
+  eventNames?: string[]
+  actorType?: "human" | "agent" | "crawler" | "bot" | "unknown"
+  actorProvider?: string
+  conversionEvent?: string
+  conversionRequired?: boolean
+  notes: string[]
+}
+
 export type ScenarioDefinition = {
   id: string
   name: string
@@ -47,11 +83,19 @@ export type ScenarioDefinition = {
   mode: SimulationMode
   initialPath: string
   actions: ScenarioAction[]
-  expected: {
-    minEvents?: number
-    minPageviews?: number
-    hasJourney?: boolean
-    conversionEvent?: string
-    notes: string[]
-  }
+  expected: ScenarioExpected
+}
+
+export type SimulationDiagnostic = {
+  stage: DiagnosticStage
+  level: "error" | "warning" | "info"
+  message: string
+  at?: number
+}
+
+export type SimulationCheck = {
+  name: string
+  expected: string
+  actual: string
+  verdict: CheckVerdict
 }

@@ -11,27 +11,24 @@ import type { AppEnv } from "../../../../types"
 import { workspaceFromContext } from "../../workspaces/lib/context"
 import { loadSite } from "../lib/load"
 import { rejectUnlessPlayground } from "../lib/simulations/dev-only"
+import { buildSimulationResult } from "../lib/simulations/results"
 import {
   serializeScenario,
   serializeSimulation,
 } from "../lib/simulations/serialize"
+import { loadSimulationTimeline } from "../lib/simulations/timeline"
 
 export const get = new Hono<AppEnv>()
-  .get(
-    "/scenarios",
-    requireSession,
-    requireWorkspaceMember,
-    async (c) => {
-      const denied = rejectUnlessPlayground(c)
-      if (denied) return denied
-      return c.json(
-        {
-          scenarios: scenarios.map(serializeScenario),
-        },
-        200
-      )
-    }
-  )
+  .get("/scenarios", requireSession, requireWorkspaceMember, async (c) => {
+    const denied = rejectUnlessPlayground(c)
+    if (denied) return denied
+    return c.json(
+      {
+        scenarios: scenarios.map(serializeScenario),
+      },
+      200
+    )
+  })
   .get("/", requireSession, requireWorkspaceMember, async (c) => {
     const denied = rejectUnlessPlayground(c)
     if (denied) return denied
@@ -56,7 +53,9 @@ export const get = new Hono<AppEnv>()
 
     return c.json(
       {
-        simulations: rows.map((row) => serializeSimulation(row)),
+        simulations: rows.map((row) =>
+          serializeSimulation(row, { siteDomain: matched.domain })
+        ),
       },
       200
     )
@@ -90,5 +89,49 @@ export const get = new Hono<AppEnv>()
       return c.json({ error: "not_found" as const }, 404)
     }
 
-    return c.json({ simulation: serializeSimulation(row) }, 200)
+    const timeline = await loadSimulationTimeline(db, matched.id, row.id)
+    let result = row.resultJson
+      ? serializeSimulation(row).result
+      : null
+    if (
+      !result &&
+      (row.status === "completed" ||
+        row.status === "failed" ||
+        row.status === "stopped")
+    ) {
+      const built = await buildSimulationResult(
+        db,
+        matched.id,
+        row.id,
+        row.scenarioId,
+        JSON.parse(row.errorsJson || "[]"),
+        JSON.parse(row.diagnosticsJson || "[]")
+      )
+      result = built
+      await db
+        .update(siteSimulation)
+        .set({
+          resultJson: JSON.stringify(built),
+          eventsGenerated: built.eventsGenerated,
+        })
+        .where(eq(siteSimulation.id, row.id))
+    }
+
+    const simulation = serializeSimulation(row, {
+      siteDomain: matched.domain,
+    })
+    if (result) simulation.result = result
+
+    return c.json(
+      {
+        simulation,
+        timeline,
+        site: {
+          id: matched.id,
+          name: matched.name,
+          domain: matched.domain,
+        },
+      },
+      200
+    )
   })

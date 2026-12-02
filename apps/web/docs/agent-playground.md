@@ -69,8 +69,13 @@ Defined in `packages/playground/src/scenarios.ts`:
 - Crawler sims do not create permanent visitor identities beyond existing crawler sessionization.
 - Server credentials never go to the browser; Worker modes ingest internally.
 
-## Stop / inspect
+## Stop / inspect / rerun
 
-- **Stop** marks the row `stopped`; runners and Worker loops check status between actions.
-- **Inspect activity** opens Activity filtered to that `simulation_id`.
-- Result payloads include expected-vs-actual checks from the scenario definition.
+- **Stop** marks the row `stopped`, clears the runner token, and runners close the browser.
+- Runner tokens expire after 2 hours, are single-claim, and are cleared on terminal status.
+- Collect only accepts `simulationId` when it matches an active (`queued`/`running`) simulation for that site — spoofed ids are ignored.
+- **Detail** (`/$slug/$siteId/playground/$simulationId`) shows timeline, diagnostics by stage, and expected vs actual verdicts (`passed` / `failed` / `warning` / `not_applicable`).
+- **Inspect activity / actors** filters by `simulation_id` (default analytics still exclude simulated traffic).
+- **Rerun** creates a new simulation id with the same scenario settings; previous runs are preserved.
+- Task IDs for server scenarios include a simulation-id prefix so journeys/sessions are not reused across runs.
+- Journey counts for expected checks are derived from stored events for that `simulation_id`.

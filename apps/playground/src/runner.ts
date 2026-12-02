@@ -1,6 +1,7 @@
 import {
   type ScenarioAction,
   type ScenarioDefinition,
+  type SimulationDiagnostic,
   type SimulationMode,
 } from "@zani-analytics/playground"
 import { chromium, type Page } from "playwright"
@@ -23,6 +24,7 @@ type ProgressBody = {
   pagesVisited?: string[]
   eventsGenerated?: number
   errors?: string[]
+  diagnostics?: SimulationDiagnostic[]
 }
 
 function actionLabel(action: ScenarioAction) {
@@ -170,6 +172,13 @@ async function trackEvent(page: Page, name: string) {
   )
 }
 
+async function sdkPresent(page: Page) {
+  return page.evaluate(() => {
+    const api = (window as unknown as { zani?: unknown }).zani
+    return Boolean(api)
+  })
+}
+
 export async function runBrowserSimulation(input: {
   apiBase: string
   siteId: string
@@ -204,8 +213,10 @@ export async function runBrowserSimulation(input: {
     input.baseUrl?.replace(/\/$/, "") || `https://${claim.site.domain}`
   const pagesVisited: string[] = []
   const errors: string[] = []
+  const diagnostics: SimulationDiagnostic[] = []
   let eventsGenerated = 0
   let stopped = false
+  let collectRejected = 0
 
   const browser = await chromium.launch({ headless: !input.headed })
   const context = await browser.newContext({
@@ -226,6 +237,21 @@ export async function runBrowserSimulation(input: {
       eventsGenerated += 1
     }
   })
+  page.on("response", (response) => {
+    if (
+      response.url().includes("/api/v1/collect") &&
+      response.request().method() === "POST" &&
+      response.status() >= 400
+    ) {
+      collectRejected += 1
+      diagnostics.push({
+        stage: "event_collection",
+        level: "error",
+        message: `Collect rejected with HTTP ${response.status()}`,
+        at: Date.now(),
+      })
+    }
+  })
 
   try {
     for (let run = 1; run <= claim.simulation.runs; run += 1) {
@@ -241,10 +267,17 @@ export async function runBrowserSimulation(input: {
             pagesVisited,
             eventsGenerated,
             errors,
+            diagnostics,
           }
         )
         if (progress.stopped || progress.simulation.status === "stopped") {
           stopped = true
+          diagnostics.push({
+            stage: "scenario_execution",
+            level: "info",
+            message: "Stop requested; closing browser",
+            at: Date.now(),
+          })
           break
         }
 
@@ -254,6 +287,14 @@ export async function runBrowserSimulation(input: {
               const url = new URL(action.path, origin).toString()
               await page.goto(url, { waitUntil: "domcontentloaded" })
               pagesVisited.push(action.path)
+              if (!(await sdkPresent(page))) {
+                diagnostics.push({
+                  stage: "sdk_initialization",
+                  level: "warning",
+                  message: `Zani SDK not detected on ${action.path}`,
+                  at: Date.now(),
+                })
+              }
               if (claim.simulation.mode === "browser_agent") {
                 await identifyBrowserAgent(page, taskId)
               }
@@ -272,6 +313,14 @@ export async function runBrowserSimulation(input: {
               await page.waitForTimeout(action.ms)
               break
             case "track":
+              if (!(await sdkPresent(page))) {
+                diagnostics.push({
+                  stage: "sdk_initialization",
+                  level: "error",
+                  message: "Cannot track: SDK missing",
+                  at: Date.now(),
+                })
+              }
               await trackEvent(page, action.name)
               if (action.path) pagesVisited.push(action.path)
               break
@@ -283,11 +332,23 @@ export async function runBrowserSimulation(input: {
               break
             case "abandon":
               errors.push(action.note || "abandoned")
+              diagnostics.push({
+                stage: "scenario_execution",
+                level: "info",
+                message: action.note || "abandoned",
+                at: Date.now(),
+              })
               break
             case "server_event":
             case "http_get":
             case "expect_status":
               errors.push(`unsupported browser action: ${action.type}`)
+              diagnostics.push({
+                stage: "scenario_execution",
+                level: "error",
+                message: `unsupported browser action: ${action.type}`,
+                at: Date.now(),
+              })
               break
             default: {
               const exhaustive: never = action
@@ -295,11 +356,20 @@ export async function runBrowserSimulation(input: {
             }
           }
         } catch (error) {
-          errors.push(
+          const message =
             error instanceof Error
               ? `${actionLabel(action)}: ${error.message}`
               : `${actionLabel(action)} failed`
-          )
+          errors.push(message)
+          diagnostics.push({
+            stage:
+              action.type === "goto"
+                ? "browser_navigation"
+                : "browser_interaction",
+            level: "error",
+            message,
+            at: Date.now(),
+          })
         }
 
         if (claim.simulation.speedMs > 0) {
@@ -309,12 +379,30 @@ export async function runBrowserSimulation(input: {
       if (stopped) break
     }
 
+    if (eventsGenerated === 0) {
+      diagnostics.push({
+        stage: "event_collection",
+        level: "error",
+        message: "No collect requests observed from the browser",
+        at: Date.now(),
+      })
+    }
+    if (collectRejected > 0) {
+      diagnostics.push({
+        stage: "event_collection",
+        level: "warning",
+        message: `${collectRejected} collect response(s) were rejected`,
+        at: Date.now(),
+      })
+    }
+
     await report(input.apiBase, input.simulationId, input.token, {
       status: stopped ? "stopped" : errors.length > 0 ? "failed" : "completed",
       currentAction: stopped ? "stopped" : "completed",
       pagesVisited,
       eventsGenerated,
       errors,
+      diagnostics,
     })
     console.log(
       JSON.stringify(
@@ -328,13 +416,14 @@ export async function runBrowserSimulation(input: {
           pagesVisited,
           eventsGenerated,
           errors,
+          diagnostics,
         },
         null,
         2
       )
     )
   } finally {
-    await context.close()
-    await browser.close()
+    await context.close().catch(() => {})
+    await browser.close().catch(() => {})
   }
 }

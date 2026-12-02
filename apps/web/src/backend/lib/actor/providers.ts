@@ -22,8 +22,12 @@ export function sanitizeSelfReportedActor(input: {
   if (!type) return undefined
 
   const rawProvider = input.provider?.trim().toLowerCase() ?? ""
+  // Playground labels use simulated:* and must stay self-reported, never "known".
   const provider =
-    rawProvider && isKnownProvider(rawProvider) ? rawProvider : undefined
+    rawProvider &&
+    (isKnownProvider(rawProvider) || rawProvider.startsWith("simulated:"))
+      ? rawProvider.slice(0, 64)
+      : undefined
 
   const claims = (input.claims ?? [])
     .map((claim) => claim.trim().slice(0, 64))

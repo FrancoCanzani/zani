@@ -29,6 +29,8 @@ export const scenarios: ScenarioDefinition[] = [
     expected: {
       minPageviews: 3,
       hasJourney: true,
+      eventNames: ["pageview", "clicked_cta"],
+      actorType: "human",
       notes: ["Browser human session with multi-page journey"],
     },
   },
@@ -49,6 +51,8 @@ export const scenarios: ScenarioDefinition[] = [
     expected: {
       minPageviews: 5,
       hasJourney: true,
+      actorType: "agent",
+      actorProvider: "simulated:playground",
       notes: ["Self-reported browser agent via actor metadata"],
     },
   },
@@ -71,8 +75,11 @@ export const scenarios: ScenarioDefinition[] = [
     ],
     expected: {
       minEvents: 1,
+      eventNames: ["signup"],
       conversionEvent: "signup",
+      conversionRequired: false,
       hasJourney: true,
+      actorType: "agent",
       notes: ["Requires signup conversion definition for conversion analytics"],
     },
   },
@@ -89,6 +96,7 @@ export const scenarios: ScenarioDefinition[] = [
     ],
     expected: {
       minPageviews: 1,
+      actorType: "agent",
       notes: ["Journey ends after missing page"],
     },
   },
@@ -129,6 +137,10 @@ export const scenarios: ScenarioDefinition[] = [
     ],
     expected: {
       minPageviews: 3,
+      journeyCount: 1,
+      actorType: "crawler",
+      actorProvider: "openai",
+      eventNames: ["pageview"],
       notes: ["No JS execution; crawler_visit sessionization"],
     },
   },
@@ -169,6 +181,8 @@ export const scenarios: ScenarioDefinition[] = [
     ],
     expected: {
       minPageviews: 3,
+      actorType: "crawler",
+      actorProvider: "anthropic",
       notes: ["Repeated crawler hits under Anthropic UA"],
     },
   },
@@ -222,6 +236,11 @@ export const scenarios: ScenarioDefinition[] = [
     expected: {
       minEvents: 3,
       hasJourney: true,
+      eventNames: ["agent_identify", "step", "signup"],
+      actorType: "agent",
+      actorProvider: "simulated:openai",
+      conversionEvent: "signup",
+      conversionRequired: false,
       notes: ["Shared task_id → server_task journey"],
     },
   },
@@ -246,6 +265,9 @@ export const scenarios: ScenarioDefinition[] = [
     ],
     expected: {
       minEvents: 1,
+      eventNames: ["step"],
+      actorType: "agent",
+      actorProvider: "simulated:anthropic",
       notes: ["Incomplete server_task remains visible"],
     },
   },

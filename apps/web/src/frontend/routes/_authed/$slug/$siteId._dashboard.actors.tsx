@@ -12,9 +12,9 @@ export const Route = createFileRoute(
 )({
   loaderDeps: ({ search }) => statsSearch(search),
   loader: async ({ context, params, deps }) => {
-    const { range } = statsQueryFromSearch(deps)
+    const { range, filters } = statsQueryFromSearch(deps)
     await context.queryClient.query(
-      actorsAnalyticsQueryOptions(params.slug, params.siteId, range)
+      actorsAnalyticsQueryOptions(params.slug, params.siteId, range, filters)
     )
   },
   component: ActorsPage,

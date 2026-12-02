@@ -29,6 +29,7 @@ import { Route as AuthedSlugSiteIdDashboardActivityRouteImport } from './routes/
 import { Route as AuthedSlugSiteIdDashboardActorsRouteImport } from './routes/_authed/$slug/$siteId._dashboard.actors'
 import { Route as AuthedSlugSiteIdDashboardAttributionRouteImport } from './routes/_authed/$slug/$siteId._dashboard.attribution'
 import { Route as AuthedSlugSiteIdDashboardRevenueRouteImport } from './routes/_authed/$slug/$siteId._dashboard.revenue'
+import { Route as AuthedSlugSiteIdPlaygroundSimulationIdRouteImport } from './routes/_authed/$slug/$siteId.playground.$simulationId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,12 @@ const AuthedSlugSiteIdDashboardRevenueRoute =
     path: '/revenue',
     getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
+const AuthedSlugSiteIdPlaygroundSimulationIdRoute =
+  AuthedSlugSiteIdPlaygroundSimulationIdRouteImport.update({
+    id: '/$simulationId',
+    path: '/$simulationId',
+    getParentRoute: () => AuthedSlugSiteIdPlaygroundRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -149,12 +156,13 @@ export interface FileRoutesByFullPath {
   '/$slug/settings': typeof AuthedSlugSettingsRoute
   '/invites/$token': typeof AuthedInvitesTokenRoute
   '/$slug/': typeof AuthedSlugIndexRoute
-  '/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRoute
+  '/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRouteWithChildren
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
   '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
+  '/$slug/$siteId/playground/$simulationId': typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
   '/$slug/$siteId/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
 export interface FileRoutesByTo {
@@ -168,12 +176,13 @@ export interface FileRoutesByTo {
   '/$slug/settings': typeof AuthedSlugSettingsRoute
   '/invites/$token': typeof AuthedInvitesTokenRoute
   '/$slug': typeof AuthedSlugIndexRoute
-  '/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRoute
+  '/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRouteWithChildren
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
   '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
+  '/$slug/$siteId/playground/$simulationId': typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -190,12 +199,13 @@ export interface FileRoutesById {
   '/_authed/invites/$token': typeof AuthedInvitesTokenRoute
   '/_authed/$slug/': typeof AuthedSlugIndexRoute
   '/_authed/$slug/$siteId/_dashboard': typeof AuthedSlugSiteIdDashboardRouteWithChildren
-  '/_authed/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRoute
+  '/_authed/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRouteWithChildren
   '/_authed/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/_authed/$slug/$siteId/_dashboard/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/_authed/$slug/$siteId/_dashboard/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
   '/_authed/$slug/$siteId/_dashboard/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/_authed/$slug/$siteId/_dashboard/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
+  '/_authed/$slug/$siteId/playground/$simulationId': typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
   '/_authed/$slug/$siteId/_dashboard/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/$slug/$siteId/actors'
     | '/$slug/$siteId/attribution'
     | '/$slug/$siteId/revenue'
+    | '/$slug/$siteId/playground/$simulationId'
     | '/$slug/$siteId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/$slug/$siteId/actors'
     | '/$slug/$siteId/attribution'
     | '/$slug/$siteId/revenue'
+    | '/$slug/$siteId/playground/$simulationId'
   id:
     | '__root__'
     | '/'
@@ -258,6 +270,7 @@ export interface FileRouteTypes {
     | '/_authed/$slug/$siteId/_dashboard/actors'
     | '/_authed/$slug/$siteId/_dashboard/attribution'
     | '/_authed/$slug/$siteId/_dashboard/revenue'
+    | '/_authed/$slug/$siteId/playground/$simulationId'
     | '/_authed/$slug/$siteId/_dashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -409,6 +422,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSlugSiteIdDashboardRevenueRouteImport
       parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
+    '/_authed/$slug/$siteId/playground/$simulationId': {
+      id: '/_authed/$slug/$siteId/playground/$simulationId'
+      path: '/$simulationId'
+      fullPath: '/$slug/$siteId/playground/$simulationId'
+      preLoaderRoute: typeof AuthedSlugSiteIdPlaygroundSimulationIdRouteImport
+      parentRoute: typeof AuthedSlugSiteIdPlaygroundRoute
+    }
   }
 }
 
@@ -437,15 +457,30 @@ const AuthedSlugSiteIdDashboardRouteWithChildren =
     AuthedSlugSiteIdDashboardRouteChildren,
   )
 
+interface AuthedSlugSiteIdPlaygroundRouteChildren {
+  AuthedSlugSiteIdPlaygroundSimulationIdRoute: typeof AuthedSlugSiteIdPlaygroundSimulationIdRoute
+}
+
+const AuthedSlugSiteIdPlaygroundRouteChildren: AuthedSlugSiteIdPlaygroundRouteChildren =
+  {
+    AuthedSlugSiteIdPlaygroundSimulationIdRoute:
+      AuthedSlugSiteIdPlaygroundSimulationIdRoute,
+  }
+
+const AuthedSlugSiteIdPlaygroundRouteWithChildren =
+  AuthedSlugSiteIdPlaygroundRoute._addFileChildren(
+    AuthedSlugSiteIdPlaygroundRouteChildren,
+  )
+
 interface AuthedSlugSiteIdRouteChildren {
   AuthedSlugSiteIdDashboardRoute: typeof AuthedSlugSiteIdDashboardRouteWithChildren
-  AuthedSlugSiteIdPlaygroundRoute: typeof AuthedSlugSiteIdPlaygroundRoute
+  AuthedSlugSiteIdPlaygroundRoute: typeof AuthedSlugSiteIdPlaygroundRouteWithChildren
   AuthedSlugSiteIdSettingsRoute: typeof AuthedSlugSiteIdSettingsRoute
 }
 
 const AuthedSlugSiteIdRouteChildren: AuthedSlugSiteIdRouteChildren = {
   AuthedSlugSiteIdDashboardRoute: AuthedSlugSiteIdDashboardRouteWithChildren,
-  AuthedSlugSiteIdPlaygroundRoute: AuthedSlugSiteIdPlaygroundRoute,
+  AuthedSlugSiteIdPlaygroundRoute: AuthedSlugSiteIdPlaygroundRouteWithChildren,
   AuthedSlugSiteIdSettingsRoute: AuthedSlugSiteIdSettingsRoute,
 }
 

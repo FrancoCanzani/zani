@@ -11,6 +11,7 @@ import {
   eventRangeWhere,
   sessionRangeWhere,
   systemEventNames,
+  type SimulationScope,
 } from "./range"
 import { asNumber, type StatsRange } from "./stats"
 
@@ -143,7 +144,8 @@ export type ActorsAnalytics = {
 async function loadActorEventTotals(
   db: Database,
   siteId: string,
-  range: StatsRange
+  range: StatsRange,
+  scope: SimulationScope = {}
 ) {
   return db
     .select({
@@ -156,14 +158,15 @@ async function loadActorEventTotals(
         else null end)`,
     })
     .from(event)
-    .where(eventRangeWhere(siteId, range))
+    .where(eventRangeWhere(siteId, range, scope))
     .groupBy(event.actorType)
 }
 
 async function loadActorJourneyTotals(
   db: Database,
   siteId: string,
-  range: StatsRange
+  range: StatsRange,
+  scope: SimulationScope = {}
 ) {
   return db
     .select({
@@ -171,14 +174,15 @@ async function loadActorJourneyTotals(
       journeys: sql<number>`count(*)`,
     })
     .from(analyticsSession)
-    .where(sessionRangeWhere(siteId, range))
+    .where(sessionRangeWhere(siteId, range, scope))
     .groupBy(analyticsSession.actorType)
 }
 
 async function loadProviderRows(
   db: Database,
   siteId: string,
-  range: StatsRange
+  range: StatsRange,
+  scope: SimulationScope = {}
 ) {
   return db
     .select({
@@ -193,12 +197,12 @@ async function loadProviderRows(
       journeys: sql<number>`count(distinct ${journeyKeySql})`,
     })
     .from(event)
-    .where(eventRangeWhere(siteId, range))
+    .where(eventRangeWhere(siteId, range, scope))
     .groupBy(event.actorProvider, event.actorType)
 }
 
-async function loadPageRows(db: Database, siteId: string, range: StatsRange) {
-  const where = and(eventRangeWhere(siteId, range), eq(event.name, pageviewName))
+async function loadPageRows(db: Database, siteId: string, range: StatsRange, scope: SimulationScope = {}) {
+  const where = and(eventRangeWhere(siteId, range, scope), eq(event.name, pageviewName))
   const [rows, journeyRows] = await Promise.all([
     db
       .select({
@@ -306,9 +310,10 @@ async function loadPageRows(db: Database, siteId: string, range: StatsRange) {
 async function loadJourneyAnalytics(
   db: Database,
   siteId: string,
-  range: StatsRange
+  range: StatsRange,
+  scope: SimulationScope = {}
 ) {
-  const where = sessionRangeWhere(siteId, range)
+  const where = sessionRangeWhere(siteId, range, scope)
   const [landings, exits, paths, summaries] = await Promise.all([
     db
       .select({
@@ -423,7 +428,8 @@ async function loadComparisonSide(
   siteId: string,
   range: StatsRange,
   actorType: ActorTypeKey,
-  conversionNames: string[]
+  conversionNames: string[],
+  scope: SimulationScope = {}
 ): Promise<ComparisonSide> {
   const browserLikeWhere =
     actorType === "human"
@@ -442,7 +448,7 @@ async function loadComparisonSide(
         })
         .from(event)
         .where(
-          and(eventRangeWhere(siteId, range), eq(event.actorType, actorType))
+          and(eventRangeWhere(siteId, range, scope), eq(event.actorType, actorType))
         ),
       db
         .select({
@@ -451,7 +457,7 @@ async function loadComparisonSide(
         .from(analyticsSession)
         .where(
           and(
-            sessionRangeWhere(siteId, range),
+            sessionRangeWhere(siteId, range, scope),
             eq(analyticsSession.actorType, actorType)
           )
         ),
@@ -466,7 +472,7 @@ async function loadComparisonSide(
             .from(analyticsSession)
             .where(
               and(
-                sessionRangeWhere(siteId, range),
+                sessionRangeWhere(siteId, range, scope),
                 eq(analyticsSession.actorType, actorType),
                 browserLikeWhere
               )
@@ -484,7 +490,7 @@ async function loadComparisonSide(
         .from(event)
         .where(
           and(
-            eventRangeWhere(siteId, range),
+            eventRangeWhere(siteId, range, scope),
             eq(event.actorType, actorType),
             sql`${event.name} not in (${sql.join(
               systemEventNames.map((name) => sql`${name}`),
@@ -501,7 +507,7 @@ async function loadComparisonSide(
             .from(event)
             .where(
               and(
-                eventRangeWhere(siteId, range),
+                eventRangeWhere(siteId, range, scope),
                 eq(event.actorType, actorType),
                 inArray(event.name, conversionNames)
               )
@@ -590,13 +596,15 @@ export async function loadActorsAnalytics(
   db: Database,
   siteId: string,
   range: StatsRange,
-  previous: StatsRange
+  previous: StatsRange,
+  scope: SimulationScope = {}
 ): Promise<ActorsAnalytics> {
   const conversions = await loadConversionsAnalytics(
     db,
     siteId,
     range,
-    previous
+    previous,
+    scope
   )
   const conversionNames = conversions.definitions.map((row) => row.eventName)
 
@@ -613,17 +621,17 @@ export async function loadActorsAnalytics(
     agent,
     crawler,
   ] = await Promise.all([
-    loadActorEventTotals(db, siteId, range),
-    loadActorEventTotals(db, siteId, previous),
-    loadActorJourneyTotals(db, siteId, range),
-    loadActorJourneyTotals(db, siteId, previous),
-    loadProviderRows(db, siteId, range),
-    loadProviderRows(db, siteId, previous),
-    loadPageRows(db, siteId, range),
-    loadJourneyAnalytics(db, siteId, range),
-    loadComparisonSide(db, siteId, range, "human", conversionNames),
-    loadComparisonSide(db, siteId, range, "agent", conversionNames),
-    loadComparisonSide(db, siteId, range, "crawler", conversionNames),
+    loadActorEventTotals(db, siteId, range, scope),
+    loadActorEventTotals(db, siteId, previous, scope),
+    loadActorJourneyTotals(db, siteId, range, scope),
+    loadActorJourneyTotals(db, siteId, previous, scope),
+    loadProviderRows(db, siteId, range, scope),
+    loadProviderRows(db, siteId, previous, scope),
+    loadPageRows(db, siteId, range, scope),
+    loadJourneyAnalytics(db, siteId, range, scope),
+    loadComparisonSide(db, siteId, range, "human", conversionNames, scope),
+    loadComparisonSide(db, siteId, range, "agent", conversionNames, scope),
+    loadComparisonSide(db, siteId, range, "crawler", conversionNames, scope),
   ])
 
   const current = foldActorBuckets(currentRows, currentJourneys)

@@ -292,8 +292,8 @@ export function PlaygroundPage() {
                     <ul className="space-y-1 text-xs">
                       {row.result.checks.map((check) => (
                         <li key={check.name}>
-                          {check.ok ? "ok" : "mismatch"} · {check.name}:{" "}
-                          expected {check.expected}, got {check.actual}
+                          {check.verdict} · {check.name}: expected{" "}
+                          {check.expected}, got {check.actual}
                         </li>
                       ))}
                     </ul>
@@ -310,6 +310,14 @@ export function PlaygroundPage() {
                         Stop
                       </Button>
                     ) : null}
+                    <Button asChild size="xs" variant="ghost">
+                      <Link
+                        to="/$slug/$siteId/playground/$simulationId"
+                        params={{ slug, siteId, simulationId: row.id }}
+                      >
+                        Open detail
+                      </Link>
+                    </Button>
                     <Button asChild size="xs" variant="ghost">
                       <Link
                         to="/$slug/$siteId/activity"

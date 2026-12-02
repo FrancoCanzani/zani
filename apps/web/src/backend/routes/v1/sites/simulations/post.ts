@@ -4,12 +4,12 @@ import { Hono } from "hono"
 
 import { siteSimulation } from "../../../../db/schema"
 import { createDb } from "../../../../lib/db"
-import { newId, randomToken, sha256Hex } from "../../../../lib/utils"
 import { requireSession } from "../../../../middleware/session"
 import { requireWorkspaceMember } from "../../../../middleware/workspace"
 import type { AppEnv } from "../../../../types"
 import { workspaceFromContext } from "../../workspaces/lib/context"
 import { loadSite } from "../lib/load"
+import { createSimulationRecord } from "../lib/simulations/create"
 import { rejectUnlessPlayground } from "../lib/simulations/dev-only"
 import {
   executeWorkerSimulation,
@@ -48,49 +48,22 @@ export const post = new Hono<AppEnv>()
         return c.json({ error: "unknown_scenario" as const }, 400)
       }
 
-      const needsRunner =
-        scenario.mode === "human" || scenario.mode === "browser_agent"
-      const runnerToken = needsRunner ? randomToken() : null
-      const id = newId()
-      const now = Date.now()
-      const baseUrl = body.baseUrl?.trim() || `https://${matched.domain}`
-
-      await db.insert(siteSimulation).values({
-        id,
-        siteId: matched.id,
-        mode: scenario.mode,
-        scenarioId: scenario.id,
+      const created = await createSimulationRecord(db, matched, {
+        scenario,
         runs: body.runs,
         speedMs: body.speedMs,
-        status: "queued",
-        currentAction: needsRunner ? "waiting_for_runner" : "queued",
-        pagesVisited: "[]",
-        eventsGenerated: 0,
-        errorsJson: "[]",
-        resultJson: "",
-        runnerTokenHash: runnerToken ? await sha256Hex(runnerToken) : null,
-        startedAt: null,
-        completedAt: null,
-        createdAt: now,
+        baseUrl: body.baseUrl?.trim() || `https://${matched.domain}`,
       })
 
-      const [row] = await db
-        .select()
-        .from(siteSimulation)
-        .where(eq(siteSimulation.id, id))
-        .limit(1)
-
-      if (!needsRunner && row) {
+      if (!created.needsRunner) {
         c.executionCtx.waitUntil(
           executeWorkerSimulation(
             db,
             c.env,
             matched,
-            row,
+            created.row,
             scenario,
-            baseUrl.startsWith("http")
-              ? baseUrl
-              : `https://${matched.domain}`
+            created.baseUrl
           ).catch((error: unknown) => {
             console.error("playground simulation failed", error)
           })
@@ -99,12 +72,87 @@ export const post = new Hono<AppEnv>()
 
       return c.json(
         {
-          simulation: serializeSimulation(row!, {
-            runnerToken: runnerToken ?? undefined,
+          simulation: serializeSimulation(created.row, {
+            runnerToken: created.runnerToken ?? undefined,
+            siteDomain: matched.domain,
           }),
-          baseUrl: baseUrl.startsWith("http")
-            ? baseUrl
-            : `https://${matched.domain}`,
+          baseUrl: created.baseUrl,
+        },
+        201
+      )
+    }
+  )
+  .post(
+    "/:simulationId/rerun",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      const denied = rejectUnlessPlayground(c)
+      if (denied) return denied
+
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId") ?? ""
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+      if (matched.revokedAt !== null) {
+        return c.json({ error: "revoked" as const }, 409)
+      }
+
+      const [previous] = await db
+        .select()
+        .from(siteSimulation)
+        .where(
+          and(
+            eq(siteSimulation.id, c.req.param("simulationId")),
+            eq(siteSimulation.siteId, matched.id)
+          )
+        )
+        .limit(1)
+      if (!previous) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const scenario = await loadRunnableScenario(previous.scenarioId)
+      if (!scenario) {
+        return c.json({ error: "unknown_scenario" as const }, 400)
+      }
+
+      const created = await createSimulationRecord(db, matched, {
+        scenario,
+        runs: previous.runs,
+        speedMs: previous.speedMs,
+        baseUrl: previous.baseUrl || `https://${matched.domain}`,
+      })
+
+      if (!created.needsRunner) {
+        c.executionCtx.waitUntil(
+          executeWorkerSimulation(
+            db,
+            c.env,
+            matched,
+            created.row,
+            scenario,
+            created.baseUrl
+          ).catch((error: unknown) => {
+            console.error("playground simulation failed", error)
+          })
+        )
+      }
+
+      return c.json(
+        {
+          simulation: serializeSimulation(created.row, {
+            runnerToken: created.runnerToken ?? undefined,
+            siteDomain: matched.domain,
+          }),
+          baseUrl: created.baseUrl,
+          previousSimulationId: previous.id,
         },
         201
       )
@@ -142,8 +190,19 @@ export const post = new Hono<AppEnv>()
       if (!row) {
         return c.json({ error: "not_found" as const }, 404)
       }
-      if (row.status === "completed" || row.status === "failed") {
-        return c.json({ simulation: serializeSimulation(row) }, 200)
+      if (
+        row.status === "completed" ||
+        row.status === "failed" ||
+        row.status === "stopped"
+      ) {
+        return c.json(
+          {
+            simulation: serializeSimulation(row, {
+              siteDomain: matched.domain,
+            }),
+          },
+          200
+        )
       }
 
       await db
@@ -152,6 +211,7 @@ export const post = new Hono<AppEnv>()
           status: "stopped",
           currentAction: "stopped",
           completedAt: Date.now(),
+          runnerTokenHash: null,
         })
         .where(eq(siteSimulation.id, row.id))
 
@@ -161,6 +221,13 @@ export const post = new Hono<AppEnv>()
         .where(eq(siteSimulation.id, row.id))
         .limit(1)
 
-      return c.json({ simulation: serializeSimulation(updated!) }, 200)
+      return c.json(
+        {
+          simulation: serializeSimulation(updated!, {
+            siteDomain: matched.domain,
+          }),
+        },
+        200
+      )
     }
   )

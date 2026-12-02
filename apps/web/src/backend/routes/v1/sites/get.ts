@@ -22,6 +22,7 @@ import { workspaceFromContext } from "../workspaces/lib/context"
 import { loadActorsAnalytics } from "./lib/actors"
 import { listConversionDefinitions } from "./lib/conversions"
 import { loadSite } from "./lib/load"
+import { simulationScopeFromQuery } from "./lib/range"
 import {
   simCustomerPrefix,
   simUserPrefix,
@@ -328,7 +329,8 @@ export const get = new Hono<AppEnv>()
         db,
         matched.id,
         range,
-        previous
+        previous,
+        simulationScopeFromQuery(query)
       )
 
       return c.json(

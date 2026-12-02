@@ -738,9 +738,9 @@ function ConversionsSection({ data }: { data: ConversionsAnalytics }) {
 }
 
 function ActorsContent() {
-  const { slug, siteId, range } = useSiteSearch()
+  const { slug, siteId, range, filters, search } = useSiteSearch()
   const { data } = useSuspenseQuery(
-    actorsAnalyticsQueryOptions(slug, siteId, range)
+    actorsAnalyticsQueryOptions(slug, siteId, range, filters)
   )
 
   return (
@@ -749,6 +749,16 @@ function ActorsContent() {
         <h1 className="text-[18px] font-medium tracking-tight">Actors</h1>
         <p className="text-[13px] text-muted-foreground">
           How humans, agents, crawlers, and unknown traffic use this site.
+          {search.simulation_id ? (
+            <>
+              {" "}
+              Filtered to simulation{" "}
+              <span className="font-mono text-[12px]">
+                {search.simulation_id}
+              </span>
+              .
+            </>
+          ) : null}
         </p>
       </div>
       <ActorsBody data={data} />

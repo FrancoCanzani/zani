@@ -4,6 +4,7 @@ import {
   scenarioById,
   type ScenarioAction,
   type ScenarioDefinition,
+  type SimulationDiagnostic,
 } from "@zani-analytics/playground"
 
 import { site, siteSimulation } from "../../../../../db/schema"
@@ -70,9 +71,11 @@ async function updateProgress(
     pagesVisited?: string[]
     eventsGenerated?: number
     errors?: string[]
+    diagnostics?: SimulationDiagnostic[]
     resultJson?: string
     startedAt?: number
     completedAt?: number
+    clearRunnerToken?: boolean
   }
 ) {
   await db
@@ -91,11 +94,15 @@ async function updateProgress(
       ...(patch.errors !== undefined
         ? { errorsJson: JSON.stringify(patch.errors) }
         : {}),
+      ...(patch.diagnostics !== undefined
+        ? { diagnosticsJson: JSON.stringify(patch.diagnostics) }
+        : {}),
       ...(patch.resultJson !== undefined ? { resultJson: patch.resultJson } : {}),
       ...(patch.startedAt !== undefined ? { startedAt: patch.startedAt } : {}),
       ...(patch.completedAt !== undefined
         ? { completedAt: patch.completedAt }
         : {}),
+      ...(patch.clearRunnerToken ? { runnerTokenHash: null } : {}),
     })
     .where(eq(siteSimulation.id, simulationId))
 }
@@ -106,7 +113,7 @@ function toServerBody(
   run: number
 ): ServerCollectBody {
   const taskId = action.taskId
-    ? `${action.taskId}_r${run}`
+    ? `${action.taskId}_${simulationId.slice(0, 8)}_r${run}`
     : undefined
   return {
     type: action.collectType,
@@ -170,6 +177,7 @@ export async function executeWorkerSimulation(
 ) {
   const pagesVisited: string[] = []
   const errors: string[] = []
+  const diagnostics: SimulationDiagnostic[] = []
   let eventsGenerated = 0
   let lastStatus = 0
 
@@ -187,7 +195,8 @@ export async function executeWorkerSimulation(
           matched.id,
           simulation.id,
           scenario.id,
-          errors
+          errors,
+          diagnostics
         )
         await updateProgress(db, simulation.id, {
           status: "stopped",
@@ -195,8 +204,10 @@ export async function executeWorkerSimulation(
           pagesVisited,
           eventsGenerated,
           errors,
+          diagnostics,
           resultJson: JSON.stringify(result),
           completedAt: Date.now(),
+          clearRunnerToken: true,
         })
         return
       }
@@ -223,7 +234,15 @@ export async function executeWorkerSimulation(
             const result = await runHttpGet(baseUrl, action.path, action.userAgent)
             lastStatus = result.status
             pagesVisited.push(action.path)
-            if (result.error) errors.push(result.error)
+            if (result.error) {
+              errors.push(result.error)
+              diagnostics.push({
+                stage: "scenario_execution",
+                level: "warning",
+                message: result.error,
+                at: Date.now(),
+              })
+            }
             break
           }
           case "expect_status":
@@ -252,6 +271,12 @@ export async function executeWorkerSimulation(
               }
             } else if (ingested.error === "invalid_event") {
               errors.push(`invalid server event: ${label}`)
+              diagnostics.push({
+                stage: "event_collection",
+                level: "error",
+                message: `Rejected during ingestion: ${label}`,
+                at: Date.now(),
+              })
             }
             break
           }
@@ -291,6 +316,19 @@ export async function executeWorkerSimulation(
         })
         if (response.status !== 401) {
           errors.push(`expected auth failure 401, got ${response.status}`)
+          diagnostics.push({
+            stage: "authentication",
+            level: "warning",
+            message: `Auth probe expected 401, got ${response.status}`,
+            at: Date.now(),
+          })
+        } else {
+          diagnostics.push({
+            stage: "authentication",
+            level: "info",
+            message: "Invalid server key rejected with 401",
+            at: Date.now(),
+          })
         }
       } catch (error) {
         errors.push(
@@ -306,7 +344,8 @@ export async function executeWorkerSimulation(
       matched.id,
       simulation.id,
       scenario.id,
-      errors
+      errors,
+      diagnostics
     )
     await updateProgress(db, simulation.id, {
       status: errors.some((row) => row.includes("requires the local"))
@@ -316,24 +355,35 @@ export async function executeWorkerSimulation(
       pagesVisited,
       eventsGenerated: result.eventsGenerated,
       errors,
+      diagnostics,
       resultJson: JSON.stringify(result),
       completedAt: Date.now(),
+      clearRunnerToken: true,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : "simulation failed"
     errors.push(message)
+    diagnostics.push({
+      stage: "scenario_execution",
+      level: "error",
+      message,
+      at: Date.now(),
+    })
     const result = await buildSimulationResult(
       db,
       matched.id,
       simulation.id,
       scenario.id,
-      errors
+      errors,
+      diagnostics
     )
     await updateProgress(db, simulation.id, {
       status: "failed",
       currentAction: "failed",
       pagesVisited,
       eventsGenerated,
+      diagnostics,
+      clearRunnerToken: true,
       errors,
       resultJson: JSON.stringify(result),
       completedAt: Date.now(),

@@ -110,6 +110,9 @@ export const actorsQuerySchema = z.object({
   end: z.string().trim().min(1),
   grain: z.enum(grains).optional(),
   tz: z.string().trim().min(1).max(64).optional(),
+  bots: z.enum(["0", "1"]).optional(),
+  simulated: z.enum(["0", "1"]).optional(),
+  simulation_id: filterValue.optional(),
 })
 
 const conversionEventNameSchema = z
