@@ -7,6 +7,10 @@ const tabs = [
     label: "Traffic",
   },
   {
+    to: "/$slug/$siteId/actors",
+    label: "Actors",
+  },
+  {
     to: "/$slug/$siteId/revenue",
     label: "Revenue",
   },

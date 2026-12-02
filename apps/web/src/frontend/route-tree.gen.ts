@@ -25,6 +25,7 @@ import { Route as AuthedSlugSiteIdDashboardRouteImport } from './routes/_authed/
 import { Route as AuthedSlugSiteIdSettingsRouteImport } from './routes/_authed/$slug/$siteId.settings'
 import { Route as AuthedSlugSiteIdDashboardIndexRouteImport } from './routes/_authed/$slug/$siteId._dashboard.index'
 import { Route as AuthedSlugSiteIdDashboardActivityRouteImport } from './routes/_authed/$slug/$siteId._dashboard.activity'
+import { Route as AuthedSlugSiteIdDashboardActorsRouteImport } from './routes/_authed/$slug/$siteId._dashboard.actors'
 import { Route as AuthedSlugSiteIdDashboardAttributionRouteImport } from './routes/_authed/$slug/$siteId._dashboard.attribution'
 import { Route as AuthedSlugSiteIdDashboardRevenueRouteImport } from './routes/_authed/$slug/$siteId._dashboard.revenue'
 
@@ -110,6 +111,12 @@ const AuthedSlugSiteIdDashboardActivityRoute =
     path: '/activity',
     getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
+const AuthedSlugSiteIdDashboardActorsRoute =
+  AuthedSlugSiteIdDashboardActorsRouteImport.update({
+    id: '/actors',
+    path: '/actors',
+    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
+  } as any)
 const AuthedSlugSiteIdDashboardAttributionRoute =
   AuthedSlugSiteIdDashboardAttributionRouteImport.update({
     id: '/attribution',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/$slug/': typeof AuthedSlugIndexRoute
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
+  '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
   '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
   '/$slug/$siteId/': typeof AuthedSlugSiteIdDashboardIndexRoute
@@ -154,6 +162,7 @@ export interface FileRoutesByTo {
   '/$slug': typeof AuthedSlugIndexRoute
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
+  '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
   '/$slug/$siteId/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/$slug/$siteId/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
 }
@@ -174,6 +183,7 @@ export interface FileRoutesById {
   '/_authed/$slug/$siteId/_dashboard': typeof AuthedSlugSiteIdDashboardRouteWithChildren
   '/_authed/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/_authed/$slug/$siteId/_dashboard/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
+  '/_authed/$slug/$siteId/_dashboard/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
   '/_authed/$slug/$siteId/_dashboard/attribution': typeof AuthedSlugSiteIdDashboardAttributionRoute
   '/_authed/$slug/$siteId/_dashboard/revenue': typeof AuthedSlugSiteIdDashboardRevenueRoute
   '/_authed/$slug/$siteId/_dashboard/': typeof AuthedSlugSiteIdDashboardIndexRoute
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/$slug/'
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
+    | '/$slug/$siteId/actors'
     | '/$slug/$siteId/attribution'
     | '/$slug/$siteId/revenue'
     | '/$slug/$siteId/'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
+    | '/$slug/$siteId/actors'
     | '/$slug/$siteId/attribution'
     | '/$slug/$siteId/revenue'
   id:
@@ -230,6 +242,7 @@ export interface FileRouteTypes {
     | '/_authed/$slug/$siteId/_dashboard'
     | '/_authed/$slug/$siteId/settings'
     | '/_authed/$slug/$siteId/_dashboard/activity'
+    | '/_authed/$slug/$siteId/_dashboard/actors'
     | '/_authed/$slug/$siteId/_dashboard/attribution'
     | '/_authed/$slug/$siteId/_dashboard/revenue'
     | '/_authed/$slug/$siteId/_dashboard/'
@@ -355,6 +368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSlugSiteIdDashboardActivityRouteImport
       parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
+    '/_authed/$slug/$siteId/_dashboard/actors': {
+      id: '/_authed/$slug/$siteId/_dashboard/actors'
+      path: '/actors'
+      fullPath: '/$slug/$siteId/actors'
+      preLoaderRoute: typeof AuthedSlugSiteIdDashboardActorsRouteImport
+      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
+    }
     '/_authed/$slug/$siteId/_dashboard/attribution': {
       id: '/_authed/$slug/$siteId/_dashboard/attribution'
       path: '/attribution'
@@ -374,6 +394,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedSlugSiteIdDashboardRouteChildren {
   AuthedSlugSiteIdDashboardActivityRoute: typeof AuthedSlugSiteIdDashboardActivityRoute
+  AuthedSlugSiteIdDashboardActorsRoute: typeof AuthedSlugSiteIdDashboardActorsRoute
   AuthedSlugSiteIdDashboardAttributionRoute: typeof AuthedSlugSiteIdDashboardAttributionRoute
   AuthedSlugSiteIdDashboardRevenueRoute: typeof AuthedSlugSiteIdDashboardRevenueRoute
   AuthedSlugSiteIdDashboardIndexRoute: typeof AuthedSlugSiteIdDashboardIndexRoute
@@ -383,6 +404,7 @@ const AuthedSlugSiteIdDashboardRouteChildren: AuthedSlugSiteIdDashboardRouteChil
   {
     AuthedSlugSiteIdDashboardActivityRoute:
       AuthedSlugSiteIdDashboardActivityRoute,
+    AuthedSlugSiteIdDashboardActorsRoute: AuthedSlugSiteIdDashboardActorsRoute,
     AuthedSlugSiteIdDashboardAttributionRoute:
       AuthedSlugSiteIdDashboardAttributionRoute,
     AuthedSlugSiteIdDashboardRevenueRoute:

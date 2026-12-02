@@ -1,0 +1,502 @@
+import { useSuspenseQuery } from "@tanstack/react-query"
+import { Suspense, type ReactNode } from "react"
+
+import { Skeleton } from "@components/ui/skeleton"
+
+import {
+  actorsAnalyticsQueryOptions,
+  changePercent,
+  type ActorsAnalytics,
+} from "../api"
+import { useSiteSearch } from "../lib/use-site-search"
+import { Toolbar } from "./toolbar"
+
+const actorLabels: Record<string, string> = {
+  human: "Human",
+  agent: "Agent",
+  crawler: "Crawler",
+  bot: "Bot",
+  unknown: "Unknown",
+}
+
+function formatShare(value: number) {
+  if (value <= 0) return "0%"
+  if (value < 0.1) return `${(value * 100).toFixed(1)}%`
+  return `${Math.round(value * 100)}%`
+}
+
+function formatDuration(ms: number | null) {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "—"
+  const seconds = Math.round(ms / 1000)
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}m`
+  return `${Math.round(minutes / 60)}h`
+}
+
+function formatNullable(value: number | null, digits = 0) {
+  if (value == null || Number.isNaN(value)) return "—"
+  if (digits > 0) return value.toFixed(digits)
+  return Math.round(value).toLocaleString()
+}
+
+function Delta({ current, previous }: { current: number; previous: number }) {
+  const delta = changePercent(current, previous)
+  if (delta == null) return null
+  return (
+    <span
+      className={`font-mono text-[12px] tabular-nums ${
+        delta > 0
+          ? "text-emerald-700"
+          : delta < 0
+            ? "text-red-700"
+            : "text-muted-foreground"
+      }`}
+    >
+      {delta > 0 ? "↑" : delta < 0 ? "↓" : ""}
+      {Math.abs(delta)}%
+    </span>
+  )
+}
+
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description?: string
+  children: ReactNode
+}) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-[15px] font-medium tracking-tight">{title}</h2>
+        {description ? (
+          <p className="text-[13px] text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function ActorsBody({ data }: { data: ActorsAnalytics }) {
+  const empty = data.totals.events === 0
+
+  if (empty) {
+    return (
+      <div className="rounded-xl border border-dashed border-border/80 px-4 py-10 text-center text-[13px] text-muted-foreground">
+        No actor traffic in this range yet.
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-8">
+      <Section
+        title="Traffic by actor"
+        description="Share is based on events. Unique visitors are only shown where durable visitor ids exist."
+      >
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {data.overview.map((row) => (
+            <div
+              key={row.actorType}
+              className="rounded-xl border border-border/70 bg-background px-3 py-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[12px] text-muted-foreground">
+                  {actorLabels[row.actorType] ?? row.actorType}
+                </div>
+                <Delta current={row.events} previous={row.previous.events} />
+              </div>
+              <div className="mt-1 font-mono text-[18px] tabular-nums">
+                {row.events.toLocaleString()}
+              </div>
+              <div className="mt-1 space-y-0.5 text-[12px] text-muted-foreground">
+                <div>{formatShare(row.share)} of events</div>
+                <div>{row.pageviews.toLocaleString()} pageviews</div>
+                <div>
+                  {formatNullable(row.visitors)} visitors ·{" "}
+                  {row.journeys.toLocaleString()} journeys
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Providers"
+        description="Detected actor providers. Visitors stay unavailable for crawler-only providers."
+      >
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full min-w-[40rem] text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Provider</th>
+                <th className="px-3 py-2 font-medium">Events</th>
+                <th className="px-3 py-2 font-medium">Pageviews</th>
+                <th className="px-3 py-2 font-medium">Journeys</th>
+                <th className="px-3 py-2 font-medium">Visitors</th>
+                <th className="px-3 py-2 font-medium">Share</th>
+                <th className="px-3 py-2 font-medium">Trend</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.providers.map((row) => (
+                <tr
+                  key={row.provider}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2 font-medium">{row.provider}</td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.events.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.pageviews.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.journeys.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatNullable(row.visitors)}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatShare(row.share)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <Delta
+                      current={row.events}
+                      previous={row.previous.events}
+                    />
+                  </td>
+                </tr>
+              ))}
+              {data.providers.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-3 py-6 text-center text-muted-foreground"
+                  >
+                    No provider signals in this range.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Human vs agent / crawler">
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full min-w-[40rem] text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Metric</th>
+                <th className="px-3 py-2 font-medium">Human</th>
+                <th className="px-3 py-2 font-medium">Agent</th>
+                <th className="px-3 py-2 font-medium">Crawler</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["Pageviews", "pageviews"],
+                  ["Journeys / visits", "journeys"],
+                  ["Pages per journey", "pagesPerJourney"],
+                  ["Average duration", "averageDurationMs"],
+                  ["Conversion events", "conversions"],
+                  ["Revenue attributed", "revenueAttributed"],
+                ] as const
+              ).map(([label, key]) => (
+                <tr
+                  key={key}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2">{label}</td>
+                  {(["human", "agent", "crawler"] as const).map((side) => {
+                    const value = data.comparison[side][key]
+                    let text = "—"
+                    if (key === "averageDurationMs") {
+                      text = formatDuration(
+                        typeof value === "number" ? value : null
+                      )
+                    } else if (key === "pagesPerJourney") {
+                      text = formatNullable(
+                        typeof value === "number" ? value : null,
+                        1
+                      )
+                    } else if (typeof value === "number") {
+                      text = value.toLocaleString()
+                    }
+                    return (
+                      <td
+                        key={side}
+                        className="px-3 py-2 font-mono tabular-nums"
+                      >
+                        {text}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section
+        title="Pages"
+        description="Human defaults stay on Traffic. This view compares actor pageviews on each path."
+      >
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full min-w-[48rem] text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Path</th>
+                <th className="px-3 py-2 font-medium">Human</th>
+                <th className="px-3 py-2 font-medium">Agent</th>
+                <th className="px-3 py-2 font-medium">Crawler</th>
+                <th className="px-3 py-2 font-medium">Unknown</th>
+                <th className="px-3 py-2 font-medium">Journeys</th>
+                <th className="px-3 py-2 font-medium">Top providers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.pages.map((row) => (
+                <tr
+                  key={row.path}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="max-w-[16rem] truncate px-3 py-2 font-medium">
+                    {row.path}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.humanPageviews.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.agentPageviews.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.crawlerPageviews.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {(
+                      row.unknownPageviews + row.botPageviews
+                    ).toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.journeys.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground">
+                    {row.providers
+                      .map((item) => `${item.provider} (${item.pageviews})`)
+                      .join(", ") || "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section
+        title="Journeys"
+        description="Browser journeys, crawler visits, and server tasks use Phase 3 session kinds. Duration is browser-like only."
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="overflow-x-auto rounded-xl border border-border/70">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Landing</th>
+                  <th className="px-3 py-2 font-medium">Actor</th>
+                  <th className="px-3 py-2 font-medium">Journeys</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.journeys.landings.map((row) => (
+                  <tr
+                    key={`${row.actorType}:${row.path}`}
+                    className="border-b border-border/50 last:border-0"
+                  >
+                    <td className="max-w-[14rem] truncate px-3 py-2">
+                      {row.path}
+                    </td>
+                    <td className="px-3 py-2">
+                      {actorLabels[row.actorType] ?? row.actorType}
+                    </td>
+                    <td className="px-3 py-2 font-mono tabular-nums">
+                      {row.journeys.toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-border/70">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Exit</th>
+                  <th className="px-3 py-2 font-medium">Actor</th>
+                  <th className="px-3 py-2 font-medium">Journeys</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.journeys.exits.map((row) => (
+                  <tr
+                    key={`${row.actorType}:${row.path}`}
+                    className="border-b border-border/50 last:border-0"
+                  >
+                    <td className="max-w-[14rem] truncate px-3 py-2">
+                      {row.path}
+                    </td>
+                    <td className="px-3 py-2">
+                      {actorLabels[row.actorType] ?? row.actorType}
+                    </td>
+                    <td className="px-3 py-2 font-mono tabular-nums">
+                      {row.journeys.toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full min-w-[40rem] text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Kind</th>
+                <th className="px-3 py-2 font-medium">Actor</th>
+                <th className="px-3 py-2 font-medium">Journeys</th>
+                <th className="px-3 py-2 font-medium">Pages / journey</th>
+                <th className="px-3 py-2 font-medium">Avg duration</th>
+                <th className="px-3 py-2 font-medium">Completed</th>
+                <th className="px-3 py-2 font-medium">Abandoned</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.journeys.summaries.map((row) => (
+                <tr
+                  key={`${row.sessionKind}:${row.actorType}`}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2 font-mono text-[12px]">
+                    {row.sessionKind}
+                  </td>
+                  <td className="px-3 py-2">
+                    {actorLabels[row.actorType] ?? row.actorType}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.journeys.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatNullable(row.pagesPerJourney, 1)}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatDuration(row.averageDurationMs)}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatNullable(row.completed)}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {formatNullable(row.abandoned)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-border/70">
+          <table className="w-full min-w-[36rem] text-left text-[13px]">
+            <thead className="border-b border-border/70 text-[11px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Entry → exit</th>
+                <th className="px-3 py-2 font-medium">Kind</th>
+                <th className="px-3 py-2 font-medium">Actor</th>
+                <th className="px-3 py-2 font-medium">Journeys</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.journeys.paths.map((row) => (
+                <tr
+                  key={`${row.sessionKind}:${row.actorType}:${row.entryPath}:${row.exitPath}`}
+                  className="border-b border-border/50 last:border-0"
+                >
+                  <td className="px-3 py-2">
+                    <span className="font-medium">{row.entryPath}</span>
+                    <span className="text-muted-foreground"> → </span>
+                    <span className="font-medium">{row.exitPath}</span>
+                  </td>
+                  <td className="px-3 py-2 font-mono text-[12px]">
+                    {row.sessionKind}
+                  </td>
+                  <td className="px-3 py-2">
+                    {actorLabels[row.actorType] ?? row.actorType}
+                  </td>
+                  <td className="px-3 py-2 font-mono tabular-nums">
+                    {row.journeys.toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Limitations">
+        <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
+          {data.limitations.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  )
+}
+
+function ActorsContent() {
+  const { slug, siteId, search, range, timeZone, patchSearch } = useSiteSearch()
+  const { data } = useSuspenseQuery(
+    actorsAnalyticsQueryOptions(slug, siteId, range)
+  )
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-28 pt-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[18px] font-medium tracking-tight">Actors</h1>
+        <p className="text-[13px] text-muted-foreground">
+          How humans, agents, crawlers, and unknown traffic use this site.
+        </p>
+      </div>
+      <Toolbar
+        search={search}
+        range={range}
+        timeZone={timeZone}
+        patchSearch={patchSearch}
+      />
+      <ActorsBody data={data} />
+    </div>
+  )
+}
+
+export function ActorsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-28 pt-4">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <ActorsContent />
+    </Suspense>
+  )
+}

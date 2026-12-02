@@ -16,13 +16,14 @@ import { requireWorkspaceMember } from "../../../middleware/workspace"
 import type { AppEnv } from "../../../types"
 import { workspaceFromContext } from "../workspaces/lib/context"
 
+import { loadActorsAnalytics } from "./lib/actors"
 import { loadSite } from "./lib/load"
 import {
   simCustomerPrefix,
   simUserPrefix,
   simVisitorPrefix,
 } from "./lib/simulate"
-import { statsQuerySchema } from "./lib/schema"
+import { actorsQuerySchema, statsQuerySchema } from "./lib/schema"
 import { serializeSite } from "./lib/serialize"
 import { loadSiteSummaries } from "./lib/summary"
 import {
@@ -278,6 +279,65 @@ export const get = new Hono<AppEnv>()
             visitors: asNumber(row.visitors),
             sessions: asNumber(row.sessions),
           })),
+        },
+        200
+      )
+    }
+  )
+  .get(
+    "/:siteId/actors",
+    requireSession,
+    requireWorkspaceMember,
+    zValidator("query", actorsQuerySchema),
+    async (c) => {
+      const query = c.req.valid("query")
+      const parsed = parseRange(query)
+      if (!parsed.ok) {
+        return c.json(
+          { error: "invalid_range" as const, message: parsed.message },
+          400
+        )
+      }
+
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const range = parsed.range
+      const duration = Math.max(0, range.end - range.start)
+      const previous = {
+        start: range.start - duration,
+        end: range.start,
+        grain: range.grain,
+      }
+      const analytics = await loadActorsAnalytics(
+        db,
+        matched.id,
+        range,
+        previous
+      )
+
+      return c.json(
+        {
+          site: {
+            id: matched.id,
+            name: matched.name,
+            domain: matched.domain,
+            revokedAt: matched.revokedAt,
+          },
+          range: {
+            start: range.start,
+            end: range.end,
+            grain: range.grain,
+          },
+          ...analytics,
         },
         200
       )

@@ -101,3 +101,10 @@ export const statsQuerySchema = z.object({
   utm_content: filterValue.optional(),
   utm_term: filterValue.optional(),
 })
+
+export const actorsQuerySchema = z.object({
+  start: z.string().trim().min(1),
+  end: z.string().trim().min(1),
+  grain: z.enum(grains).optional(),
+  tz: z.string().trim().min(1).max(64).optional(),
+})

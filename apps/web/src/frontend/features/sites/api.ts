@@ -67,6 +67,117 @@ export type StatsRange = {
 
 export type StatsFilters = Partial<Record<FilterKey, string>>
 
+export type ActorsAnalytics = {
+  site: {
+    id: string
+    name: string
+    domain: string
+    revokedAt: number | null
+  }
+  range: {
+    start: number
+    end: number
+    grain: Grain
+  }
+  overview: Array<{
+    actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
+    events: number
+    pageviews: number
+    visitors: number | null
+    journeys: number
+    share: number
+    previous: {
+      events: number
+      pageviews: number
+      visitors: number | null
+      journeys: number
+    }
+  }>
+  providers: Array<{
+    provider: string
+    events: number
+    pageviews: number
+    journeys: number
+    visitors: number | null
+    share: number
+    actorTypes: Array<"human" | "agent" | "crawler" | "bot" | "unknown">
+    previous: {
+      events: number
+      pageviews: number
+      journeys: number
+    }
+  }>
+  pages: Array<{
+    path: string
+    humanPageviews: number
+    agentPageviews: number
+    crawlerPageviews: number
+    botPageviews: number
+    unknownPageviews: number
+    journeys: number
+    providers: Array<{ provider: string; pageviews: number }>
+  }>
+  journeys: {
+    landings: Array<{
+      path: string
+      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
+      journeys: number
+    }>
+    exits: Array<{
+      path: string
+      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
+      journeys: number
+    }>
+    paths: Array<{
+      entryPath: string
+      exitPath: string
+      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
+      sessionKind: string
+      journeys: number
+    }>
+    summaries: Array<{
+      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
+      sessionKind: string
+      journeys: number
+      pagesPerJourney: number | null
+      averageDurationMs: number | null
+      completed: number | null
+      abandoned: number | null
+    }>
+  }
+  comparison: {
+    human: {
+      pageviews: number
+      journeys: number
+      pagesPerJourney: number | null
+      averageDurationMs: number | null
+      conversions: number
+      revenueAttributed: null
+    }
+    agent: {
+      pageviews: number
+      journeys: number
+      pagesPerJourney: number | null
+      averageDurationMs: number | null
+      conversions: number
+      revenueAttributed: null
+    }
+    crawler: {
+      pageviews: number
+      journeys: number
+      pagesPerJourney: number | null
+      averageDurationMs: number | null
+      conversions: number
+      revenueAttributed: null
+    }
+  }
+  totals: {
+    events: number
+    pageviews: number
+  }
+  limitations: string[]
+}
+
 type StatsQuery = {
   range: StatsRange
   filters: StatsFilters
@@ -150,6 +261,31 @@ export function siteStatsQueryOptions(
           },
         }),
         "views"
+      ),
+    staleTime: statsStaleMs,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function actorsAnalyticsQueryOptions(
+  slug: string,
+  siteId: string,
+  range: StatsRange
+) {
+  return queryOptions({
+    queryKey: ["site-actors", slug, siteId, range] as const,
+    queryFn: async () =>
+      requireJson<ActorsAnalytics>(
+        await api.workspaces[":slug"].sites[":siteId"].actors.$get({
+          param: { slug, siteId },
+          query: {
+            start: range.start,
+            end: range.end,
+            grain: range.grain,
+            ...(range.tz ? { tz: range.tz } : {}),
+          },
+        }),
+        "overview"
       ),
     staleTime: statsStaleMs,
     placeholderData: keepPreviousData,

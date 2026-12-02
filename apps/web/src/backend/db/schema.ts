@@ -189,6 +189,16 @@ export const event = sqliteTable(
     ),
     index("event_site_journey_idx").on(table.siteId, table.journeyId),
     index("event_site_task_idx").on(table.siteId, table.taskId),
+    index("event_site_actor_timestamp_idx").on(
+      table.siteId,
+      table.actorType,
+      table.timestamp
+    ),
+    index("event_site_provider_timestamp_idx").on(
+      table.siteId,
+      table.actorProvider,
+      table.timestamp
+    ),
   ]
 )
 
@@ -226,6 +236,11 @@ export const analyticsSession = sqliteTable(
     index("analytics_session_site_journey_idx").on(
       table.siteId,
       table.journeyId
+    ),
+    index("analytics_session_site_actor_started_idx").on(
+      table.siteId,
+      table.actorType,
+      table.startedAt
     ),
   ]
 )
