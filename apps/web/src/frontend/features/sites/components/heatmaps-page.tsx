@@ -20,6 +20,7 @@ import {
 } from "../api"
 import { useSiteSearch } from "../lib/use-site-search"
 import { ClickHeatmapCanvas } from "./click-heatmap"
+import { PageHeader } from "./page-header"
 import { ScrollHeatmapChart } from "./scroll-heatmap"
 
 export function HeatmapsPage() {
@@ -74,54 +75,52 @@ export function HeatmapsPage() {
   const scrollHeatmap = scrollQuery.data?.heatmap
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Heatmaps</h1>
-          <p className="text-sm text-muted-foreground">
-            Click density and scroll depth from observed browser interactions.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Select
-            value={actorType || "all"}
-            onValueChange={(value) =>
-              setActorType(
-                value === "all" ? undefined : (value as HeatmapActorType)
-              )
-            }
-          >
-            <SelectTrigger size="sm" className="w-[160px]">
-              <SelectValue placeholder="Actor" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All browsers</SelectItem>
-              <SelectItem value="human">Humans</SelectItem>
-              <SelectItem value="agent">Browser agents</SelectItem>
-            </SelectContent>
-          </Select>
-          {clickHeatmap && clickHeatmap.byProvider.length > 0 ? (
+    <div className="space-y-6 pb-24">
+      <PageHeader
+        title="Heatmaps"
+        description="Click density and scroll depth from observed browser interactions. Only pointer clicks with reliable coordinates appear on the map."
+        actions={
+          <div className="flex flex-wrap gap-2">
             <Select
-              value={actorProvider || "all"}
+              value={actorType || "all"}
               onValueChange={(value) =>
-                setActorProvider(value === "all" ? undefined : value)
+                setActorType(
+                  value === "all" ? undefined : (value as HeatmapActorType)
+                )
               }
             >
               <SelectTrigger size="sm" className="w-[160px]">
-                <SelectValue placeholder="Provider" />
+                <SelectValue placeholder="Actor" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All providers</SelectItem>
-                {clickHeatmap.byProvider.map((row) => (
-                  <SelectItem key={row.provider} value={row.provider}>
-                    {row.provider}
-                  </SelectItem>
-                ))}
+                <SelectItem value="all">All browsers</SelectItem>
+                <SelectItem value="human">Humans</SelectItem>
+                <SelectItem value="agent">Browser agents</SelectItem>
               </SelectContent>
             </Select>
-          ) : null}
-        </div>
-      </div>
+            {clickHeatmap && clickHeatmap.byProvider.length > 0 ? (
+              <Select
+                value={actorProvider || "all"}
+                onValueChange={(value) =>
+                  setActorProvider(value === "all" ? undefined : value)
+                }
+              >
+                <SelectTrigger size="sm" className="w-[160px]">
+                  <SelectValue placeholder="Provider" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All providers</SelectItem>
+                  {clickHeatmap.byProvider.map((row) => (
+                    <SelectItem key={row.provider} value={row.provider}>
+                      {row.provider}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+          </div>
+        }
+      />
 
       {filters.simulation_id ? (
         <p className="rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground">
@@ -185,14 +184,19 @@ export function HeatmapsPage() {
                   {clickHeatmap ? (
                     <div className="flex flex-wrap gap-2">
                       <Badge variant="outline">
-                        {clickHeatmap.plotted} plotted
+                        {clickHeatmap.plotted} plotted / {clickHeatmap.clicks}{" "}
+                        clicks
                       </Badge>
                       <Badge variant="outline">
+                        {clickHeatmap.plottedSessions} of{" "}
                         {clickHeatmap.sessions} sessions
                       </Badge>
                       {clickHeatmap.excluded > 0 ? (
-                        <Badge variant="outline">
-                          {clickHeatmap.excluded} excluded
+                        <Badge
+                          variant="outline"
+                          title="Programmatic, keyboard, or missing coordinates"
+                        >
+                          {clickHeatmap.excluded} not plotted
                         </Badge>
                       ) : null}
                     </div>
@@ -206,9 +210,9 @@ export function HeatmapsPage() {
                 ) : null}
                 {clickHeatmap && clickHeatmap.plotted === 0 ? (
                   <p className="rounded-xl border border-dashed border-border/70 px-3 py-8 text-sm text-muted-foreground">
-                    No pointer clicks with reliable coordinates for this page.
-                    Programmatic and keyboard interactions are listed below but
-                    not plotted.
+                    {clickHeatmap.clicks === 0
+                      ? "No click interactions for this page in the selected range."
+                      : "No pointer clicks with reliable coordinates. Programmatic and keyboard interactions stay in the element table below and are not drawn on the map."}
                   </p>
                 ) : null}
                 {clickHeatmap && clickHeatmap.plotted > 0 ? (

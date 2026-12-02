@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts"
 
 import {
@@ -98,9 +98,10 @@ export function DashboardChart({
   framed?: boolean
 }) {
   const grain = range.grain
+  const [now] = useState(() => Date.now())
   const rows = useMemo<ChartRow[]>(() => {
     const size = bucketSize(grain)
-    const offset = zonedOffsetMs(Date.now(), timeZone)
+    const offset = zonedOffsetMs(now, timeZone)
     const bucketOf = (ms: number) =>
       Math.floor((ms + offset) / size) * size - offset
     const startMs = Date.parse(range.start)
@@ -116,7 +117,6 @@ export function DashboardChart({
         .map((point) => [point.bucket as number, point[metric]])
     )
     const firstPrevious = bucketOf(startMs - (endMs - startMs))
-    const now = Date.now()
     const result: ChartRow[] = []
     for (
       let bucket = bucketOf(startMs), index = 0;
@@ -142,6 +142,7 @@ export function DashboardChart({
     metric,
     compare,
     timeZone,
+    now,
   ])
 
   const seriesLabel = metricLabels[metric]

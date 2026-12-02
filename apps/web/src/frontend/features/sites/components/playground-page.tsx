@@ -72,7 +72,10 @@ export function PlaygroundPage() {
     playgroundSimulationsQueryOptions(slug, siteId)
   )
 
-  const scenarios = scenariosQuery.data?.scenarios ?? []
+  const scenarios = useMemo(
+    () => scenariosQuery.data?.scenarios ?? [],
+    [scenariosQuery.data?.scenarios]
+  )
   const simulations = simulationsQuery.data?.simulations ?? []
   const [scenarioId, setScenarioId] = useState("")
   const [runs, setRuns] = useState("1")
@@ -135,24 +138,12 @@ export function PlaygroundPage() {
     onError: (error) => toast.error(error.message),
   })
 
-  if (!import.meta.env.DEV) {
-    return (
-      <section className="mx-auto max-w-2xl py-16 text-center">
-        <h1 className="text-xl font-medium tracking-tight">Agent Playground</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Available only in local development.
-        </p>
-      </section>
-    )
-  }
-
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 pb-16">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm text-muted-foreground">Development only</p>
-            <h1 className="text-xl font-medium tracking-tight">
+            <h1 className="text-xl font-semibold tracking-tight">
               Agent Playground
             </h1>
           </div>
@@ -164,8 +155,9 @@ export function PlaygroundPage() {
         </div>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Run controlled human, browser-agent, crawler, and server scenarios
-          against {site?.domain ?? siteId}. Simulated events are tagged with a
-          simulation id and excluded from normal analytics unless inspected.
+          against {site?.domain ?? siteId}. Simulated traffic is tagged with a
+          simulation id and stays out of production analytics unless you open
+          it from here.
         </p>
       </div>
 

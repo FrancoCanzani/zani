@@ -11,6 +11,7 @@ import {
   type ConversionsAnalytics,
 } from "../api"
 import { useSiteSearch } from "../lib/use-site-search"
+import { PageHeader } from "./page-header"
 
 const actorLabels: Record<string, string> = {
   human: "Human",
@@ -773,22 +774,14 @@ function ActorsContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-28 pt-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[18px] font-medium tracking-tight">Actors</h1>
-        <p className="text-[13px] text-muted-foreground">
-          How humans, agents, crawlers, and unknown traffic use this site.
-          {search.simulation_id ? (
-            <>
-              {" "}
-              Filtered to simulation{" "}
-              <span className="font-mono text-[12px]">
-                {search.simulation_id}
-              </span>
-              .
-            </>
-          ) : null}
-        </p>
-      </div>
+      <PageHeader
+        title="Actors"
+        description={
+          search.simulation_id
+            ? `How humans, agents, crawlers, and unknown traffic use this site. Filtered to simulation ${search.simulation_id}.`
+            : "How humans, agents, crawlers, and unknown traffic use this site."
+        }
+      />
       <ActorsBody data={data} slug={slug} siteId={siteId} />
     </div>
   )

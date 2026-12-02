@@ -96,17 +96,6 @@ export function PlaygroundDetailPage() {
     onError: (error) => toast.error(error.message),
   })
 
-  if (!import.meta.env.DEV) {
-    return (
-      <section className="mx-auto max-w-2xl py-16 text-center">
-        <h1 className="text-xl font-medium tracking-tight">Simulation</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Available only in local development.
-        </p>
-      </section>
-    )
-  }
-
   const checks = simulation.result?.checks ?? []
   const diagnostics =
     simulation.diagnostics.length > 0
@@ -118,7 +107,7 @@ export function PlaygroundDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">Simulation detail</p>
-          <h1 className="text-xl font-medium tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight">
             {simulation.scenarioName}
           </h1>
           <p className="font-mono text-[11px] text-muted-foreground">

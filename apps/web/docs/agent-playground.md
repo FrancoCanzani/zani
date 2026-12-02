@@ -1,6 +1,6 @@
 # Agent Playground
 
-Development-only traffic simulator for validating Zani analytics with controlled scenarios.
+Traffic simulator for validating Zani analytics with controlled scenarios. Simulated events stay excluded from production analytics unless inspected by simulation id.
 
 ## Architecture
 
@@ -34,7 +34,7 @@ bun run --cwd apps/demo setup   # site domain must be localhost
 bun run demo                    # http://localhost:5180
 ```
 
-Open the `localhost` site dashboard → **Playground** (dev only). Set base URL to `http://localhost:5180`.
+Open the `localhost` site dashboard → **Playground**. Set base URL to `http://localhost:5180`.
 
 ### Worker modes (crawler / server)
 

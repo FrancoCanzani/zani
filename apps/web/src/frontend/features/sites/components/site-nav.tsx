@@ -48,7 +48,7 @@ export function SiteNav({ slug, siteId }: { slug: string; siteId: string }) {
       className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4"
     >
       <MotionConfig reducedMotion="user">
-        <div className="pointer-events-auto isolate flex items-center gap-1 rounded-full border border-border/70 bg-background/85 p-1 shadow-lg shadow-black/5 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <div className="pointer-events-auto isolate flex max-w-[calc(100vw-2rem)] items-center gap-1 overflow-x-auto rounded-full border border-border/70 bg-background/85 p-1 shadow-lg shadow-black/5 backdrop-blur supports-[backdrop-filter]:bg-background/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map(({ to, label }) => {
             const active = matchRoute({
               to,
@@ -64,7 +64,7 @@ export function SiteNav({ slug, siteId }: { slug: string; siteId: string }) {
                 params={{ slug, siteId }}
                 search={(prev) => ({ ...prev, live: false })}
                 activeOptions={{ exact: true, includeSearch: false }}
-                className="relative flex h-8 items-center rounded-full px-3 text-[13px] hover:bg-foreground/5 sm:px-4"
+                className="relative flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] hover:bg-foreground/5 sm:px-4"
               >
                 {active ? (
                   <motion.span

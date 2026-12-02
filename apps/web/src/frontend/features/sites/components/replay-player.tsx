@@ -11,6 +11,7 @@ import {
 } from "@components/ui/select"
 
 import { fetchRecordingEvents, type SessionRecording } from "../api"
+import { recordingStatusLabel } from "../lib/recording-status"
 
 import "@rrweb/replay/dist/style.css"
 
@@ -144,7 +145,10 @@ export function ReplayPlayer({
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/20">
-        <div ref={frameRef} className="min-h-[420px] w-full bg-black/5" />
+        <div
+          ref={frameRef}
+          className="min-h-[280px] w-full bg-black/5 sm:min-h-[360px] lg:min-h-[min(60vh,560px)]"
+        />
       </div>
 
       {status === "loading" ? (
@@ -189,7 +193,7 @@ export function ReplayPlayer({
             </p>
             {recording.status !== "completed" ? (
               <span className="rounded-full border border-border/70 px-2 py-0.5 text-[12px] text-muted-foreground">
-                {recording.status}
+                {recordingStatusLabel(recording.status)}
               </span>
             ) : null}
           </div>

@@ -8,6 +8,8 @@ import { previousStatsRange } from "@features/sites/api"
 import { filterLabels, revenueChartMetricFromSearch } from "@features/sites/lib/search"
 import { useSiteSearch } from "@features/sites/lib/use-site-search"
 
+import { PageHeader } from "@features/sites/components/page-header"
+
 import { revenueOverviewQueryOptions } from "../api"
 import { RevenueChart } from "./revenue-chart"
 import { RevenueKpiCards } from "./revenue-kpi-cards"
@@ -37,6 +39,10 @@ export function RevenuePage() {
 
   return (
     <>
+      <PageHeader
+        title="Revenue"
+        description="MRR, movements, and customers from the connected Stripe account."
+      />
       {revenue.ignoredFilters.length > 0 || revenue.otherCurrencies > 0 ? (
         <p className="-mt-2 text-xs text-muted-foreground">
           {revenue.ignoredFilters.length > 0

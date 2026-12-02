@@ -58,7 +58,9 @@ Server-side crawlers and agents use a separate **server key** with `POST /api/v1
 
 Session / journey model (visitor vs session vs actor vs source): [apps/web/docs/session-journey.md](apps/web/docs/session-journey.md).
 
-Agent Playground (dev-only traffic simulator): [apps/web/docs/agent-playground.md](apps/web/docs/agent-playground.md).
+Agent Playground (controlled traffic simulator): [apps/web/docs/agent-playground.md](apps/web/docs/agent-playground.md).
+
+Public tunnel checklist: [apps/web/docs/tunnel-readiness.md](apps/web/docs/tunnel-readiness.md).
 
 ## Local development
 

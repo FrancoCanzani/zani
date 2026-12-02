@@ -14,7 +14,7 @@ export function ActivityPage() {
 
   return (
     <div className="space-y-4">
-      {import.meta.env.DEV && simulationId ? (
+      {simulationId ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm">
           <p className="text-muted-foreground">
             Showing simulation{" "}
@@ -27,7 +27,7 @@ export function ActivityPage() {
               to="/$slug/$siteId/playground/$simulationId"
               params={{ slug, siteId, simulationId }}
             >
-              Open simulation detail
+              Open simulation
             </Link>
           </Button>
         </div>

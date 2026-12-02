@@ -122,32 +122,24 @@ export function SiteLayout() {
                 patchSearch={patchSearch}
               />
             ) : null}
+            <Button asChild variant="outline" size="xs">
+              <Link to="/$slug/$siteId/playground" params={{ slug, siteId }}>
+                Playground
+              </Link>
+            </Button>
             {import.meta.env.DEV ? (
-              <>
-                <Button asChild variant="outline" size="xs">
-                  <Link
-                    to="/$slug/$siteId/playground"
-                    params={{ slug, siteId }}
-                  >
-                    Playground
-                  </Link>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  disabled={simulate.isPending || revoked}
-                  onClick={() => simulate.mutate()}
-                >
-                  {simulate.isPending ? "Simulating…" : "Simulate data"}
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={simulate.isPending || revoked}
+                onClick={() => simulate.mutate()}
+              >
+                {simulate.isPending ? "Simulating…" : "Simulate data"}
+              </Button>
             ) : null}
             <Button asChild variant="outline" size="xs">
-              <Link
-                to="/$slug/$siteId/settings"
-                params={{ slug, siteId }}
-              >
+              <Link to="/$slug/$siteId/settings" params={{ slug, siteId }}>
                 Settings
               </Link>
             </Button>

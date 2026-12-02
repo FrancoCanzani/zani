@@ -8,6 +8,8 @@ import { siteStatsQueryOptions } from "@features/sites/api"
 import { filterLabels } from "@features/sites/lib/search"
 import { useSiteSearch } from "@features/sites/lib/use-site-search"
 
+import { PageHeader } from "@features/sites/components/page-header"
+
 import {
   formatCompactMoney,
   formatMoney,
@@ -86,6 +88,10 @@ export function AttributionPage() {
 
   return (
     <>
+      <PageHeader
+        title="Attribution"
+        description="Which channels bring signups and paying customers."
+      />
       {revenue.ignoredFilters.length > 0 || revenue.otherCurrencies > 0 ? (
         <p className="-mt-2 text-xs text-muted-foreground">
           {revenue.ignoredFilters.length > 0

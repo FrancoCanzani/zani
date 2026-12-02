@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts"
 
 import { Segmented } from "@components/segmented"
@@ -109,15 +109,15 @@ export function RevenueChart({
   framed?: boolean
 }) {
   const grain = range.grain
+  const [now] = useState(() => Date.now())
   const rows = useMemo<ChartRow[]>(() => {
     const size = bucketSize(grain)
-    const offset = zonedOffsetMs(Date.now(), timeZone)
+    const offset = zonedOffsetMs(now, timeZone)
     const bucketOf = (ms: number) =>
       Math.floor((ms + offset) / size) * size - offset
     const startMs = Date.parse(range.start)
     const endMs = Date.parse(range.end)
     const byBucket = new Map(points.map((point) => [point.bucket, point]))
-    const now = Date.now()
     const result: ChartRow[] = []
     let lastMrr = 0
     for (let bucket = bucketOf(startMs); bucket < endMs; bucket += size) {
@@ -136,7 +136,7 @@ export function RevenueChart({
       })
     }
     return result
-  }, [points, range.start, range.end, grain, metric, timeZone])
+  }, [points, range.start, range.end, grain, metric, timeZone, now])
 
   const label = metricLabels[metric]
   const chartConfig = {

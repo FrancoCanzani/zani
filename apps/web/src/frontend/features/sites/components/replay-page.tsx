@@ -2,6 +2,17 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { getRouteApi, Link } from "@tanstack/react-router"
 import { useState } from "react"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@components/ui/alert-dialog"
 import { Badge } from "@components/ui/badge"
 import { Button } from "@components/ui/button"
 
@@ -11,6 +22,11 @@ import {
   recordingsQueryOptions,
   type SessionRecording,
 } from "../api"
+import {
+  recordingStatusHint,
+  recordingStatusLabel,
+} from "../lib/recording-status"
+import { PageHeader } from "./page-header"
 import { ReplayPlayer } from "./replay-player"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/_dashboard/replay")
@@ -67,14 +83,24 @@ export function ReplayPage() {
   })
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+    <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
       <section className="space-y-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Replay</h1>
-          <p className="text-sm text-muted-foreground">
-            Browser session recordings for humans and agents.
+        <PageHeader
+          title="Replay"
+          description="Watch recorded browser sessions for humans and agents."
+        />
+        {(search.journeyId || search.simulationId || search.actorType) && (
+          <p className="rounded-xl border border-border/70 px-3 py-2 text-[12px] text-muted-foreground">
+            Filtered
+            {search.actorType ? ` · ${search.actorType}` : ""}
+            {search.journeyId
+              ? ` · journey ${search.journeyId.slice(0, 8)}`
+              : ""}
+            {search.simulationId
+              ? ` · simulation ${search.simulationId.slice(0, 8)}`
+              : ""}
           </p>
-        </div>
+        )}
         <div className="space-y-2">
           {recordings.map((row) => {
             const active = row.id === activeId
@@ -93,10 +119,16 @@ export function ReplayPage() {
                   <div>
                     <p className="text-sm font-medium">{actorLabel(row)}</p>
                     <p className="text-[12px] text-muted-foreground">
-                      {formatWhen(row.startedAt)} · {formatDuration(row.durationMs)}
+                      {formatWhen(row.startedAt)} ·{" "}
+                      {formatDuration(row.durationMs)}
                     </p>
                   </div>
-                  <Badge variant="outline">{row.status}</Badge>
+                  <Badge
+                    variant="outline"
+                    title={recordingStatusHint(row.status)}
+                  >
+                    {recordingStatusLabel(row.status)}
+                  </Badge>
                 </div>
                 <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
                   {row.entryPath || "/"}
@@ -106,9 +138,12 @@ export function ReplayPage() {
           })}
           {recordings.length === 0 && !list.isLoading ? (
             <p className="rounded-xl border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
-              No recordings yet. Enable replay on the site SDK to capture browser
-              sessions.
+              No recordings yet. Enable replay on the site SDK to capture
+              browser sessions.
             </p>
+          ) : null}
+          {list.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading recordings…</p>
           ) : null}
           {list.hasNextPage ? (
             <Button
@@ -124,7 +159,7 @@ export function ReplayPage() {
         </div>
       </section>
 
-      <section className="space-y-4">
+      <section className="min-w-0 space-y-4">
         {detail.data ? (
           <>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -133,10 +168,11 @@ export function ReplayPage() {
                   {actorLabel(detail.data.recording)}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  {formatWhen(detail.data.recording.startedAt)} · session{" "}
-                  <span className="font-mono text-[12px]">
-                    {detail.data.recording.sessionId.slice(0, 8)}
-                  </span>
+                  {formatWhen(detail.data.recording.startedAt)} ·{" "}
+                  {recordingStatusLabel(detail.data.recording.status)}
+                  {recordingStatusHint(detail.data.recording.status)
+                    ? ` · ${recordingStatusHint(detail.data.recording.status)}`
+                    : ""}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -154,20 +190,40 @@ export function ReplayPage() {
                     </Link>
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    await deleteRecording(slug, siteId, detail.data.recording.id)
-                    setSelectedId(undefined)
-                    await queryClient.invalidateQueries({
-                      queryKey: ["recordings", slug, siteId],
-                    })
-                  }}
-                >
-                  Delete
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button type="button" size="sm" variant="outline">
+                      Delete
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete recording?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This removes the recording and its stored chunks. It
+                        cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={async () => {
+                          await deleteRecording(
+                            slug,
+                            siteId,
+                            detail.data.recording.id
+                          )
+                          setSelectedId(undefined)
+                          await queryClient.invalidateQueries({
+                            queryKey: ["recordings", slug, siteId],
+                          })
+                        }}
+                      >
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </div>
             <ReplayPlayer
@@ -180,7 +236,7 @@ export function ReplayPage() {
         ) : (
           <div className="rounded-xl border border-dashed border-border/70 px-4 py-16 text-center text-sm text-muted-foreground">
             {list.isLoading || detail.isLoading
-              ? "Loading…"
+              ? "Loading recording…"
               : "Select a recording to play."}
           </div>
         )}
