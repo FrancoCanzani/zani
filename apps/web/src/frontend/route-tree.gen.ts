@@ -22,6 +22,7 @@ import { Route as AuthedSlugNewRouteImport } from './routes/_authed/$slug/new'
 import { Route as AuthedSlugSettingsRouteImport } from './routes/_authed/$slug/settings'
 import { Route as AuthedInvitesTokenRouteImport } from './routes/_authed/invites/$token'
 import { Route as AuthedSlugSiteIdDashboardRouteImport } from './routes/_authed/$slug/$siteId._dashboard'
+import { Route as AuthedSlugSiteIdPlaygroundRouteImport } from './routes/_authed/$slug/$siteId.playground'
 import { Route as AuthedSlugSiteIdSettingsRouteImport } from './routes/_authed/$slug/$siteId.settings'
 import { Route as AuthedSlugSiteIdDashboardIndexRouteImport } from './routes/_authed/$slug/$siteId._dashboard.index'
 import { Route as AuthedSlugSiteIdDashboardActivityRouteImport } from './routes/_authed/$slug/$siteId._dashboard.activity'
@@ -93,6 +94,12 @@ const AuthedSlugSiteIdDashboardRoute =
     id: '/_dashboard',
     getParentRoute: () => AuthedSlugSiteIdRoute,
   } as any)
+const AuthedSlugSiteIdPlaygroundRoute =
+  AuthedSlugSiteIdPlaygroundRouteImport.update({
+    id: '/playground',
+    path: '/playground',
+    getParentRoute: () => AuthedSlugSiteIdRoute,
+  } as any)
 const AuthedSlugSiteIdSettingsRoute =
   AuthedSlugSiteIdSettingsRouteImport.update({
     id: '/settings',
@@ -142,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/$slug/settings': typeof AuthedSlugSettingsRoute
   '/invites/$token': typeof AuthedInvitesTokenRoute
   '/$slug/': typeof AuthedSlugIndexRoute
+  '/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRoute
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
@@ -160,6 +168,7 @@ export interface FileRoutesByTo {
   '/$slug/settings': typeof AuthedSlugSettingsRoute
   '/invites/$token': typeof AuthedInvitesTokenRoute
   '/$slug': typeof AuthedSlugIndexRoute
+  '/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRoute
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
@@ -181,6 +190,7 @@ export interface FileRoutesById {
   '/_authed/invites/$token': typeof AuthedInvitesTokenRoute
   '/_authed/$slug/': typeof AuthedSlugIndexRoute
   '/_authed/$slug/$siteId/_dashboard': typeof AuthedSlugSiteIdDashboardRouteWithChildren
+  '/_authed/$slug/$siteId/playground': typeof AuthedSlugSiteIdPlaygroundRoute
   '/_authed/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/_authed/$slug/$siteId/_dashboard/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
   '/_authed/$slug/$siteId/_dashboard/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/$slug/settings'
     | '/invites/$token'
     | '/$slug/'
+    | '/$slug/$siteId/playground'
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
     | '/$slug/$siteId/actors'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/$slug/settings'
     | '/invites/$token'
     | '/$slug'
+    | '/$slug/$siteId/playground'
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
     | '/$slug/$siteId/actors'
@@ -240,6 +252,7 @@ export interface FileRouteTypes {
     | '/_authed/invites/$token'
     | '/_authed/$slug/'
     | '/_authed/$slug/$siteId/_dashboard'
+    | '/_authed/$slug/$siteId/playground'
     | '/_authed/$slug/$siteId/settings'
     | '/_authed/$slug/$siteId/_dashboard/activity'
     | '/_authed/$slug/$siteId/_dashboard/actors'
@@ -347,6 +360,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSlugSiteIdDashboardRouteImport
       parentRoute: typeof AuthedSlugSiteIdRoute
     }
+    '/_authed/$slug/$siteId/playground': {
+      id: '/_authed/$slug/$siteId/playground'
+      path: '/playground'
+      fullPath: '/$slug/$siteId/playground'
+      preLoaderRoute: typeof AuthedSlugSiteIdPlaygroundRouteImport
+      parentRoute: typeof AuthedSlugSiteIdRoute
+    }
     '/_authed/$slug/$siteId/settings': {
       id: '/_authed/$slug/$siteId/settings'
       path: '/settings'
@@ -419,11 +439,13 @@ const AuthedSlugSiteIdDashboardRouteWithChildren =
 
 interface AuthedSlugSiteIdRouteChildren {
   AuthedSlugSiteIdDashboardRoute: typeof AuthedSlugSiteIdDashboardRouteWithChildren
+  AuthedSlugSiteIdPlaygroundRoute: typeof AuthedSlugSiteIdPlaygroundRoute
   AuthedSlugSiteIdSettingsRoute: typeof AuthedSlugSiteIdSettingsRoute
 }
 
 const AuthedSlugSiteIdRouteChildren: AuthedSlugSiteIdRouteChildren = {
   AuthedSlugSiteIdDashboardRoute: AuthedSlugSiteIdDashboardRouteWithChildren,
+  AuthedSlugSiteIdPlaygroundRoute: AuthedSlugSiteIdPlaygroundRoute,
   AuthedSlugSiteIdSettingsRoute: AuthedSlugSiteIdSettingsRoute,
 }
 

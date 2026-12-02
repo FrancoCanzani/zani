@@ -38,6 +38,7 @@ export async function notifyFirstPageview(
         eq(event.siteId, input.site.id),
         eq(event.name, "pageview"),
         ne(event.id, input.eventId),
+        eq(event.simulationId, ""),
         notLike(event.visitorId, `${simVisitorPrefix}%`)
       )
     )

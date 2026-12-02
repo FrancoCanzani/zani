@@ -9,6 +9,7 @@ import { remove } from "./delete"
 import { get } from "./get"
 import { patch } from "./patch"
 import { post } from "./post"
+import { simulations } from "./simulations"
 
 export const sites = new Hono<AppEnv>()
   .route("/", get)
@@ -18,3 +19,4 @@ export const sites = new Hono<AppEnv>()
   .route("/:siteId/stripe", stripe)
   .route("/:siteId/revenue", revenue)
   .route("/:siteId/activity", activity)
+  .route("/:siteId/simulations", simulations)

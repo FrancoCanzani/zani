@@ -9,7 +9,10 @@ import {
   stripeCustomer,
   visitorIdentity,
 } from "../../../db/schema"
-import { humanTrafficCondition } from "../../../lib/actor"
+import {
+  humanTrafficCondition,
+  liveEventCondition,
+} from "../../../lib/actor"
 import { createDb } from "../../../lib/db"
 import { requireSession } from "../../../middleware/session"
 import { requireWorkspaceMember } from "../../../middleware/workspace"
@@ -86,6 +89,7 @@ export const get = new Hono<AppEnv>()
         .where(
           and(
             eq(event.siteId, matched.id),
+            liveEventCondition(),
             notLike(event.visitorId, `${simVisitorPrefix}%`)
           )
         )
@@ -97,6 +101,7 @@ export const get = new Hono<AppEnv>()
         .where(
           and(
             eq(event.siteId, matched.id),
+            liveEventCondition(),
             notLike(event.visitorId, `${simVisitorPrefix}%`)
           )
         ),
@@ -159,7 +164,8 @@ export const get = new Hono<AppEnv>()
         and(
           eq(event.siteId, matched.id),
           gte(event.timestamp, Date.now() - onlineWindowMs),
-          humanTrafficCondition()
+          humanTrafficCondition(),
+          liveEventCondition()
         )
       )
 

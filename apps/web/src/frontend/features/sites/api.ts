@@ -284,6 +284,7 @@ export function rangeQuery(range: StatsRange, filters: StatsFilters) {
     end: range.end,
     ...(range.tz ? { tz: range.tz } : {}),
     ...filters,
+    ...(filters.simulation_id ? { simulated: "1" as const } : {}),
   }
 }
 
@@ -603,6 +604,152 @@ export async function simulateSiteViews(slug: string, siteId: string) {
   return requireJson<{ inserted: number; signups: number; customers: number }>(
     response,
     "inserted"
+  )
+}
+
+export type PlaygroundScenario = {
+  id: string
+  name: string
+  description: string
+  mode: "human" | "browser_agent" | "crawler" | "server"
+  initialPath: string
+  actionCount: number
+  expected: {
+    minEvents?: number
+    minPageviews?: number
+    hasJourney?: boolean
+    conversionEvent?: string
+    notes: string[]
+  }
+}
+
+export type PlaygroundSimulation = {
+  id: string
+  siteId: string
+  mode: PlaygroundScenario["mode"]
+  scenarioId: string
+  scenarioName: string
+  scenarioDescription: string
+  runs: number
+  speedMs: number
+  status: "queued" | "running" | "completed" | "failed" | "stopped"
+  currentAction: string
+  pagesVisited: string[]
+  eventsGenerated: number
+  errors: string[]
+  result: {
+    eventsGenerated?: number
+    pageviews?: number
+    journeys?: number
+    pagesVisited?: string[]
+    conversions?: number
+    errors?: string[]
+    checks?: Array<{
+      name: string
+      expected: string
+      actual: string
+      ok: boolean
+    }>
+    expectedNotes?: string[]
+    inspectPath?: string
+  } | null
+  expected: PlaygroundScenario["expected"] | null
+  startedAt: number | null
+  completedAt: number | null
+  createdAt: number
+  needsRunner: boolean
+  runnerToken?: string
+}
+
+export function playgroundScenariosQueryOptions(slug: string, siteId: string) {
+  return queryOptions({
+    queryKey: ["playground-scenarios", slug, siteId] as const,
+    queryFn: async () =>
+      requireJson<{ scenarios: PlaygroundScenario[] }>(
+        await api.workspaces[":slug"].sites[":siteId"].simulations.scenarios.$get(
+          {
+            param: { slug, siteId },
+          }
+        ),
+        "scenarios"
+      ),
+  })
+}
+
+export function playgroundSimulationsQueryOptions(
+  slug: string,
+  siteId: string
+) {
+  return queryOptions({
+    queryKey: ["playground-simulations", slug, siteId] as const,
+    queryFn: async () =>
+      requireJson<{ simulations: PlaygroundSimulation[] }>(
+        await api.workspaces[":slug"].sites[":siteId"].simulations.$get({
+          param: { slug, siteId },
+        }),
+        "simulations"
+      ),
+    refetchInterval: (query) => {
+      const rows = query.state.data?.simulations ?? []
+      return rows.some(
+        (row) => row.status === "queued" || row.status === "running"
+      )
+        ? 1_500
+        : false
+    },
+  })
+}
+
+export async function startPlaygroundSimulation(
+  slug: string,
+  siteId: string,
+  input: {
+    scenarioId: string
+    runs: number
+    speedMs: number
+    baseUrl?: string
+  }
+) {
+  const response = await api.workspaces[":slug"].sites[
+    ":siteId"
+  ].simulations.$post({
+    param: { slug, siteId },
+    json: input,
+  })
+  if (response.status === 404) {
+    throw new Error("Playground is only available in development.")
+  }
+  if (response.status === 409) {
+    throw new Error("This site is revoked.")
+  }
+  if (response.status === 400) {
+    throw new Error("Unknown scenario.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not start simulation.")
+  }
+  return requireJson<{
+    simulation: PlaygroundSimulation
+    baseUrl: string
+  }>(response, "simulation")
+}
+
+export async function stopPlaygroundSimulation(
+  slug: string,
+  siteId: string,
+  simulationId: string
+) {
+  const response = await api.workspaces[":slug"].sites[
+    ":siteId"
+  ].simulations[":simulationId"].stop.$post({
+    param: { slug, siteId, simulationId },
+  })
+  if (!response.ok) {
+    throw new Error("Could not stop simulation.")
+  }
+  return requireJson<{ simulation: PlaygroundSimulation }>(
+    response,
+    "simulation"
   )
 }
 

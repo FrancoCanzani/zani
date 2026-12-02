@@ -196,6 +196,8 @@ export const post = new Hono<AppEnv>().post(
       mergedProps.push(prop)
     }
 
+    const simulationId = body.simulationId?.trim() || ""
+
     await db.insert(event).values({
       id: eventId,
       siteId: matched.id,
@@ -208,6 +210,7 @@ export const post = new Hono<AppEnv>().post(
       taskId: session.taskId,
       ...actorFields,
       ingestChannel: "browser",
+      simulationId,
     })
 
     await touchAnalyticsSession(db, {
@@ -219,6 +222,7 @@ export const post = new Hono<AppEnv>().post(
       timestamp: now,
       path: dims.path,
       eventName: dims.name,
+      simulationId,
     })
 
     if (mergedProps.length > 0) {
@@ -234,7 +238,11 @@ export const post = new Hono<AppEnv>().post(
       )
     }
 
-    if (dims.name === "pageview" && isHumanActor(actor.type)) {
+    if (
+      !simulationId &&
+      dims.name === "pageview" &&
+      isHumanActor(actor.type)
+    ) {
       c.executionCtx.waitUntil(
         notifyFirstPageview(c.env, db, {
           site: matched,

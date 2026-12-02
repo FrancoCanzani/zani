@@ -8,8 +8,10 @@ Product line: **See which sources bring paying customers.**
 
 ```
 apps/web              Cloudflare app (TanStack SPA + Hono Worker)
+apps/playground       Local Playwright runner (Agent Playground browser modes)
 packages/sdk          @zani-analytics/sdk (browser IIFE + ESM)
 packages/shared       @zani-analytics/shared (domain types)
+packages/playground   Scenario definitions for the Agent Playground
 packages/config       shared TypeScript configs
 ```
 
@@ -56,6 +58,8 @@ Server-side crawlers and agents use a separate **server key** with `POST /api/v1
 
 Session / journey model (visitor vs session vs actor vs source): [apps/web/docs/session-journey.md](apps/web/docs/session-journey.md).
 
+Agent Playground (dev-only traffic simulator): [apps/web/docs/agent-playground.md](apps/web/docs/agent-playground.md).
+
 ## Local development
 
 ```bash
@@ -67,6 +71,12 @@ bun run dev
 ```
 
 The Vite + Cloudflare dev server listens on [http://localhost:5173](http://localhost:5173).
+
+For browser playground modes, also install Chromium once:
+
+```bash
+bun run --cwd apps/playground install:browsers
+```
 
 ## Commands
 

@@ -2,7 +2,10 @@ import type { AnyColumn, SQL } from "drizzle-orm"
 import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm"
 
 import { event, eventProp } from "../../../../db/schema"
-import { humanTrafficCondition } from "../../../../lib/actor"
+import {
+  humanTrafficCondition,
+  liveEventCondition,
+} from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import { sourceFor } from "../../../../lib/source"
 
@@ -48,6 +51,7 @@ const dimensionColumns: Record<
   utm_campaign: event.utmCampaign,
   utm_content: event.utmContent,
   utm_term: event.utmTerm,
+  simulation_id: event.simulationId,
 }
 
 export function parseRange(input: {
@@ -145,8 +149,12 @@ export function trafficConditions(input: {
   breakdown: Breakdown | undefined
   eventFilter: string | undefined
   includeBots: boolean
+  includeSimulated?: boolean
 }): SQL[] {
   const conditions: SQL[] = []
+  if (!input.includeSimulated) {
+    conditions.push(liveEventCondition())
+  }
   if (!input.includeBots) {
     conditions.push(humanTrafficCondition())
   }
@@ -205,6 +213,7 @@ export function siteWhere(
     breakdown?: Breakdown
     event?: string
     bots?: string
+    simulated?: string
   },
   extra: SQL[] = []
 ) {
@@ -218,6 +227,8 @@ export function siteWhere(
       breakdown: query.breakdown,
       eventFilter: query.event,
       includeBots: query.bots === "1",
+      includeSimulated:
+        query.simulated === "1" || Boolean(query.simulation_id),
     })
   )
 }

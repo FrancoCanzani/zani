@@ -7,7 +7,10 @@ import {
   stripeCustomer,
   visitorIdentity,
 } from "../../../../db/schema"
-import { humanTrafficCondition } from "../../../../lib/actor"
+import {
+  humanTrafficCondition,
+  liveEventCondition,
+} from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import type { MovementKind } from "../../../../lib/revenue"
 import { sourceFor } from "../../../../lib/source"
@@ -73,6 +76,9 @@ async function loadTraffic(
     ...filterConditions(query),
   ]
   if (query.bots !== "1") conditions.push(humanTrafficCondition())
+  if (query.simulated !== "1" && !query.simulation_id) {
+    conditions.push(liveEventCondition())
+  }
   // The signup row already represents identify, so the raw event would show twice.
   if (query.event === undefined) conditions.push(ne(event.name, "identify"))
   if (query.source) {

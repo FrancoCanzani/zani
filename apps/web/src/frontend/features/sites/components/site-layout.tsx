@@ -123,15 +123,25 @@ export function SiteLayout() {
               />
             ) : null}
             {import.meta.env.DEV ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={simulate.isPending || revoked}
-                onClick={() => simulate.mutate()}
-              >
-                {simulate.isPending ? "Simulating…" : "Simulate data"}
-              </Button>
+              <>
+                <Button asChild variant="outline" size="xs">
+                  <Link
+                    to="/$slug/$siteId/playground"
+                    params={{ slug, siteId }}
+                  >
+                    Playground
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={simulate.isPending || revoked}
+                  onClick={() => simulate.mutate()}
+                >
+                  {simulate.isPending ? "Simulating…" : "Simulate data"}
+                </Button>
+              </>
             ) : null}
             <Button asChild variant="outline" size="xs">
               <Link

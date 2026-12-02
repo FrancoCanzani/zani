@@ -55,6 +55,7 @@ export const filterKeys = [
   "utm_campaign",
   "utm_content",
   "utm_term",
+  "simulation_id",
 ] as const
 
 export type Breakdown = (typeof breakdowns)[number]
@@ -82,6 +83,8 @@ export const statsQuerySchema = z.object({
   breakdown: z.enum(breakdowns).optional(),
   tz: z.string().trim().min(1).max(64).optional(),
   bots: z.enum(["0", "1"]).optional(),
+  simulated: z.enum(["0", "1"]).optional(),
+  simulation_id: filterValue.optional(),
   source: filterValue.optional(),
   path: filterValue.optional(),
   referrer: filterValue.optional(),

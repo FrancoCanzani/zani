@@ -174,6 +174,7 @@ export const event = sqliteTable(
     actorType: text("actor_type").notNull().default("human"),
     actorProvider: text("actor_provider").notNull().default(""),
     ingestChannel: text("ingest_channel").notNull().default("browser"),
+    simulationId: text("simulation_id").notNull().default(""),
     utmSource: text("utm_source").notNull().default(""),
     utmMedium: text("utm_medium").notNull().default(""),
     utmCampaign: text("utm_campaign").notNull().default(""),
@@ -204,6 +205,11 @@ export const event = sqliteTable(
       table.name,
       table.timestamp
     ),
+    index("event_site_simulation_timestamp_idx").on(
+      table.siteId,
+      table.simulationId,
+      table.timestamp
+    ),
   ]
 )
 
@@ -221,6 +227,7 @@ export const analyticsSession = sqliteTable(
     actorProvider: text("actor_provider").notNull().default(""),
     ingestChannel: text("ingest_channel").notNull().default("browser"),
     taskId: text("task_id").notNull().default(""),
+    simulationId: text("simulation_id").notNull().default(""),
     startedAt: integer("started_at").notNull(),
     endedAt: integer("ended_at").notNull(),
     eventCount: integer("event_count").notNull().default(0),
@@ -247,6 +254,11 @@ export const analyticsSession = sqliteTable(
       table.actorType,
       table.startedAt
     ),
+    index("analytics_session_site_simulation_started_idx").on(
+      table.siteId,
+      table.simulationId,
+      table.startedAt
+    ),
   ]
 )
 
@@ -267,6 +279,34 @@ export const siteConversion = sqliteTable(
       table.eventName
     ),
     index("site_conversion_site_created_idx").on(table.siteId, table.createdAt),
+  ]
+)
+
+export const siteSimulation = sqliteTable(
+  "site_simulation",
+  {
+    id: text("id").primaryKey(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    mode: text("mode").notNull(),
+    scenarioId: text("scenario_id").notNull(),
+    runs: integer("runs").notNull().default(1),
+    speedMs: integer("speed_ms").notNull().default(250),
+    status: text("status").notNull().default("queued"),
+    currentAction: text("current_action").notNull().default(""),
+    pagesVisited: text("pages_visited").notNull().default("[]"),
+    eventsGenerated: integer("events_generated").notNull().default(0),
+    errorsJson: text("errors_json").notNull().default("[]"),
+    resultJson: text("result_json").notNull().default(""),
+    runnerTokenHash: text("runner_token_hash"),
+    startedAt: integer("started_at"),
+    completedAt: integer("completed_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    index("site_simulation_site_created_idx").on(table.siteId, table.createdAt),
+    index("site_simulation_site_status_idx").on(table.siteId, table.status),
   ]
 )
 

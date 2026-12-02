@@ -1,6 +1,6 @@
 import { and, eq, ne, type SQL } from "drizzle-orm"
 
-import { event } from "../../db/schema"
+import { analyticsSession, event } from "../../db/schema"
 
 import type { ActorClassification, ActorType } from "./types"
 
@@ -15,6 +15,18 @@ export function humanTrafficCondition(
     eq(actorTypeColumn, "human"),
     ne(browserColumn, legacyBotBrowser)
   )!
+}
+
+export function liveEventCondition(
+  simulationIdColumn: typeof event.simulationId = event.simulationId
+): SQL {
+  return eq(simulationIdColumn, "")
+}
+
+export function liveSessionCondition(
+  simulationIdColumn: typeof analyticsSession.simulationId = analyticsSession.simulationId
+): SQL {
+  return eq(simulationIdColumn, "")
 }
 
 export function actorFieldsFromClassification(
