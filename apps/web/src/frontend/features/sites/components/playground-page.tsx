@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@components/ui/select"
 import { workspaceQueryOptions } from "@features/workspaces/api"
+import { formatRelative } from "@lib/utils"
 
 import { readWriteKey } from "../lib/write-key"
 import {
@@ -46,6 +47,42 @@ function statusTone(status: PlaygroundSimulation["status"]) {
       return "secondary" as const
     case "stopped":
       return "outline" as const
+    default: {
+      const exhaustive: never = status
+      return exhaustive
+    }
+  }
+}
+
+function modeLabel(mode: PlaygroundScenario["mode"]) {
+  switch (mode) {
+    case "human":
+      return "Human"
+    case "browser_agent":
+      return "Browser agent"
+    case "crawler":
+      return "Crawler"
+    case "server":
+      return "Server"
+    default: {
+      const exhaustive: never = mode
+      return exhaustive
+    }
+  }
+}
+
+function statusLabel(status: PlaygroundSimulation["status"]) {
+  switch (status) {
+    case "queued":
+      return "Queued"
+    case "running":
+      return "Running"
+    case "completed":
+      return "Completed"
+    case "failed":
+      return "Failed"
+    case "stopped":
+      return "Stopped"
     default: {
       const exhaustive: never = status
       return exhaustive
@@ -90,6 +127,7 @@ export function PlaygroundPage() {
   const [runs, setRuns] = useState("1")
   const [speedMs, setSpeedMs] = useState("250")
   const [baseUrl, setBaseUrl] = useState(defaultDemoBaseUrl)
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [preferLocalRunner, setPreferLocalRunner] = useState(false)
   const [lastRunner, setLastRunner] = useState<{
     command: string
@@ -101,6 +139,8 @@ export function PlaygroundPage() {
     () => scenarios.find((row) => row.id === effectiveScenarioId) ?? null,
     [scenarios, effectiveScenarioId]
   )
+  const isBrowserMode =
+    selected?.mode === "human" || selected?.mode === "browser_agent"
 
   const start = useMutation({
     mutationFn: () =>
@@ -110,7 +150,7 @@ export function PlaygroundPage() {
         speedMs: Math.max(0, Number(speedMs) || 0),
         baseUrl: baseUrl.trim() || defaultDemoBaseUrl(),
         writeKey: readWriteKey(site?.id ?? siteId) ?? undefined,
-        preferLocalRunner,
+        preferLocalRunner: isBrowserMode ? preferLocalRunner : false,
       }),
     onSuccess: async (result) => {
       toast.success(`Started ${result.simulation.scenarioName}`)
@@ -127,19 +167,14 @@ export function PlaygroundPage() {
         })
       } else {
         setLastRunner(null)
-        if (
-          result.simulation.mode === "human" ||
-          result.simulation.mode === "browser_agent"
-        ) {
-          await navigate({
-            to: "/$slug/$siteId/playground/$simulationId",
-            params: {
-              slug,
-              siteId,
-              simulationId: result.simulation.id,
-            },
-          })
-        }
+        await navigate({
+          to: "/$slug/$siteId/playground/$simulationId",
+          params: {
+            slug,
+            siteId,
+            simulationId: result.simulation.id,
+          },
+        })
       }
       await queryClient.invalidateQueries({
         queryKey: ["playground-simulations", slug, siteId],
@@ -176,10 +211,9 @@ export function PlaygroundPage() {
           </Button>
         </div>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Run controlled human, browser-agent, crawler, and server scenarios
-          against {site?.domain ?? siteId}. Browser modes run on Cloudflare
-          Browser Run with a realtime Live View. Simulated traffic stays out of
-          production analytics unless you open it from here.
+          Run controlled scenarios against {site?.domain ?? siteId}. Browser
+          modes open a Live View so you can watch the session. Simulated
+          traffic stays out of production analytics.
         </p>
       </div>
 
@@ -224,33 +258,42 @@ export function PlaygroundPage() {
                 />
               </Field>
             </div>
-            <Field>
-              <FieldLabel>Target website base URL</FieldLabel>
-              <Input
-                value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
-                placeholder={defaultDemoBaseUrl()}
-              />
-              <p className="text-xs text-muted-foreground">
-                Defaults to the embedded Lumenboard demo at{" "}
-                <code>/__playground__/demo</code> on this origin (works with
-                tunnels). Site domain must match this host (e.g.{" "}
-                <code>localhost</code>).
-              </p>
-            </Field>
-            {(selected?.mode === "human" ||
-              selected?.mode === "browser_agent") && (
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={preferLocalRunner}
-                  onChange={(event) =>
-                    setPreferLocalRunner(event.target.checked)
-                  }
-                />
-                Use local Playwright CLI instead of Browser Run
-              </label>
-            )}
+            <button
+              type="button"
+              className="text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => setShowAdvanced((open) => !open)}
+            >
+              {showAdvanced ? "Hide advanced" : "Advanced"}
+            </button>
+            {showAdvanced ? (
+              <>
+                <Field>
+                  <FieldLabel>Target website base URL</FieldLabel>
+                  <Input
+                    value={baseUrl}
+                    onChange={(event) => setBaseUrl(event.target.value)}
+                    placeholder={defaultDemoBaseUrl()}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Defaults to the embedded demo on this origin (
+                    <code>/__playground__/demo</code>). Site domain must match
+                    the host.
+                  </p>
+                </Field>
+                {isBrowserMode ? (
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={preferLocalRunner}
+                      onChange={(event) =>
+                        setPreferLocalRunner(event.target.checked)
+                      }
+                    />
+                    Use local Playwright CLI instead of Browser Run
+                  </label>
+                ) : null}
+              </>
+            ) : null}
           </FieldGroup>
           <Button
             type="button"
@@ -291,84 +334,93 @@ export function PlaygroundPage() {
           {simulations.length === 0 ? (
             <p className="text-sm text-muted-foreground">No simulations yet.</p>
           ) : (
-            <ul className="space-y-3">
-              {simulations.map((row) => (
-                <li
-                  key={row.id}
-                  className="space-y-2 rounded-lg border border-border/70 p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {row.scenarioName}
-                      </p>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground">
-                        {row.id}
-                      </p>
+            <ul className="divide-y divide-border/60 rounded-lg border border-border/70">
+              {simulations.map((row) => {
+                const events =
+                  row.result?.eventsGenerated ?? row.eventsGenerated
+                const isLive =
+                  row.status === "queued" || row.status === "running"
+                return (
+                  <li key={row.id}>
+                    <div
+                      role="link"
+                      tabIndex={0}
+                      className="flex cursor-pointer items-start justify-between gap-3 px-3 py-3 hover:bg-muted/40"
+                      onClick={() =>
+                        void navigate({
+                          to: "/$slug/$siteId/playground/$simulationId",
+                          params: {
+                            slug,
+                            siteId,
+                            simulationId: row.id,
+                          },
+                        })
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault()
+                          void navigate({
+                            to: "/$slug/$siteId/playground/$simulationId",
+                            params: {
+                              slug,
+                              siteId,
+                              simulationId: row.id,
+                            },
+                          })
+                        }
+                      }}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <p className="truncate text-sm font-medium">
+                          {row.scenarioName}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {modeLabel(row.mode)} · {events} event
+                          {events === 1 ? "" : "s"} ·{" "}
+                          {formatRelative(row.createdAt)}
+                        </p>
+                        {isLive && row.currentAction ? (
+                          <p className="truncate text-xs text-muted-foreground">
+                            {row.currentAction}
+                          </p>
+                        ) : null}
+                        {row.status === "failed" &&
+                        (row.result?.checks?.some(
+                          (check) => check.verdict === "failed"
+                        ) ||
+                          row.errors.length > 0) ? (
+                          <p className="text-xs text-destructive">
+                            {row.errors[0] ||
+                              row.result?.checks?.find(
+                                (check) => check.verdict === "failed"
+                              )?.name ||
+                              "Checks failed"}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                        <Badge variant={statusTone(row.status)}>
+                          {statusLabel(row.status)}
+                        </Badge>
+                        {isLive ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={stop.isPending}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              stop.mutate(row.id)
+                            }}
+                          >
+                            Stop
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
-                    <Badge variant={statusTone(row.status)}>{row.status}</Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {row.mode} · action: {row.currentAction || "—"} · events:{" "}
-                    {row.eventsGenerated}
-                  </p>
-                  {row.pagesVisited.length > 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      pages: {row.pagesVisited.join(", ")}
-                    </p>
-                  ) : null}
-                  {row.errors.length > 0 ? (
-                    <p className="text-xs text-destructive">
-                      {row.errors.slice(0, 3).join(" · ")}
-                    </p>
-                  ) : null}
-                  {row.result?.checks ? (
-                    <ul className="space-y-1 text-xs">
-                      {row.result.checks.map((check) => (
-                        <li key={check.name}>
-                          {check.verdict} · {check.name}: expected{" "}
-                          {check.expected}, got {check.actual}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  <div className="flex flex-wrap gap-2">
-                    {row.status === "queued" || row.status === "running" ? (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={stop.isPending}
-                        onClick={() => stop.mutate(row.id)}
-                      >
-                        Stop
-                      </Button>
-                    ) : null}
-                    <Button asChild size="xs" variant="ghost">
-                      <Link
-                        to="/$slug/$siteId/playground/$simulationId"
-                        params={{ slug, siteId, simulationId: row.id }}
-                      >
-                        Open detail
-                      </Link>
-                    </Button>
-                    <Button asChild size="xs" variant="ghost">
-                      <Link
-                        to="/$slug/$siteId/activity"
-                        params={{ slug, siteId }}
-                        search={(prev) => ({
-                          ...prev,
-                          simulation_id: row.id,
-                          simulated: true,
-                          bots: true,
-                        })}
-                      >
-                        Inspect activity
-                      </Link>
-                    </Button>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
@@ -383,7 +435,7 @@ function ScenarioSummary({ scenario }: { scenario: PlaygroundScenario }) {
       <p className="font-medium">{scenario.name}</p>
       <p className="mt-1 text-muted-foreground">{scenario.description}</p>
       <p className="mt-2 text-xs text-muted-foreground">
-        mode {scenario.mode} · {scenario.actionCount} actions · start{" "}
+        {modeLabel(scenario.mode)} · {scenario.actionCount} actions · start{" "}
         {scenario.initialPath}
       </p>
     </div>

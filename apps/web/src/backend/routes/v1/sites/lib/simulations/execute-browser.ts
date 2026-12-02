@@ -22,27 +22,27 @@ function sleep(ms: number) {
 function actionLabel(action: ScenarioAction): string {
   switch (action.type) {
     case "goto":
-      return `goto ${action.path}`
+      return `Open ${action.path}`
     case "click":
-      return `click ${action.selector}`
+      return `Click ${action.selector}`
     case "click_text":
-      return `click_text ${action.text}`
+      return `Click “${action.text}”`
     case "wait":
-      return `wait ${action.ms}ms`
+      return `Wait ${action.ms}ms`
     case "track":
-      return `track ${action.name}`
+      return `Track ${action.name}`
     case "fill":
-      return `fill ${action.selector}`
+      return `Fill ${action.selector}`
     case "submit":
-      return `submit ${action.selector}`
+      return `Submit ${action.selector}`
     case "server_event":
-      return `server_event ${action.path}`
+      return `Server event ${action.path}`
     case "http_get":
-      return `http_get ${action.path}`
+      return `GET ${action.path}`
     case "expect_status":
-      return `expect_status ${action.status}`
+      return `Expect HTTP ${action.status}`
     case "abandon":
-      return "abandon"
+      return "Abandon"
     default: {
       const exhaustive: never = action
       return exhaustive
@@ -229,9 +229,9 @@ async function trackEvent(page: Page, name: string) {
   )
 }
 
-function withLiveView(
+function mergeResultJson(
   existing: string | undefined,
-  liveViewUrl: string | null
+  patch: { liveViewUrl?: string | null; steps?: string[] }
 ): string {
   let base: Record<string, unknown> = {}
   if (existing) {
@@ -244,8 +244,9 @@ function withLiveView(
       base = {}
     }
   }
-  if (liveViewUrl) base.liveViewUrl = liveViewUrl
-  else delete base.liveViewUrl
+  if (patch.liveViewUrl) base.liveViewUrl = patch.liveViewUrl
+  else if (patch.liveViewUrl === null) delete base.liveViewUrl
+  if (patch.steps) base.steps = patch.steps
   return JSON.stringify(base)
 }
 
@@ -268,6 +269,7 @@ export async function executeBrowserSimulation(
   let collectRejected = 0
   let liveViewUrl: string | null = null
   let stopped = false
+  const steps: string[] = []
 
   const origin = input.baseUrl.replace(/\/$/, "")
   const baseOrigin = new URL(origin).origin
@@ -279,7 +281,7 @@ export async function executeBrowserSimulation(
   await updateProgress(db, simulation.id, {
     status: "running",
     startedAt: Date.now(),
-    currentAction: "launching browser",
+    currentAction: "Launching browser",
   })
 
   const browser = await launch(env.BROWSER, {
@@ -294,9 +296,10 @@ export async function executeBrowserSimulation(
         guardrails: { mode: "readonly" },
       })
       liveViewUrl = live.devtoolsFrontendUrl
+      steps.push("Live View ready")
       await updateProgress(db, simulation.id, {
-        currentAction: "live view ready",
-        resultJson: withLiveView(undefined, liveViewUrl),
+        currentAction: "Live View ready",
+        resultJson: mergeResultJson(undefined, { liveViewUrl, steps }),
         diagnostics: [
           {
             stage: "scenario_execution",
@@ -364,13 +367,18 @@ export async function executeBrowserSimulation(
           break
         }
 
+        const label =
+          simulation.runs > 1
+            ? `Run ${run} · ${actionLabel(action)}`
+            : actionLabel(action)
+        steps.push(label)
         await updateProgress(db, simulation.id, {
-          currentAction: `run ${run}: ${actionLabel(action)}`,
+          currentAction: label,
           pagesVisited,
           eventsGenerated,
           errors,
           diagnostics,
-          resultJson: withLiveView(undefined, liveViewUrl),
+          resultJson: mergeResultJson(undefined, { liveViewUrl, steps }),
         })
 
         try {
@@ -494,12 +502,12 @@ export async function executeBrowserSimulation(
     )
     await updateProgress(db, simulation.id, {
       status: stopped ? "stopped" : errors.length > 0 ? "failed" : "completed",
-      currentAction: stopped ? "stopped" : "completed",
+      currentAction: stopped ? "Stopped" : "Completed",
       pagesVisited,
       eventsGenerated: result.eventsGenerated,
       errors,
       diagnostics,
-      resultJson: JSON.stringify({ ...result, liveViewUrl }),
+      resultJson: JSON.stringify({ ...result, liveViewUrl, steps }),
       completedAt: Date.now(),
     })
   } catch (error) {
@@ -521,12 +529,12 @@ export async function executeBrowserSimulation(
     )
     await updateProgress(db, simulation.id, {
       status: "failed",
-      currentAction: "failed",
+      currentAction: "Failed",
       pagesVisited,
       eventsGenerated,
       errors,
       diagnostics,
-      resultJson: JSON.stringify({ ...result, liveViewUrl }),
+      resultJson: JSON.stringify({ ...result, liveViewUrl, steps }),
       completedAt: Date.now(),
     })
   } finally {

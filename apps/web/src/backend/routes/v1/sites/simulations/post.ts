@@ -260,7 +260,7 @@ export const post = new Hono<AppEnv>()
         .update(siteSimulation)
         .set({
           status: "stopped",
-          currentAction: "stopped",
+          currentAction: "Stopped",
           completedAt: Date.now(),
           runnerTokenHash: null,
         })

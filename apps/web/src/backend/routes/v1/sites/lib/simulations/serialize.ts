@@ -82,6 +82,9 @@ export function serializeSimulation(
     journeys: typeof result?.journeys === "number" ? result.journeys : null,
     liveViewUrl:
       typeof result?.liveViewUrl === "string" ? result.liveViewUrl : null,
+    steps: Array.isArray(result?.steps)
+      ? result.steps.filter((item): item is string => typeof item === "string")
+      : [],
     startedAt: row.startedAt,
     completedAt: row.completedAt,
     createdAt: row.createdAt,

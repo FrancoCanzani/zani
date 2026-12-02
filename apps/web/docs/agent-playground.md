@@ -13,7 +13,7 @@ Traffic simulator for validating Zani analytics with controlled scenarios. Simul
 
 Simulations are stored in `site_simulation`. Every generated event/session carries `simulation_id`. Normal Traffic / Actors / Activity queries exclude `simulation_id != ''` unless you inspect with `simulation_id` (and `simulated=true` in the UI).
 
-Browser modes default to **Browser Run** on the Worker (`BROWSER` binding). The simulation detail page embeds a read-only **Live View** while the run is active. Optionally check **Use local Playwright CLI** to mint a runner token instead.
+Browser modes default to **Browser Run** on the Worker (`BROWSER` binding with `remote: true` locally so Live View works). The simulation detail page embeds a read-only **Live View** while the run is active. Advanced → **Use local Playwright CLI** remains an escape hatch.
 
 ## Local setup
 

@@ -705,6 +705,7 @@ export type PlaygroundSimulation = {
     failedChecks?: number
     inspectPath?: string
     liveViewUrl?: string
+    steps?: string[]
   } | null
   expected: PlaygroundScenario["expected"] | null
   actorType?: string | null
@@ -712,6 +713,7 @@ export type PlaygroundSimulation = {
   pageviews?: number | null
   journeys?: number | null
   liveViewUrl?: string | null
+  steps?: string[]
   startedAt: number | null
   completedAt: number | null
   createdAt: number

@@ -40,7 +40,11 @@ export async function createSimulationRecord(
     speedMs: input.speedMs,
     baseUrl,
     status: "queued",
-    currentAction: needsRunner ? "waiting_for_runner" : "queued",
+    currentAction: needsRunner
+      ? "Waiting for local runner"
+      : isBrowserMode
+        ? "Starting browser"
+        : "Starting",
     pagesVisited: "[]",
     eventsGenerated: 0,
     errorsJson: "[]",

@@ -25,27 +25,27 @@ function sleep(ms: number) {
 function actionLabel(action: ScenarioAction): string {
   switch (action.type) {
     case "goto":
-      return `goto ${action.path}`
+      return `Open ${action.path}`
     case "click":
-      return `click ${action.selector}`
+      return `Click ${action.selector}`
     case "click_text":
-      return `click_text ${action.text}`
+      return `Click “${action.text}”`
     case "wait":
-      return `wait ${action.ms}ms`
+      return `Wait ${action.ms}ms`
     case "track":
-      return `track ${action.name}`
+      return `Track ${action.name}`
     case "fill":
-      return `fill ${action.selector}`
+      return `Fill ${action.selector}`
     case "submit":
-      return `submit ${action.selector}`
+      return `Submit ${action.selector}`
     case "server_event":
       return `${action.collectType} ${action.path}`
     case "http_get":
-      return `http_get ${action.path}`
+      return `GET ${action.path}`
     case "expect_status":
-      return `expect_status ${action.status}`
+      return `Expect HTTP ${action.status}`
     case "abandon":
-      return "abandon"
+      return "Abandon"
     default: {
       const exhaustive: never = action
       return exhaustive
@@ -184,7 +184,7 @@ export async function executeWorkerSimulation(
   await updateProgress(db, simulation.id, {
     status: "running",
     startedAt: Date.now(),
-    currentAction: "starting",
+    currentAction: "Starting",
   })
 
   try {
@@ -200,7 +200,7 @@ export async function executeWorkerSimulation(
         )
         await updateProgress(db, simulation.id, {
           status: "stopped",
-          currentAction: "stopped",
+          currentAction: "Stopped",
           pagesVisited,
           eventsGenerated,
           errors,
@@ -215,9 +215,12 @@ export async function executeWorkerSimulation(
       for (const action of scenario.actions) {
         if (await isStopped(db, simulation.id)) break
 
-        const label = actionLabel(action)
+        const label =
+          simulation.runs > 1
+            ? `Run ${run} · ${actionLabel(action)}`
+            : actionLabel(action)
         await updateProgress(db, simulation.id, {
-          currentAction: `run ${run}: ${label}`,
+          currentAction: label,
           pagesVisited,
           eventsGenerated,
           errors,
@@ -316,7 +319,7 @@ export async function executeWorkerSimulation(
         )
         await updateProgress(db, simulation.id, {
           status: "stopped",
-          currentAction: "stopped",
+          currentAction: "Stopped",
           pagesVisited,
           eventsGenerated,
           errors,
@@ -382,7 +385,7 @@ export async function executeWorkerSimulation(
       status: errors.some((row) => row.includes("requires the local"))
         ? "failed"
         : "completed",
-      currentAction: "completed",
+      currentAction: "Completed",
       pagesVisited,
       eventsGenerated: result.eventsGenerated,
       errors,
@@ -410,7 +413,7 @@ export async function executeWorkerSimulation(
     )
     await updateProgress(db, simulation.id, {
       status: "failed",
-      currentAction: "failed",
+      currentAction: "Failed",
       pagesVisited,
       eventsGenerated,
       diagnostics,
