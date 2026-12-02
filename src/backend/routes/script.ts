@@ -11,8 +11,6 @@ const source = `(() => {
   const maxPropKeys = 8
   const maxPropValueLength = 255
   const aidKey = "zani_aid"
-  const ftKey = "zani_ft"
-  const ltKey = "zani_lt"
   let path = ""
   let utms = {
     utmSource: "",
@@ -88,37 +86,6 @@ const source = `(() => {
       return undefined
     }
   })()
-  const readFirstTouch = () => {
-    try {
-      const raw = localStorage.getItem(ftKey)
-      if (!raw) return
-      const parsed = JSON.parse(raw)
-      if (!parsed || typeof parsed !== "object") return
-      return parsed
-    } catch (_) {}
-  }
-  const writeFirstTouch = (value) => {
-    try {
-      localStorage.setItem(ftKey, JSON.stringify(value))
-    } catch (_) {}
-  }
-  const firstTouch = (() => {
-    const existing = readFirstTouch()
-    if (existing && typeof existing.path === "string") return existing
-    captureUtms()
-    const value = {
-      path: pagePath(),
-      referrer: document.referrer || "",
-      utmSource: utms.utmSource,
-      utmMedium: utms.utmMedium,
-      utmCampaign: utms.utmCampaign,
-      utmContent: utms.utmContent,
-      utmTerm: utms.utmTerm,
-      at: Date.now(),
-    }
-    writeFirstTouch(value)
-    return value
-  })()
   const normalizeProps = (input) => {
     if (!input || typeof input !== "object" || Array.isArray(input)) return
     const props = {}
@@ -179,7 +146,7 @@ const source = `(() => {
       })
       .catch(() => {})
   }
-  const send = (name, referrer, props, identity) => {
+  const send = (name, referrer, props) => {
     captureUtms()
     const body = {
       name,
@@ -191,17 +158,8 @@ const source = `(() => {
       utmCampaign: utms.utmCampaign || undefined,
       utmContent: utms.utmContent || undefined,
       utmTerm: utms.utmTerm || undefined,
-      firstPath: firstTouch.path || undefined,
-      firstReferrer: firstTouch.referrer || undefined,
-      firstUtmSource: firstTouch.utmSource || undefined,
-      firstUtmMedium: firstTouch.utmMedium || undefined,
-      firstUtmCampaign: firstTouch.utmCampaign || undefined,
-      firstUtmContent: firstTouch.utmContent || undefined,
-      firstUtmTerm: firstTouch.utmTerm || undefined,
     }
     if (anonymousId) body.anonymousId = anonymousId
-    if (identity?.userId) body.userId = identity.userId
-    if (identity?.email) body.email = identity.email
     if (props) body.props = props
     post(body)
   }
@@ -215,82 +173,9 @@ const source = `(() => {
   const track = (name, props) => {
     if (typeof name !== "string") return
     const trimmed = name.trim().toLowerCase()
-    if (!namePattern.test(trimmed) || trimmed === "pageview" || trimmed === "identify")
-      return
+    if (!namePattern.test(trimmed) || trimmed === "pageview") return
     if (!path) path = pagePath()
     send(trimmed, document.referrer, normalizeProps(props))
-  }
-  const identify = (userId, traits) => {
-    let id = ""
-    let email = ""
-    let props
-    if (typeof userId === "string") {
-      id = userId.trim().slice(0, 128)
-      if (traits && typeof traits === "object" && !Array.isArray(traits)) {
-        if (typeof traits.email === "string") {
-          email = traits.email.trim().slice(0, 254)
-        }
-        const { email: _email, ...rest } = traits
-        props = normalizeProps(rest)
-      }
-    } else if (userId && typeof userId === "object" && !Array.isArray(userId)) {
-      if (typeof userId.userId === "string") id = userId.userId.trim().slice(0, 128)
-      if (typeof userId.id === "string" && !id) id = userId.id.trim().slice(0, 128)
-      if (typeof userId.email === "string") email = userId.email.trim().slice(0, 254)
-      const { userId: _userId, id: _id, email: _email, ...rest } = userId
-      props = normalizeProps(rest)
-    }
-    if (!id && !email) return
-    if (!path) path = pagePath()
-    send("identify", document.referrer, props, {
-      userId: id || undefined,
-      email: email || undefined,
-    })
-    if (!id) return
-    void fetch(new URL("/api/v1/identify", el.src), {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-write-key": key },
-      body: JSON.stringify({
-        userId: id,
-        email: email || undefined,
-        firstTouch: touchFrom(firstTouch),
-        lastTouch: readLastTouch(),
-      }),
-      keepalive: true,
-    })
-  }
-  const externalReferrer = (value) => {
-    try {
-      const host = new URL(value).hostname
-      if (host && host !== location.hostname) return value
-    } catch (_) {}
-    return ""
-  }
-  const touchFrom = (value) => ({
-    utmSource: value.utmSource,
-    utmMedium: value.utmMedium,
-    utmCampaign: value.utmCampaign,
-    referrer: externalReferrer(value.referrer),
-    landing: value.path.split("?")[0],
-    at: typeof value.at === "number" ? value.at : undefined,
-  })
-  const recordLastTouch = () => {
-    const touch = touchFrom({
-      ...utms,
-      path: location.pathname,
-      referrer: document.referrer || "",
-      at: Date.now(),
-    })
-    if (!touch.utmSource && !touch.referrer) return
-    try {
-      localStorage.setItem(ltKey, JSON.stringify(touch))
-    } catch (_) {}
-  }
-  const readLastTouch = () => {
-    try {
-      const raw = localStorage.getItem(ltKey)
-      return raw ? JSON.parse(raw) : undefined
-    } catch (_) {}
   }
   const push = history.pushState
   const replace = history.replaceState
@@ -307,9 +192,8 @@ const source = `(() => {
   addEventListener("popstate", trackPage)
   addEventListener("hashchange", trackPage)
   captureUtms()
-  recordLastTouch()
   trackPage()
-  window.zani = { track, identify }
+  window.zani = { track }
 })()
 `
 

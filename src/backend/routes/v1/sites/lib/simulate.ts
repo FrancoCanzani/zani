@@ -1,22 +1,12 @@
-import type {
-  event,
-  eventProp,
-  mrrSnapshot,
-  stripeCustomer,
-  visitorIdentity,
-} from "../../../../db/schema"
-import { sourceFor } from "../../../../lib/source"
+import type { event, eventProp } from "../../../../db/schema"
 import { newId } from "../../../../lib/utils"
 
 const dayMs = 24 * 60 * 60 * 1000
-const monthMs = 30 * dayMs
 const historyDays = 180
 const launchDay = 128
-const trialDays = 14
 
 export const simVisitorPrefix = "sim_vis_"
-export const simUserPrefix = "sim_user_"
-export const simCustomerPrefix = "cus_sim_"
+export const batchSize = 50
 
 const referrerPaths: Record<string, string[]> = {
   "google.com": ["/search", "/url"],
@@ -27,17 +17,47 @@ const referrerPaths: Record<string, string[]> = {
   "github.com": ["/franco/zani", "/trending"],
 }
 
-const signupProps = [
-  { plan: "free", place: "hero" },
-  { plan: "free", place: "pricing" },
-  { plan: "pro", place: "pricing" },
-  { plan: "free", place: "docs" },
+const customEvents: Array<{
+  name: string
+  path: string
+  rate: number
+  props: Array<Record<string, string>>
+}> = [
+  {
+    name: "signup",
+    path: "/signup",
+    rate: 0.04,
+    props: [
+      { plan: "free", place: "hero" },
+      { plan: "free", place: "pricing" },
+      { plan: "pro", place: "pricing" },
+      { plan: "free", place: "docs" },
+    ],
+  },
+  {
+    name: "cta_click",
+    path: "/pricing",
+    rate: 0.08,
+    props: [
+      { place: "hero", label: "start_trial" },
+      { place: "pricing", label: "upgrade" },
+      { place: "nav", label: "docs" },
+    ],
+  },
+  {
+    name: "feature_used",
+    path: "/docs",
+    rate: 0.06,
+    props: [
+      { feature: "install", step: "1" },
+      { feature: "events", step: "2" },
+      { feature: "breakdowns", step: "3" },
+    ],
+  },
 ]
 
 type Channel = {
   weight: number
-  signupRate: number
-  paidRate: number
   referrer: string
   utmSource: string
   utmMedium: string
@@ -47,133 +67,48 @@ type Channel = {
   landings: string[]
 }
 
-const blank = {
-  utmSource: "",
-  utmMedium: "",
-  utmCampaign: "",
-  utmContent: "",
-  utmTerm: "",
+function channel(
+  weight: number,
+  referrer: string,
+  landings: string[],
+  utms: Partial<Omit<Channel, "weight" | "referrer" | "landings">> = {}
+): Channel {
+  return {
+    weight,
+    referrer,
+    landings,
+    utmSource: "",
+    utmMedium: "",
+    utmCampaign: "",
+    utmContent: "",
+    utmTerm: "",
+    ...utms,
+  }
 }
 
 const channels: Channel[] = [
-  {
-    weight: 30,
-    signupRate: 0.035,
-    paidRate: 0.22,
-    referrer: "google.com",
-    ...blank,
-    landings: [
-      "/blog/stripe-mrr-explained",
-      "/blog/privacy-analytics",
-      "/compare/plausible",
-      "/docs",
-      "/",
-    ],
-  },
-  {
-    weight: 20,
-    signupRate: 0.05,
-    paidRate: 0.25,
-    referrer: "",
-    ...blank,
-    landings: ["/", "/", "/pricing", "/docs"],
-  },
-  {
-    weight: 9,
-    signupRate: 0.015,
-    paidRate: 0.1,
-    referrer: "reddit.com",
-    ...blank,
-    landings: ["/", "/blog/privacy-analytics"],
-  },
-  {
-    weight: 5,
-    signupRate: 0.025,
-    paidRate: 0.18,
-    referrer: "news.ycombinator.com",
-    ...blank,
-    landings: ["/", "/blog/stripe-mrr-explained"],
-  },
-  {
-    weight: 3,
-    signupRate: 0.02,
-    paidRate: 0.08,
-    referrer: "producthunt.com",
-    ...blank,
-    landings: ["/"],
-  },
-  {
-    weight: 8,
-    signupRate: 0.02,
-    paidRate: 0.15,
-    referrer: "t.co",
-    ...blank,
-    utmSource: "twitter",
-    utmMedium: "social",
-    utmCampaign: "launch",
-    utmContent: "thread",
-    landings: ["/", "/pricing"],
-  },
-  {
-    weight: 5,
-    signupRate: 0.07,
-    paidRate: 0.3,
-    referrer: "",
-    ...blank,
-    utmSource: "newsletter",
-    utmMedium: "email",
-    utmCampaign: "weekly",
-    utmContent: "header",
-    landings: ["/blog/stripe-mrr-explained", "/changelog"],
-  },
-  {
-    weight: 6,
-    signupRate: 0.06,
-    paidRate: 0.28,
-    referrer: "google.com",
-    ...blank,
-    utmSource: "google",
-    utmMedium: "cpc",
-    utmCampaign: "brand",
-    utmContent: "ad1",
-    utmTerm: "revenue analytics",
-    landings: ["/pricing", "/"],
-  },
-  {
-    weight: 5,
-    signupRate: 0.045,
-    paidRate: 0.3,
-    referrer: "chatgpt.com",
-    ...blank,
-    landings: ["/", "/compare/plausible", "/docs"],
-  },
-  {
-    weight: 4,
-    signupRate: 0.02,
-    paidRate: 0.2,
-    referrer: "github.com",
-    ...blank,
-    landings: ["/docs", "/docs/install"],
-  },
-  {
-    weight: 3,
-    signupRate: 0.01,
-    paidRate: 0.1,
-    referrer: "bing.com",
-    ...blank,
-    landings: ["/", "/blog/privacy-analytics"],
-  },
-  {
-    weight: 2,
-    signupRate: 0.03,
-    paidRate: 0.15,
-    referrer: "linkedin.com",
-    ...blank,
-    landings: ["/", "/about"],
-  },
+  channel(30, "google.com", ["/blog/privacy-analytics", "/compare/plausible", "/docs", "/"]),
+  channel(20, "", ["/", "/", "/pricing", "/docs"]),
+  channel(9, "reddit.com", ["/", "/blog/privacy-analytics"]),
+  channel(5, "news.ycombinator.com", ["/", "/blog/privacy-analytics"]),
+  channel(3, "producthunt.com", ["/"]),
+  channel(8, "t.co", ["/", "/pricing"], {
+    utmSource: "twitter", utmMedium: "social", utmCampaign: "launch", utmContent: "thread",
+  }),
+  channel(5, "", ["/blog/privacy-analytics", "/changelog"], {
+    utmSource: "newsletter", utmMedium: "email", utmCampaign: "weekly", utmContent: "header",
+  }),
+  channel(6, "google.com", ["/pricing", "/"], {
+    utmSource: "google", utmMedium: "cpc", utmCampaign: "brand", utmContent: "ad1", utmTerm: "web analytics",
+  }),
+  channel(5, "chatgpt.com", ["/", "/compare/plausible", "/docs"]),
+  channel(4, "github.com", ["/docs", "/docs/install"]),
+  channel(3, "bing.com", ["/", "/blog/privacy-analytics"]),
+  channel(2, "linkedin.com", ["/", "/about"]),
 ]
 
 const launchChannels = [3, 4, 5]
+const launchBoost = [380, 240, 120, 60]
 
 const nextPages = [
   { path: "/pricing", weight: 30 },
@@ -187,11 +122,7 @@ const nextPages = [
 ]
 
 const countries = [
-  {
-    code: "US",
-    weight: 34,
-    cities: ["New York", "San Francisco", "Austin", "Seattle"],
-  },
+  { code: "US", weight: 34, cities: ["New York", "San Francisco", "Austin", "Seattle"] },
   { code: "GB", weight: 10, cities: ["London", "Manchester"] },
   { code: "DE", weight: 9, cities: ["Berlin", "Munich"] },
   { code: "IN", weight: 8, cities: ["Bengaluru", "Mumbai"] },
@@ -203,8 +134,6 @@ const countries = [
   { code: "AU", weight: 4, cities: ["Sydney", "Melbourne"] },
   { code: "JP", weight: 3, cities: ["Tokyo"] },
   { code: "AR", weight: 3, cities: ["Buenos Aires"] },
-  { code: "SE", weight: 2, cities: ["Stockholm"] },
-  { code: "PL", weight: 2, cities: ["Warsaw"] },
 ]
 
 const devices = [
@@ -231,48 +160,6 @@ const devices = [
   },
 ]
 
-const plans = [
-  { mrr: 1900, weight: 45 },
-  { mrr: 4900, weight: 35 },
-  { mrr: 4083, weight: 10 },
-  { mrr: 9900, weight: 10 },
-]
-
-const firstNames = [
-  "Ada",
-  "Ben",
-  "Chloe",
-  "Dan",
-  "Eva",
-  "Finn",
-  "Gia",
-  "Hugo",
-  "Iris",
-  "Jon",
-  "Kai",
-  "Lena",
-  "Max",
-  "Nora",
-  "Omar",
-  "Pia",
-  "Raj",
-  "Sara",
-  "Tom",
-  "Uma",
-]
-const lastNames = [
-  "Park",
-  "Silva",
-  "Novak",
-  "Reyes",
-  "Okafor",
-  "Berg",
-  "Rossi",
-  "Kim",
-  "Dubois",
-  "Shah",
-]
-
 function seeded(seed: number) {
   let state = seed >>> 0
   return () => {
@@ -295,8 +182,6 @@ function pick<T>(items: T[], roll: number): T {
   return items[Math.floor(roll * items.length) % items.length]!
 }
 
-const launchBoost = [380, 240, 120, 60]
-
 function launchVisitorsOn(day: number) {
   return launchBoost[day - launchDay] ?? 0
 }
@@ -311,13 +196,10 @@ function visitorsOn(day: number, dayStartMs: number, random: () => number) {
   )
 }
 
-export function buildSimulation(siteId: string, now = Date.now()) {
+export function buildSimulateRows(siteId: string, now = Date.now()) {
   const random = seeded(11)
   const events: Array<typeof event.$inferInsert> = []
   const props: Array<typeof eventProp.$inferInsert> = []
-  const identities: Array<typeof visitorIdentity.$inferInsert> = []
-  const customers: Array<typeof stripeCustomer.$inferInsert> = []
-  const snapshots: Array<typeof mrrSnapshot.$inferInsert> = []
   const dayStart = Math.floor(now / dayMs) * dayMs - historyDays * dayMs
   let visitorIndex = 0
 
@@ -326,7 +208,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
     const launchVisitors = launchVisitorsOn(day)
     for (let n = 0; n < count; n += 1) {
       const index = visitorIndex++
-      const channel =
+      const ch =
         n < launchVisitors
           ? channels[pick(launchChannels, random())]!
           : weighted(channels, random())
@@ -340,8 +222,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
       if (visitStart > now - 60_000) continue
       let at = visitStart
 
-      const landing = pick(channel.landings, random())
-      const pages = [landing]
+      const pages = [pick(ch.landings, random())]
       const depth = random() < 0.42 ? 1 : 1 + Math.ceil(random() * 4)
       for (let page = 1; page < depth; page += 1) {
         pages.push(weighted(nextPages, random()).path)
@@ -351,9 +232,9 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         siteId,
         visitorId,
         sessionId,
-        referrerHost: channel.referrer,
-        referrerPath: channel.referrer
-          ? pick(referrerPaths[channel.referrer] ?? ["/"], random())
+        referrerHost: ch.referrer,
+        referrerPath: ch.referrer
+          ? pick(referrerPaths[ch.referrer] ?? ["/"], random())
           : "",
         country: country.code,
         city: pick(country.cities, random()),
@@ -361,11 +242,11 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         device: device.device,
         os: pick(device.systems, random()),
         screen: pick(device.screens, random()),
-        utmSource: channel.utmSource,
-        utmMedium: channel.utmMedium,
-        utmCampaign: channel.utmCampaign,
-        utmContent: channel.utmContent,
-        utmTerm: channel.utmTerm,
+        utmSource: ch.utmSource,
+        utmMedium: ch.utmMedium,
+        utmCampaign: ch.utmCampaign,
+        utmContent: ch.utmContent,
+        utmTerm: ch.utmTerm,
       }
       for (const path of pages) {
         events.push({
@@ -379,109 +260,31 @@ export function buildSimulation(siteId: string, now = Date.now()) {
       }
       if (bot) continue
 
-      const sawPricing = pages.includes("/pricing")
-      if (random() > channel.signupRate * (sawPricing ? 2.4 : 0.8)) continue
-
-      const signedUpAt = Math.min(at, now - 60_000)
-      const signupId = newId()
-      events.push({
-        ...base,
-        id: signupId,
-        timestamp: signedUpAt,
-        name: "signup",
-        path: "/signup",
-      })
-      for (const [key, value] of Object.entries(pick(signupProps, random()))) {
-        props.push({
-          id: newId(),
-          eventId: signupId,
-          siteId,
-          timestamp: signedUpAt,
-          key,
-          value,
+      for (const custom of customEvents) {
+        if (random() > custom.rate) continue
+        const eventId = newId()
+        const stamped = Math.min(at, now - 60_000)
+        events.push({
+          ...base,
+          id: eventId,
+          timestamp: stamped,
+          name: custom.name,
+          path: custom.path,
         })
-      }
-
-      const source = sourceFor(channel.utmSource, channel.referrer)
-      const userRef = `${simUserPrefix}${index}`
-      const identityId = newId()
-      const returned = random() < 0.25 ? channels[1]! : channel
-      identities.push({
-        id: identityId,
-        siteId,
-        userRef,
-        emailHash: null,
-        signedUpAt,
-        country: country.code,
-        device: device.device,
-        firstSource: source,
-        firstMedium: channel.utmMedium,
-        firstCampaign: channel.utmCampaign,
-        firstReferrer: channel.referrer,
-        firstLanding: landing,
-        firstSeenAt: visitStart,
-        lastSource: sourceFor(returned.utmSource, returned.referrer),
-        lastMedium: returned.utmMedium,
-        lastCampaign: returned.utmCampaign,
-        lastReferrer: returned.referrer,
-        lastLanding: returned === channel ? landing : "/",
-        lastSeenAt: signedUpAt,
-      })
-
-      const paidAt =
-        signedUpAt + trialDays * dayMs + Math.round(random() * 5 * dayMs)
-      if (paidAt > now || random() > channel.paidRate) continue
-
-      const firstName = pick(firstNames, random())
-      const lastName = pick(lastNames, random())
-      const identified = random() > 0.1
-      const customerId = `${simCustomerPrefix}${index}`
-      const subscriptionId = `sub_sim_${index}`
-      customers.push({
-        siteId,
-        id: customerId,
-        email: `${firstName}.${lastName}${index}@example.com`.toLowerCase(),
-        emailHash: null,
-        name: `${firstName} ${lastName}`,
-        userRef: identified ? userRef : null,
-        identityId: identified ? identityId : null,
-        currency: "usd",
-        mrr: 0,
-        createdAt: signedUpAt,
-      })
-
-      let mrr = weighted(plans, random()).mrr
-      let cycle = 0
-      for (let paid = paidAt; paid <= now; paid += monthMs) {
-        if (cycle > 0 && random() < 0.04) {
-          snapshots.push({
+        for (const [key, value] of Object.entries(pick(custom.props, random()))) {
+          props.push({
+            id: newId(),
+            eventId,
             siteId,
-            sourceId: `end:${subscriptionId}`,
-            customerId,
-            subscriptionId,
-            at: paid,
-            mrr: 0,
-            currency: "usd",
+            timestamp: stamped,
+            key,
+            value,
           })
-          break
         }
-        const change = random()
-        if (cycle > 1 && change < 0.06) mrr = Math.min(9900, mrr * 2 + 100)
-        else if (cycle > 1 && change < 0.08)
-          mrr = Math.max(1900, Math.round(mrr / 2))
-        snapshots.push({
-          siteId,
-          sourceId: `inv:in_sim_${index}_${cycle}`,
-          customerId,
-          subscriptionId,
-          at: paid,
-          mrr,
-          currency: "usd",
-        })
-        cycle += 1
+        at = stamped + 5_000
       }
     }
   }
 
-  return { events, props, identities, customers, snapshots }
+  return { events, props }
 }
