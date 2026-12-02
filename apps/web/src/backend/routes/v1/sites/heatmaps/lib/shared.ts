@@ -2,11 +2,7 @@ import { and, eq, inArray, type SQL } from "drizzle-orm"
 
 import { event, eventProp } from "../../../../../db/schema"
 import type { Database } from "../../../../../lib/db"
-import {
-  eventRangeWhere,
-  simulationScopeFromQuery,
-  type SimulationScope,
-} from "../../lib/range"
+import { eventRangeWhere } from "../../lib/range"
 import { parseRange, type StatsRange } from "../../lib/stats"
 
 export const clickEventNames = [
@@ -29,7 +25,6 @@ export type HeatmapFilters = {
   actorType?: string
   actorProvider?: string
   device?: string
-  scope: SimulationScope
 }
 
 export function parseHeatmapQuery(query: {
@@ -40,8 +35,6 @@ export function parseHeatmapQuery(query: {
   actor_type?: string
   actor_provider?: string
   device?: string
-  simulated?: string
-  simulation_id?: string
 }):
   | { ok: true; range: StatsRange; filters: HeatmapFilters }
   | { ok: false; message: string } {
@@ -58,7 +51,6 @@ export function parseHeatmapQuery(query: {
       actorType: query.actor_type?.trim() || undefined,
       actorProvider: query.actor_provider?.trim() || undefined,
       device: query.device?.trim() || undefined,
-      scope: simulationScopeFromQuery(query),
     },
   }
 }
@@ -70,7 +62,7 @@ export function heatmapEventWhere(
   names: readonly string[]
 ): SQL {
   const parts: Array<SQL | undefined> = [
-    eventRangeWhere(siteId, range, filters.scope),
+    eventRangeWhere(siteId, range),
     inArray(event.name, [...names]),
     inArray(event.sessionKind, [...browserSessionKinds]),
   ]

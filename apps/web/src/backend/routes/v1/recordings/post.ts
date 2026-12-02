@@ -9,7 +9,6 @@ import {
 import { createDb } from "../../../lib/db"
 import { newId, nowMs } from "../../../lib/utils"
 import type { AppEnv } from "../../../types"
-
 import {
   enrichFromAnalyticsSession,
   isReplayableSessionKind,
@@ -33,11 +32,7 @@ export const post = new Hono<AppEnv>().post(
     const resolved = await resolveSiteFromWriteKey(
       db,
       writeKey,
-      c.req.header("origin"),
-      {
-        environment: c.env.ENVIRONMENT,
-        simulationId: body.simulationId,
-      }
+      c.req.header("origin")
     )
     if ("error" in resolved) {
       if (resolved.error === "origin") {
@@ -75,8 +70,6 @@ export const post = new Hono<AppEnv>().post(
         return c.json({ error: "not_replayable" as const }, 400)
       }
 
-      const simulationId = resolved.simulationId
-
       const actorType =
         sessionMeta?.actorType ||
         (body.actor?.type === "agent" ? "agent" : "human")
@@ -100,7 +93,7 @@ export const post = new Hono<AppEnv>().post(
         actorType,
         actorProvider,
         sessionKind,
-        simulationId: sessionMeta?.simulationId || simulationId || "",
+        simulationId: sessionMeta?.simulationId || "",
         status: "recording",
         startedAt,
         endedAt: null as number | null,

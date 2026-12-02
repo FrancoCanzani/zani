@@ -12,14 +12,13 @@ export const Route = createFileRoute(
 )({
   loaderDeps: ({ search }) => statsSearch(search),
   loader: async ({ context, params, deps }) => {
-    const { range, filters, includeSimulated } = statsQueryFromSearch(deps)
+    const { range, filters } = statsQueryFromSearch(deps)
     await context.queryClient.query(
       heatmapPagesQueryOptions(
         params.slug,
         params.siteId,
         range,
-        filters,
-        includeSimulated
+        filters
       )
     )
   },

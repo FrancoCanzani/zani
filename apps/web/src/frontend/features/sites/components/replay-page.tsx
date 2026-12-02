@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
-import { getRouteApi, Link } from "@tanstack/react-router"
+import { getRouteApi } from "@tanstack/react-router"
 import { useEffect, useRef, useState } from "react"
 
 import {
@@ -53,7 +53,6 @@ function actorLabel(row: SessionRecording) {
   const base = agent
     ? `Browser agent${row.actorProvider ? ` · ${row.actorProvider}` : ""}`
     : "Human"
-  if (row.simulationId) return `Simulated · ${base}`
   return base
 }
 
@@ -70,7 +69,6 @@ export function ReplayPage() {
     recordingsQueryOptions(slug, siteId, {
       sessionId: search.sessionId,
       journeyId: search.journeyId,
-      simulationId: search.simulationId,
       actorType: search.actorType,
     })
   )
@@ -100,15 +98,12 @@ export function ReplayPage() {
               title="Replay"
               description="Session history for humans and browser agents."
             />
-            {(search.journeyId || search.simulationId || search.actorType) && (
+            {(search.journeyId || search.actorType) && (
               <p className="rounded-lg border border-border/70 px-2.5 py-1.5 text-[12px] text-muted-foreground">
                 Filtered
                 {search.actorType ? ` · ${search.actorType}` : ""}
                 {search.journeyId
                   ? ` · journey ${search.journeyId.slice(0, 8)}`
-                  : ""}
-                {search.simulationId
-                  ? ` · simulation ${search.simulationId.slice(0, 8)}`
                   : ""}
               </p>
             )}
@@ -223,20 +218,6 @@ export function ReplayPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {detail.data.recording.simulationId ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      to="/$slug/$siteId/playground/$simulationId"
-                      params={{
-                        slug,
-                        siteId,
-                        simulationId: detail.data.recording.simulationId,
-                      }}
-                    >
-                      Open simulation
-                    </Link>
-                  </Button>
-                ) : null}
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button type="button" size="sm" variant="outline">

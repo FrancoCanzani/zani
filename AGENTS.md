@@ -2,7 +2,7 @@
 
 ## Scope
 
-This repository is first-party web analytics for small teams: traffic, visitors, events, actors, conversions, session replay, heatmaps, and the agent playground.
+This repository is first-party web analytics for small teams: traffic, visitors, events, actors, conversions, session replay, and heatmaps.
 
 One-line product: see where traffic and conversions come from.
 
@@ -12,7 +12,9 @@ Do not add URL shortening, link redirects, click maps, escrow, marketplaces, or 
 
 Do not add web vitals / RUM / Speed unless explicitly requested.
 
-v1 is sites, pageviews with a first-party anonymous visitor id, custom event properties, conversion definitions, actor analytics, playground simulations, session replay, and heatmaps stored in D1. Do not take a cut of payments. Do not build invoicing or Stripe billing for this product unless asked.
+Do not add an Agent Playground, scripted traffic simulator, or browser-run simulation product unless explicitly requested.
+
+v1 is sites, pageviews with a first-party anonymous visitor id, custom event properties, conversion definitions, actor analytics, session replay, and heatmaps stored in D1. Do not take a cut of payments. Do not build invoicing or Stripe billing for this product unless asked.
 
 Authentication is Better Auth email OTP on `/api/v1/auth`. Do not add passwords, OAuth, or extra auth providers unless asked.
 
@@ -92,9 +94,9 @@ Do not seed, insert, or copy data — real or fake — unless asked.
 
 Resource identifiers live in Wrangler configuration (`apps/web/wrangler.jsonc`). Do not hardcode Cloudflare IDs throughout application code.
 
-Use bindings (`env.DB`, `env.EMAIL`, `env.BROWSER`, `env.RECORDINGS`) rather than the Cloudflare REST API.
+Use bindings (`env.DB`, `env.EMAIL`, `env.RECORDINGS`) rather than the Cloudflare REST API.
 
-Do not provision KV, Analytics Engine, Queues, or Durable Objects unless the current task requires them. Browser Run (`BROWSER`) powers Agent Playground browser modes and Live View.
+Do not provision KV, Analytics Engine, Queues, Durable Objects, or Browser Run unless the current task requires them.
 
 Do not set `send_email.remote` to `true` in local Wrangler config.
 

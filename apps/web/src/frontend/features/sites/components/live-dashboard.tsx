@@ -77,7 +77,6 @@ export function LiveDashboard() {
     search,
     filters,
     includeBots,
-    includeSimulated,
     timeZone,
     toggleFilter,
   } = useSiteSearch()
@@ -97,8 +96,7 @@ export function LiveDashboard() {
       undefined,
       range,
       filters,
-      includeBots,
-      includeSimulated
+      includeBots
     )
   )
   const online = useQuery(siteOnlineQueryOptions(slug, siteId))
@@ -130,7 +128,6 @@ export function LiveDashboard() {
             range={range}
             filters={filters}
             includeBots={includeBots}
-            includeSimulated={includeSimulated}
             search={search}
             onSelect={toggleFilter}
           />
@@ -141,7 +138,6 @@ export function LiveDashboard() {
           range={range}
           filters={filters}
           includeBots={includeBots}
-          includeSimulated={includeSimulated}
           live
           framed
           now={now}

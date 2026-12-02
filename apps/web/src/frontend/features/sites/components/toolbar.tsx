@@ -8,11 +8,13 @@ import { FilterMenu } from "./filter-menu"
 import { RangePicker } from "./range-picker"
 import {
   activeFilterChips,
+  actorFilterLabels,
   dependentFilters,
   filterKeys,
   filterLabels,
   rangeLabels,
   zonedParts,
+  type ActorFilterValue,
   type SiteSearch,
 } from "../lib/search"
 
@@ -138,7 +140,6 @@ export function Toolbar({
     surface === "activity" ||
     surface === "actors" ||
     surface === "heatmaps"
-  const showBots = surface === "traffic" || surface === "activity"
   const showFilterChips = showFilter
 
   return (
@@ -220,39 +221,6 @@ export function Toolbar({
         </>
       ) : null}
 
-      {showBots ? (
-        <Button
-          type="button"
-          size="xs"
-          variant={search.bots ? "secondary" : "ghost"}
-          aria-pressed={Boolean(search.bots)}
-          title="Off: humans and agents only. On: also include crawler and bot traffic."
-          onClick={() => patchSearch({ bots: search.bots ? undefined : true })}
-        >
-          {search.bots ? "Bots included" : "Include bots"}
-        </Button>
-      ) : null}
-
-      {search.simulated || search.simulation_id ? (
-        <Button
-          type="button"
-          size="xs"
-          variant="secondary"
-          onClick={() =>
-            patchSearch({
-              simulated: undefined,
-              simulation_id: undefined,
-            })
-          }
-        >
-          <span className="text-muted-foreground">Simulated</span>
-          {search.simulation_id
-            ? search.simulation_id.slice(0, 8)
-            : "included"}
-          <XIcon data-icon="inline-end" />
-        </Button>
-      ) : null}
-
       {showFilterChips
         ? chips.map((chip) => (
             <Button
@@ -270,7 +238,9 @@ export function Toolbar({
               <span className="text-muted-foreground">
                 {filterLabels[chip.key]}
               </span>
-              {chip.value || "(none)"}
+              {chip.key === "actor" && chip.value in actorFilterLabels
+                ? actorFilterLabels[chip.value as ActorFilterValue]
+                : chip.value || "(none)"}
               <XIcon data-icon="inline-end" />
             </Button>
           ))

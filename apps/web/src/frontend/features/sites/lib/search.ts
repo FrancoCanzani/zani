@@ -23,7 +23,17 @@ export const attributionDimensions = [
   "landing",
 ] as const
 export const touches = ["first", "last"] as const
+export const actorFilterValues = [
+  "human",
+  "agent",
+  "crawler",
+  "bot",
+  "unknown",
+  "all",
+] as const
+
 export const filterKeys = [
+  "actor",
   "source",
   "path",
   "referrer",
@@ -42,12 +52,12 @@ export const filterKeys = [
   "utm_campaign",
   "utm_content",
   "utm_term",
-  "simulation_id",
 ] as const
 
 export type RangePreset = (typeof rangePresets)[number]
 export type Metric = (typeof metrics)[number]
 export type FilterKey = (typeof filterKeys)[number]
+export type ActorFilterValue = (typeof actorFilterValues)[number]
 export type AttributionDimension = (typeof attributionDimensions)[number]
 export type Touch = (typeof touches)[number]
 export type Grain = "minute" | "hour" | "day" | "week"
@@ -68,14 +78,11 @@ export const siteSearchSchema = z.object({
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
     .transform((value) => value === true || value === "true"),
-  simulated: z
-    .union([z.literal("true"), z.literal("false"), z.boolean()])
-    .optional()
-    .transform((value) => value === true || value === "true"),
   live: z
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
     .transform((value) => value === true || value === "true"),
+  actor: z.enum(actorFilterValues).optional(),
   source: z.string().optional(),
   path: z.string().optional(),
   referrer: z.string().optional(),
@@ -94,7 +101,6 @@ export const siteSearchSchema = z.object({
   utm_campaign: z.string().optional(),
   utm_content: z.string().optional(),
   utm_term: z.string().optional(),
-  simulation_id: z.string().optional(),
 })
 
 export type SiteSearch = z.infer<typeof siteSearchSchema>
@@ -107,18 +113,17 @@ export const siteSearchDefaults = {
   tz: "UTC",
   compare: false,
   bots: false,
-  simulated: false,
   live: false,
 } satisfies Partial<SiteSearch>
 
 export type StatsSearch = Pick<
   SiteSearch,
-  "range" | "from" | "to" | "tz" | "bots" | "simulated" | FilterKey
+  "range" | "from" | "to" | "tz" | "bots" | FilterKey
 >
 
 export function statsSearch(search: SiteSearch): StatsSearch {
-  const { range, from, to, tz, bots, simulated } = search
-  return { range, from, to, tz, bots, simulated, ...filtersFromSearch(search) }
+  const { range, from, to, tz, bots } = search
+  return { range, from, to, tz, bots, ...filtersFromSearch(search) }
 }
 
 export const hourMs = 60 * 60 * 1000
@@ -307,12 +312,19 @@ export function liveRange(now: number) {
   }
 }
 
-export function filtersFromSearch(
-  search: StatsSearch
-): Partial<Record<FilterKey, string>> {
-  const filters: Partial<Record<FilterKey, string>> = {}
+export type StatsFilters = {
+  [K in Exclude<FilterKey, "actor">]?: string
+} & {
+  actor?: ActorFilterValue
+}
+
+export function filtersFromSearch(search: StatsSearch): StatsFilters {
+  const filters: StatsFilters = {}
+  if (search.actor !== undefined) filters.actor = search.actor
   for (const key of filterKeys) {
-    if (search[key] !== undefined) filters[key] = search[key]
+    if (key === "actor") continue
+    const value = search[key]
+    if (value !== undefined) filters[key] = value
   }
   return filters
 }
@@ -325,6 +337,8 @@ export function dependentFilters(key: FilterKey): Partial<SiteSearch> {
       return { prop: undefined, prop_value: undefined }
     case "prop":
       return { prop_value: undefined }
+    case "actor":
+      return { bots: undefined }
     case "source":
     case "path":
     case "referrer_path":
@@ -340,7 +354,6 @@ export function dependentFilters(key: FilterKey): Partial<SiteSearch> {
     case "utm_campaign":
     case "utm_content":
     case "utm_term":
-    case "simulation_id":
       return {}
     default: {
       const exhaustive: never = key
@@ -357,6 +370,7 @@ export function activeFilterChips(search: SiteSearch) {
 }
 
 export const filterLabels: Record<FilterKey, string> = {
+  actor: "Actor",
   source: "Channel",
   path: "Page",
   referrer: "Referrer",
@@ -375,7 +389,15 @@ export const filterLabels: Record<FilterKey, string> = {
   utm_campaign: "UTM campaign",
   utm_content: "UTM content",
   utm_term: "UTM term",
-  simulation_id: "Simulation",
+}
+
+export const actorFilterLabels: Record<ActorFilterValue, string> = {
+  human: "Human",
+  agent: "Agent",
+  crawler: "Crawler",
+  bot: "Bot",
+  unknown: "Unknown",
+  all: "All actors",
 }
 
 export const metricLabels: Record<Metric, string> = {

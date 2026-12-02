@@ -30,7 +30,6 @@ function Dashboard() {
     range,
     filters,
     includeBots,
-    includeSimulated,
     timeZone,
     patchSearch,
     toggleFilter,
@@ -43,8 +42,7 @@ function Dashboard() {
       undefined,
       range,
       filters,
-      includeBots,
-      includeSimulated
+      includeBots
     )
   )
   const previousTotals = useSuspenseQuery(
@@ -54,8 +52,7 @@ function Dashboard() {
       undefined,
       previousRange,
       filters,
-      includeBots,
-      includeSimulated
+      includeBots
     )
   )
   const metric = trafficMetricFromSearch(search.metric)
@@ -93,7 +90,6 @@ function Dashboard() {
             range={range}
             filters={filters}
             includeBots={includeBots}
-            includeSimulated={includeSimulated}
             search={search}
             onSelect={toggleFilter}
           />

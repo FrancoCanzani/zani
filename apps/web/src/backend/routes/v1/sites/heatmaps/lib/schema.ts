@@ -10,8 +10,6 @@ export const heatmapsQuerySchema = z.object({
   actor_type: z.enum(["human", "agent", "bot", "crawler", "unknown"]).optional(),
   actor_provider: filterValue.optional(),
   device: filterValue.optional(),
-  simulated: z.enum(["0", "1"]).optional(),
-  simulation_id: filterValue.optional(),
 })
 
 export const heatmapPagesQuerySchema = heatmapsQuerySchema.omit({ path: true })

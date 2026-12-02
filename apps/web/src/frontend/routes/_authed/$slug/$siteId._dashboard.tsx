@@ -24,8 +24,7 @@ export const Route = createFileRoute(
   pendingComponent: pendingScreen("Loading dashboard…"),
   notFoundComponent: NotFoundScreen,
   loader: async ({ context, params, deps }) => {
-    const { range, filters, includeBots, includeSimulated } =
-      statsQueryFromSearch(deps)
+    const { range, filters, includeBots } = statsQueryFromSearch(deps)
     await Promise.all([
       context.queryClient.query({
         ...workspaceQueryOptions(params.slug),
@@ -38,8 +37,7 @@ export const Route = createFileRoute(
           undefined,
           range,
           filters,
-          includeBots,
-          includeSimulated
+          includeBots
         )
       ),
     ])

@@ -34,7 +34,6 @@ export function SiteLayout() {
     range,
     filters,
     includeBots,
-    includeSimulated,
     timeZone,
     patchSearch,
   } = useSiteSearch()
@@ -48,8 +47,7 @@ export function SiteLayout() {
       undefined,
       range,
       filters,
-      includeBots,
-      includeSimulated
+      includeBots
     )
   )
   const { data: workspaceData } = useSuspenseQuery(workspaceQueryOptions(slug))
@@ -132,11 +130,6 @@ export function SiteLayout() {
                 patchSearch={patchSearch}
               />
             ) : null}
-            <Button asChild variant="outline" size="xs">
-              <Link to="/$slug/$siteId/playground" params={{ slug, siteId }}>
-                Playground
-              </Link>
-            </Button>
             {import.meta.env.DEV ? (
               <Button
                 type="button"

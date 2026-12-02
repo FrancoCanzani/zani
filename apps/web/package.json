@@ -4,10 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prep:demo": "bun run --cwd ../demo build && node ./scripts/copy-playground-demo.mjs",
-    "dev": "bun run prep:demo && node ./node_modules/vite/bin/vite.js",
+    "dev": "node ./node_modules/vite/bin/vite.js",
     "build:sdk": "bun run --cwd ../../packages/sdk build",
-    "build": "bun run build:sdk && bun run prep:demo && vite build",
+    "build": "bun run build:sdk && vite build",
     "preview": "bun run build && vite preview",
     "deploy": "bun run build && wrangler deploy",
     "lint": "eslint .",
@@ -21,7 +20,6 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.5",
-    "@cloudflare/playwright": "^1.4.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/source-code-pro": "^5.3.0",
     "@hono/zod-validator": "^0.9.1",
@@ -29,7 +27,6 @@
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.102.8",
     "@tanstack/react-router": "^1.170.36",
-    "@zani-analytics/playground": "workspace:*",
     "@zani-analytics/sdk": "workspace:*",
     "@zani-analytics/shared": "workspace:*",
     "better-auth": "^1.7.5",

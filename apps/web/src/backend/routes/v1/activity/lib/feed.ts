@@ -61,16 +61,11 @@ async function loadTraffic(
     ...filterConditions(query),
   ]
   if (query.bots !== "1") conditions.push(humanTrafficCondition())
-  if (query.simulated !== "1" && !query.simulation_id) {
-    conditions.push(liveEventCondition())
-  }
+  conditions.push(liveEventCondition())
   if (query.event === undefined) conditions.push(ne(event.name, "identify"))
   if (query.source) {
     conditions.push(
-      await sourceCondition(db, siteId, range, query.source, {
-        includeSimulated:
-          query.simulated === "1" || Boolean(query.simulation_id),
-      })
+      await sourceCondition(db, siteId, range, query.source)
     )
   }
   const propFilters = propFilterConditions(query)
@@ -125,15 +120,10 @@ async function loadSignups(
     ...filterConditions(query),
   ]
   if (query.bots !== "1") conditions.push(humanTrafficCondition())
-  if (query.simulated !== "1" && !query.simulation_id) {
-    conditions.push(liveEventCondition())
-  }
+  conditions.push(liveEventCondition())
   if (query.source) {
     conditions.push(
-      await sourceCondition(db, siteId, range, query.source, {
-        includeSimulated:
-          query.simulated === "1" || Boolean(query.simulation_id),
-      })
+      await sourceCondition(db, siteId, range, query.source)
     )
   }
   const propFilters = propFilterConditions(query)

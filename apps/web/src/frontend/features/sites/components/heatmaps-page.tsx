@@ -1,5 +1,4 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Badge } from "@components/ui/badge"
@@ -34,7 +33,6 @@ export function HeatmapsPage() {
     search,
     patchSearch,
     includeBots,
-    includeSimulated,
   } = useSiteSearch()
   const [actorType, setActorType] = useState<HeatmapActorType | undefined>()
   const [actorProvider, setActorProvider] = useState<string | undefined>()
@@ -48,8 +46,7 @@ export function HeatmapsPage() {
       undefined,
       range,
       filters,
-      includeBots,
-      includeSimulated
+      includeBots
     )
   )
   const domain = siteQuery.data.site.domain
@@ -65,8 +62,7 @@ export function HeatmapsPage() {
       slug,
       siteId,
       range,
-      heatmapFilters,
-      includeSimulated
+      heatmapFilters
     )
   )
   const pages = useMemo(
@@ -97,8 +93,7 @@ export function HeatmapsPage() {
       siteId,
       range,
       selectedPath,
-      heatmapFilters,
-      includeSimulated
+      heatmapFilters
     )
   )
   const scrollQuery = useQuery(
@@ -107,8 +102,7 @@ export function HeatmapsPage() {
       siteId,
       range,
       selectedPath,
-      heatmapFilters,
-      includeSimulated
+      heatmapFilters
     )
   )
 
@@ -127,23 +121,6 @@ export function HeatmapsPage() {
         description="Click density and scroll depth over a live preview of the page. Pointer clicks with reliable coordinates appear on the map."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={includeSimulated ? "secondary" : "outline"}
-              aria-pressed={includeSimulated}
-              title="Playground and Simulate data are hidden by default."
-              onClick={() =>
-                patchSearch({
-                  simulated: includeSimulated ? undefined : true,
-                  ...(includeSimulated
-                    ? { simulation_id: undefined, path: undefined }
-                    : {}),
-                })
-              }
-            >
-              {includeSimulated ? "Simulated included" : "Include simulated"}
-            </Button>
             <Select
               value={actorType || "all"}
               onValueChange={(value) =>
@@ -185,29 +162,6 @@ export function HeatmapsPage() {
         }
       />
 
-      {filters.simulation_id ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm">
-          <p className="text-muted-foreground">
-            Filtered to simulation{" "}
-            <span className="font-mono text-[12px] text-foreground">
-              {filters.simulation_id}
-            </span>
-          </p>
-          <Button asChild size="xs" variant="outline">
-            <Link
-              to="/$slug/$siteId/playground/$simulationId"
-              params={{
-                slug,
-                siteId,
-                simulationId: filters.simulation_id,
-              }}
-            >
-              Open simulation
-            </Link>
-          </Button>
-        </div>
-      ) : null}
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
         <section className="lg:sticky lg:top-4 lg:self-start">
           <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
@@ -218,30 +172,10 @@ export function HeatmapsPage() {
             </div>
             <div className="max-h-[min(70vh,640px)] space-y-1 overflow-y-auto p-2">
               {pages.length === 0 && !pagesQuery.isLoading ? (
-                <div className="space-y-3 rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
-                  {includeSimulated ? (
-                    <p>
-                      No click or scroll interactions in this range. Run a
-                      Playground browser scenario, or enable interaction
-                      tracking on the live site.
-                    </p>
-                  ) : (
-                    <>
-                      <p>
-                        No live interactions in this range. Playground traffic
-                        is hidden until you include simulated data.
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => patchSearch({ simulated: true })}
-                      >
-                        Include simulated
-                      </Button>
-                    </>
-                  )}
-                </div>
+                <p className="rounded-lg border border-dashed border-border/70 px-3 py-6 text-sm text-muted-foreground">
+                  No click or scroll interactions in this range. Enable
+                  interaction tracking on the live site.
+                </p>
               ) : null}
               {pagesQuery.isLoading ? (
                 <p className="px-2 py-4 text-sm text-muted-foreground">

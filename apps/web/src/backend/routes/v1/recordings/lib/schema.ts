@@ -8,7 +8,6 @@ export const recordingStartSchema = z.object({
   sessionId: uuid,
   anonymousId: uuid.optional(),
   path: z.string().trim().min(1).max(2048).optional(),
-  simulationId: uuid.optional(),
   actor: z
     .object({
       type: z.enum(["human", "agent", "crawler"]).optional(),
@@ -27,7 +26,6 @@ export const recordingChunkSchema = z.object({
   events: z.array(z.unknown()).min(1).max(2_000),
   startedAt: z.number().int().positive(),
   endedAt: z.number().int().positive(),
-  simulationId: uuid.optional(),
 })
 
 export const recordingFinalizeSchema = z.object({
@@ -35,7 +33,6 @@ export const recordingFinalizeSchema = z.object({
   recordingId: uuid,
   status: z.enum(["completed", "incomplete", "failed"]).default("completed"),
   endedAt: z.number().int().positive().optional(),
-  simulationId: uuid.optional(),
 })
 
 export const recordingIngestSchema = z.discriminatedUnion("action", [
@@ -49,6 +46,5 @@ export const recordingsListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   sessionId: uuid.optional(),
   journeyId: z.string().trim().max(128).optional(),
-  simulationId: uuid.optional(),
   actorType: z.enum(["human", "agent", "crawler"]).optional(),
 })

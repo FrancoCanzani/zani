@@ -9,7 +9,6 @@ import { heatmaps } from "./heatmaps"
 import { patch } from "./patch"
 import { post } from "./post"
 import { siteRecordings } from "./recordings"
-import { simulations } from "./simulations"
 
 export const sites = new Hono<AppEnv>()
   .route("/", get)
@@ -17,6 +16,5 @@ export const sites = new Hono<AppEnv>()
   .route("/", patch)
   .route("/", remove)
   .route("/:siteId/activity", activity)
-  .route("/:siteId/simulations", simulations)
   .route("/:siteId/recordings", siteRecordings)
   .route("/:siteId/heatmaps", heatmaps)

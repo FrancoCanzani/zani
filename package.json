@@ -10,7 +10,6 @@
     "build": "turbo run build",
     "build:sdk": "turbo run build --filter=@zani-analytics/sdk",
     "build:web": "turbo run build --filter=@zani-analytics/web",
-    "playground": "bun run --cwd apps/playground start",
     "lint": "turbo run lint --filter=@zani-analytics/web",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "check-types": "turbo run check-types",

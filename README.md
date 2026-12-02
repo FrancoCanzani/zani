@@ -1,17 +1,16 @@
 # Zani
 
-First-party analytics for small teams, self-hostable on Cloudflare.
+Revenue attribution for small SaaS teams, self-hostable on Cloudflare.
 
-Product line: **See where traffic and conversions come from** — pageviews, visitors, custom events, actors, session replay, and heatmaps.
+Product line: **See which sources bring paying customers.**
 
 ## Monorepo
 
 ```
 apps/web              Cloudflare app (TanStack SPA + Hono Worker)
-apps/playground       Local Playwright runner (Agent Playground browser modes)
+apps/demo             Local instrumented demo site
 packages/sdk          @zani-analytics/sdk (browser IIFE + ESM)
 packages/shared       @zani-analytics/shared (domain types)
-packages/playground   Scenario definitions for the Agent Playground
 packages/config       shared TypeScript configs
 ```
 
@@ -46,6 +45,7 @@ const zani = createClient({
 })
 
 zani.track("signup", { plan: "pro" })
+zani.identify(user.id, { email: user.email })
 zani.agent.identify({
   provider: "openai",
   agent: "research-agent",
@@ -56,8 +56,6 @@ zani.agent.identify({
 Server-side crawlers and agents use a separate **server key** with `POST /api/v1/collect/server`. See [apps/web/docs/server-ingestion.md](apps/web/docs/server-ingestion.md).
 
 Session / journey model (visitor vs session vs actor vs source): [apps/web/docs/session-journey.md](apps/web/docs/session-journey.md).
-
-Agent Playground (controlled traffic simulator): [apps/web/docs/agent-playground.md](apps/web/docs/agent-playground.md).
 
 Public tunnel checklist: [apps/web/docs/tunnel-readiness.md](apps/web/docs/tunnel-readiness.md).
 
@@ -73,8 +71,22 @@ bun run dev
 
 The Vite + Cloudflare dev server listens on [http://localhost:5173](http://localhost:5173).
 
-For browser playground modes, also install Chromium once:
+## Commands
 
-```bash
-bun run --cwd apps/playground install:browsers
-```
+| Command | Purpose |
+| --- | --- |
+| `bun run dev` | Develop `apps/web` |
+| `bun run build` | Build all packages (turbo) |
+| `bun run build:sdk` | Build SDK only (ESM + IIFE + CDN artifact) |
+| `bun run check-types` | Typecheck all packages |
+| `bun run deploy` | Build + `wrangler deploy` for `apps/web` |
+
+## Stack
+
+- Bun workspaces + Turborepo
+- TanStack Router + React
+- Tailwind CSS + shadcn/ui
+- Hono on Cloudflare Workers
+- Cloudflare D1 + Email
+- Drizzle
+- Better Auth (email OTP)

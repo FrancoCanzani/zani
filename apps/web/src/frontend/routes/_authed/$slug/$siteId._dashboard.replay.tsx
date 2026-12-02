@@ -8,7 +8,6 @@ const searchSchema = z.object({
   recordingId: z.string().uuid().optional(),
   sessionId: z.string().uuid().optional(),
   journeyId: z.string().optional(),
-  simulationId: z.string().uuid().optional(),
   actorType: z.enum(["human", "agent", "crawler"]).optional(),
 })
 
@@ -22,7 +21,6 @@ export const Route = createFileRoute(
       recordingsQueryOptions(params.slug, params.siteId, {
         sessionId: deps.sessionId,
         journeyId: deps.journeyId,
-        simulationId: deps.simulationId,
         actorType: deps.actorType,
       })
     )

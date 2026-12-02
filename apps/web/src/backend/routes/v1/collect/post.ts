@@ -23,7 +23,6 @@ import {
   normalizeProps,
 } from "./lib/normalize"
 import { originAllowed, originHost } from "./lib/origin"
-import { resolveAcceptedSimulationId } from "./lib/resolve-simulation"
 import { collectBodySchema } from "./lib/schema"
 import { sessionize } from "./lib/sessionize"
 import { touchAnalyticsSession } from "./lib/touch-session"
@@ -109,19 +108,7 @@ export const post = new Hono<AppEnv>().post(
     }
 
     const body = c.req.valid("json")
-    const simulationId = await resolveAcceptedSimulationId(
-      db,
-      matched.id,
-      body.simulationId
-    )
-    // Playground Browser Run hits collect from the current tunnel/host; do not
-    // force site.domain to match while an active simulation is driving traffic.
-    const playgroundOriginBypass =
-      c.env.ENVIRONMENT === "development" && simulationId !== ""
-    if (
-      !playgroundOriginBypass &&
-      !originAllowed(originHost(c.req.header("origin")), matched.domain)
-    ) {
+    if (!originAllowed(originHost(c.req.header("origin")), matched.domain)) {
       return c.json({ error: "origin" as const, domain: matched.domain }, 403)
     }
 
@@ -221,7 +208,7 @@ export const post = new Hono<AppEnv>().post(
       taskId: session.taskId,
       ...actorFields,
       ingestChannel: "browser",
-      simulationId,
+      simulationId: "",
     })
 
     await touchAnalyticsSession(db, {
@@ -233,7 +220,7 @@ export const post = new Hono<AppEnv>().post(
       timestamp: now,
       path: dims.path,
       eventName: dims.name,
-      simulationId,
+      simulationId: "",
     })
 
     if (mergedProps.length > 0) {
@@ -249,11 +236,7 @@ export const post = new Hono<AppEnv>().post(
       )
     }
 
-    if (
-      !simulationId &&
-      dims.name === "pageview" &&
-      isHumanActor(actor.type)
-    ) {
+    if (dims.name === "pageview" && isHumanActor(actor.type)) {
       c.executionCtx.waitUntil(
         notifyFirstPageview(c.env, db, {
           site: matched,

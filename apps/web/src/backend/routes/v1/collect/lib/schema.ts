@@ -43,7 +43,6 @@ export const collectBodySchema = z.object({
       taskId: z.string().trim().max(128).optional(),
     })
     .optional(),
-  simulationId: z.string().trim().uuid().optional(),
 })
 
 export type CollectBody = z.infer<typeof collectBodySchema>

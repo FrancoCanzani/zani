@@ -105,7 +105,6 @@ function FeedList({
   range,
   filters,
   includeBots,
-  includeSimulated,
   live,
   framed,
   now,
@@ -118,7 +117,6 @@ function FeedList({
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
-  includeSimulated: boolean
   live: boolean
   now: number
   onSelect: (key: FilterKey, value: string) => void
@@ -131,8 +129,7 @@ function FeedList({
         type,
         range,
         filters,
-        includeBots,
-        includeSimulated
+        includeBots
       )
     )
   const items = data.pages.flatMap((page) => page.items)
@@ -225,7 +222,6 @@ export function ActivityFeed(props: {
   range: StatsRange
   filters: StatsFilters
   includeBots: boolean
-  includeSimulated?: boolean
   live: boolean
   framed: boolean
   now: number
@@ -253,7 +249,6 @@ export function ActivityFeed(props: {
       <Suspense fallback={<FeedFallback />}>
         <FeedList
           {...props}
-          includeSimulated={props.includeSimulated ?? false}
           type={type}
         />
       </Suspense>

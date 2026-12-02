@@ -41,4 +41,3 @@ dist-ssr
 # typescript
 *.tsbuildinfo
 apps/demo/.env
-apps/web/public/__playground__/
