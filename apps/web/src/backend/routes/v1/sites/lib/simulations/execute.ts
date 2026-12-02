@@ -225,7 +225,7 @@ export async function executeWorkerSimulation(
 
         switch (action.type) {
           case "wait":
-            await sleep(Math.max(0, Math.min(action.ms, simulation.speedMs || action.ms)))
+            await sleep(Math.max(0, action.ms))
             break
           case "abandon":
             errors.push(action.note || "abandoned")
@@ -295,6 +295,30 @@ export async function executeWorkerSimulation(
         }
 
         if (simulation.speedMs > 0) await sleep(simulation.speedMs)
+      }
+
+      // Inner break on stop must not fall through to completed on the last run.
+      if (await isStopped(db, simulation.id)) {
+        const result = await buildSimulationResult(
+          db,
+          matched.id,
+          simulation.id,
+          scenario.id,
+          errors,
+          diagnostics
+        )
+        await updateProgress(db, simulation.id, {
+          status: "stopped",
+          currentAction: "stopped",
+          pagesVisited,
+          eventsGenerated,
+          errors,
+          diagnostics,
+          resultJson: JSON.stringify(result),
+          completedAt: Date.now(),
+          clearRunnerToken: true,
+        })
+        return
       }
     }
 

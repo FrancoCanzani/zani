@@ -98,39 +98,46 @@ async function report(
   }
 }
 
-async function injectSimulationId(page: Page, simulationId: string) {
+async function prepareCollectRouting(
+  page: Page,
+  simulationId: string,
+  collectRewrite?: string
+) {
+  // One handler only — later Playwright routes shadow earlier ones, so a
+  // separate rewrite route would drop simulationId injection.
   await page.route("**/api/v1/collect**", async (route) => {
     const request = route.request()
     if (request.method() !== "POST") {
+      if (collectRewrite) {
+        await route.continue({
+          url: collectRewrite,
+          method: request.method(),
+          headers: request.headers(),
+          postData: request.postData() ?? undefined,
+        })
+        return
+      }
       await route.continue()
       return
     }
-    const raw = request.postData() || "{}"
-    try {
-      const body = JSON.parse(raw) as Record<string, unknown>
-      body.simulationId = simulationId
-      await route.continue({
-        postData: JSON.stringify(body),
-        headers: {
-          ...request.headers(),
-          "content-type": "application/json",
-        },
-      })
-    } catch {
-      await route.continue()
-    }
-  })
-}
 
-async function maybeRewriteCollect(page: Page, collectRewrite?: string) {
-  if (!collectRewrite) return
-  await page.route("**/api/v1/collect", async (route) => {
-    const request = route.request()
+    let postData = request.postData() ?? undefined
+    try {
+      const body = JSON.parse(postData || "{}") as Record<string, unknown>
+      body.simulationId = simulationId
+      postData = JSON.stringify(body)
+    } catch {
+      // Keep original body if it is not JSON.
+    }
+
     await route.continue({
-      url: collectRewrite,
+      ...(collectRewrite ? { url: collectRewrite } : {}),
       method: request.method(),
-      headers: request.headers(),
-      postData: request.postData() ?? undefined,
+      headers: {
+        ...request.headers(),
+        "content-type": "application/json",
+      },
+      postData,
     })
   })
 }
@@ -226,8 +233,7 @@ export async function runBrowserSimulation(input: {
         : undefined,
   })
   const page = await context.newPage()
-  await injectSimulationId(page, input.simulationId)
-  await maybeRewriteCollect(page, input.collectRewrite)
+  await prepareCollectRouting(page, input.simulationId, input.collectRewrite)
 
   page.on("request", (request) => {
     if (

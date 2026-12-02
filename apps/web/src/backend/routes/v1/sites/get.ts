@@ -204,7 +204,12 @@ export const get = new Hono<AppEnv>()
         range,
         query,
         query.source
-          ? [await sourceCondition(db, matched.id, range, query.source)]
+          ? [
+              await sourceCondition(db, matched.id, range, query.source, {
+                includeSimulated:
+                  query.simulated === "1" || Boolean(query.simulation_id),
+              }),
+            ]
           : []
       )
       const propFilters = propFilterConditions(query)
@@ -230,7 +235,7 @@ export const get = new Hono<AppEnv>()
         db
           .select({ id: event.id })
           .from(event)
-          .where(eq(event.siteId, matched.id))
+          .where(and(eq(event.siteId, matched.id), liveEventCondition()))
           .limit(1),
       ])
 

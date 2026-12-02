@@ -135,6 +135,9 @@ export const playground = new Hono<AppEnv>()
           200
         )
       }
+      if (row.status === "completed" || row.status === "failed") {
+        return c.json({ error: "already_finished" as const }, 409)
+      }
 
       const body = c.req.valid("json")
       const nextStatus = body.status ?? row.status

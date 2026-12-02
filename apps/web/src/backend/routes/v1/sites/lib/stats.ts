@@ -238,7 +238,8 @@ export async function sourceCondition(
   db: Database,
   siteId: string,
   range: StatsRange,
-  source: string
+  source: string,
+  options: { includeSimulated?: boolean } = {}
 ): Promise<SQL> {
   if (source === "direct") {
     return and(eq(event.utmSource, ""), eq(event.referrerHost, ""))!
@@ -252,7 +253,8 @@ export async function sourceCondition(
         gte(event.timestamp, range.start),
         lt(event.timestamp, range.end),
         eq(event.utmSource, ""),
-        ne(event.referrerHost, "")
+        ne(event.referrerHost, ""),
+        ...(options.includeSimulated ? [] : [liveEventCondition()])
       )
     )
   const matching = hosts

@@ -74,6 +74,7 @@ Defined in `packages/playground/src/scenarios.ts`:
 - **Stop** marks the row `stopped`, clears the runner token, and runners close the browser.
 - Runner tokens expire after 2 hours, are single-claim, and are cleared on terminal status.
 - Collect only accepts `simulationId` when it matches an active (`queued`/`running`) simulation for that site — spoofed ids are ignored.
+- Browser `--collect-rewrite` keeps `simulationId` injection in the same Playwright route handler (rewrite alone would shadow injection).
 - **Detail** (`/$slug/$siteId/playground/$simulationId`) shows timeline, diagnostics by stage, and expected vs actual verdicts (`passed` / `failed` / `warning` / `not_applicable`).
 - **Inspect activity / actors** filters by `simulation_id` (default analytics still exclude simulated traffic).
 - **Rerun** creates a new simulation id with the same scenario settings; previous runs are preserved.
