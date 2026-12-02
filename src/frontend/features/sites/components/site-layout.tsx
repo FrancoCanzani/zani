@@ -65,13 +65,12 @@ export function SiteLayout() {
     mutationFn: () => simulateSiteViews(slug, siteId),
     onSuccess: async (result) => {
       toast.success(
-        `Simulated ${result.inserted.toLocaleString()} pageviews, ${result.signups} signups, and ${result.customers} customers`
+        `Simulated ${result.inserted.toLocaleString()} pageviews`
       )
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["site-stats", slug, siteId],
         }),
-        queryClient.invalidateQueries({ queryKey: ["revenue", slug, siteId] }),
         queryClient.invalidateQueries({
           queryKey: ["activity", slug, siteId],
         }),

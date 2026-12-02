@@ -14,17 +14,7 @@ export const metrics = [
   "sessions",
   "views",
   "bounce",
-  "signups",
-  "new_mrr",
-  "mrr",
 ] as const
-export const attributionDimensions = [
-  "source",
-  "medium",
-  "campaign",
-  "landing",
-] as const
-export const touches = ["first", "last"] as const
 export const filterKeys = [
   "source",
   "path",
@@ -49,15 +39,11 @@ export const filterKeys = [
 export type RangePreset = (typeof rangePresets)[number]
 export type Metric = (typeof metrics)[number]
 export type FilterKey = (typeof filterKeys)[number]
-export type AttributionDimension = (typeof attributionDimensions)[number]
-export type Touch = (typeof touches)[number]
 export type Grain = "minute" | "hour" | "day" | "week"
 
 export const siteSearchSchema = z.object({
   range: z.enum(rangePresets).default("30d"),
   metric: z.enum(metrics).default("visitors"),
-  by: z.enum(attributionDimensions).default("source"),
-  touch: z.enum(touches).default("first"),
   from: z.string().optional(),
   to: z.string().optional(),
   tz: z.string().default("UTC"),
@@ -98,8 +84,6 @@ export type SiteSearch = z.infer<typeof siteSearchSchema>
 export const siteSearchDefaults = {
   range: "30d",
   metric: "visitors",
-  by: "source",
-  touch: "first",
   tz: "UTC",
   compare: false,
   bots: false,
@@ -376,9 +360,6 @@ export const metricLabels: Record<Metric, string> = {
   sessions: "Visits",
   views: "Pageviews",
   bounce: "Bounce rate",
-  signups: "Signups",
-  new_mrr: "New MRR",
-  mrr: "MRR",
 }
 
 export const rangeLabels: Record<RangePreset, string> = {
@@ -393,7 +374,6 @@ export const rangeLabels: Record<RangePreset, string> = {
 
 export type TrafficMetric = "visitors" | "sessions" | "views" | "bounce"
 export type ChartTrafficMetric = "visitors" | "sessions" | "views"
-export type RevenueChartMetric = "new_mrr" | "mrr"
 
 export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
   switch (metric) {
@@ -402,30 +382,6 @@ export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
     case "views":
     case "bounce":
       return metric
-    case "signups":
-    case "new_mrr":
-    case "mrr":
-      return "visitors"
-    default: {
-      const exhaustive: never = metric
-      return exhaustive
-    }
-  }
-}
-
-export function revenueChartMetricFromSearch(
-  metric: Metric
-): RevenueChartMetric {
-  switch (metric) {
-    case "new_mrr":
-    case "mrr":
-      return metric
-    case "visitors":
-    case "sessions":
-    case "views":
-    case "bounce":
-    case "signups":
-      return "mrr"
     default: {
       const exhaustive: never = metric
       return exhaustive

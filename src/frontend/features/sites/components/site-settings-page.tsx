@@ -24,7 +24,6 @@ import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
 
-import { RevenueSettings } from "@features/revenue/components/revenue-settings"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 import {
   canManageBusiness,
@@ -43,12 +42,6 @@ import { InstallStatus } from "./install-status"
 import { useRememberedWriteKey } from "../lib/write-key"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/settings")
-
-const stripeResultMessages = {
-  connected: "Stripe connected. Run the first sync to import history.",
-  denied: "Stripe connection was cancelled.",
-  error: "Could not connect Stripe. Try again or use a restricted key.",
-} as const
 
 const hostnamePattern =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/
@@ -83,7 +76,6 @@ async function refreshSite(
 
 export function SiteSettingsPage() {
   const { slug, siteId } = routeApi.useParams()
-  const { stripe: stripeResult } = routeApi.useSearch()
   const navigate = routeApi.useNavigate()
   const queryClient = useQueryClient()
   const { data } = useSuspenseQuery(sitesQueryOptions(slug))
@@ -163,21 +155,6 @@ export function SiteSettingsPage() {
       }
     },
   })
-
-  useEffect(() => {
-    if (!stripeResult) return
-    if (stripeResult === "connected") {
-      toast.success(stripeResultMessages.connected, { id: "stripe-oauth" })
-    } else {
-      toast.error(stripeResultMessages[stripeResult], { id: "stripe-oauth" })
-    }
-    void navigate({
-      search: {},
-      hash: "revenue",
-      replace: true,
-      resetScroll: false,
-    })
-  }, [navigate, stripeResult])
 
   useEffect(() => {
     form.reset({ name: site.name, domain: site.domain })
@@ -323,13 +300,6 @@ export function SiteSettingsPage() {
           )}
         </section>
       ) : null}
-
-      <RevenueSettings
-        slug={slug}
-        siteId={siteId}
-        domain={site.domain}
-        canManage={canManage}
-      />
 
       {canManage ? (
         <section className="space-y-3 border-t pt-8">

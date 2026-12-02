@@ -78,7 +78,6 @@ export type SiteSummary = {
   siteId: string
   visitors: number
   previousVisitors: number
-  mrr: { currency: string; value: number; previous: number } | null
 }
 
 export function sitesSummaryQueryOptions(slug: string) {
@@ -237,10 +236,6 @@ export type SiteSetup = {
   firstPageviewAt: number | null
   firstPageviewPath: string | null
   lastPageviewAt: number | null
-  signups: number
-  firstIdentifyAt: number | null
-  lastIdentifyAt: number | null
-  linkedCustomers: number
 }
 
 export function siteSetupQueryOptions(slug: string, siteId: string) {
@@ -271,10 +266,7 @@ export async function simulateSiteViews(slug: string, siteId: string) {
   if (!response.ok) {
     throw new Error("Could not simulate views.")
   }
-  return requireJson<{ inserted: number; signups: number; customers: number }>(
-    response,
-    "inserted"
-  )
+  return requireJson<{ inserted: number }>(response, "inserted")
 }
 
 export function statsQueryFromSearch(search: StatsSearch): StatsQuery {
@@ -365,46 +357,23 @@ export function siteOnlineQueryOptions(slug: string, siteId: string) {
   })
 }
 
-export const activityTypes = ["all", "pageviews", "signups", "revenue"] as const
+export const activityTypes = ["all", "pageviews", "events"] as const
 
 export type ActivityType = (typeof activityTypes)[number]
 
-export type ActivityItem =
-  | {
-      kind: "pageview" | "event"
-      id: string
-      at: number
-      name: string
-      path: string
-      source: string
-      referrer: string
-      country: string
-      city: string
-      browser: string
-      device: string
-    }
-  | {
-      kind: "signup"
-      id: string
-      at: number
-      firstSource: string
-      lastSource: string
-      landing: string
-      country: string
-      firstSeenAt: number
-    }
-  | {
-      kind: "revenue"
-      id: string
-      at: number
-      movement: "new" | "expansion" | "contraction" | "churn" | "reactivation"
-      amount: number
-      mrrAfter: number
-      currency: string
-      customer: string
-      firstSource: string | null
-      firstSeenAt: number | null
-    }
+export type ActivityItem = {
+  kind: "pageview" | "event"
+  id: string
+  at: number
+  name: string
+  path: string
+  source: string
+  referrer: string
+  country: string
+  city: string
+  browser: string
+  device: string
+}
 
 type ActivityPage = { items: ActivityItem[]; nextBefore: number | null }
 

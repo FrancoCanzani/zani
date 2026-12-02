@@ -34,7 +34,6 @@ import {
 } from "@components/ui/empty"
 import { Input } from "@components/ui/input"
 
-import { formatMoney } from "@features/revenue/api"
 import {
   changePercent,
   deleteSite,
@@ -50,7 +49,7 @@ import {
   parseWorkspaceRole,
 } from "@features/workspaces/lib/role"
 
-type SortKey = "name" | "visitors" | "mrr"
+type SortKey = "name" | "visitors"
 type SortDir = "asc" | "desc"
 
 const routeApi = getRouteApi("/_authed/$slug/")
@@ -72,11 +71,6 @@ function Delta({ value, label }: { value: number; label: string }) {
 
 function visitorsDeltaLabel(change: number) {
   return `${change > 0 ? "+" : ""}${change}%`
-}
-
-function mrrDeltaLabel(change: number, currency: string) {
-  const sign = change > 0 ? "+" : change < 0 ? "−" : ""
-  return `${sign}${formatMoney(Math.abs(change), currency)}`
 }
 
 function MetricPair({
@@ -125,23 +119,6 @@ function SiteVisitors({ summary }: { summary: SiteSummary | undefined }) {
   )
 }
 
-function SiteMrr({ summary }: { summary: SiteSummary | undefined }) {
-  if (!summary?.mrr || !hasCount(summary.mrr.value, summary.mrr.previous)) {
-    return null
-  }
-  const mrrChange = summary.mrr.value - summary.mrr.previous
-  return (
-    <MetricPair
-      total={formatMoney(summary.mrr.value, summary.mrr.currency)}
-      variation={changeLabel(
-        mrrChange,
-        mrrDeltaLabel(mrrChange, summary.mrr.currency)
-      )}
-      className="ml-auto w-auto sm:w-auto"
-    />
-  )
-}
-
 function SortHeader({
   label,
   active,
@@ -180,23 +157,6 @@ function TotalsRow({ summaries }: { summaries: SiteSummary[] }) {
   const visitorsChange = changePercent(visitors, previousVisitors) ?? 0
   const showVisitors = hasCount(visitors, previousVisitors)
 
-  const mrrByCurrency = new Map<string, { value: number; previous: number }>()
-  for (const row of summaries) {
-    if (!row.mrr) continue
-    const known = mrrByCurrency.get(row.mrr.currency) ?? {
-      value: 0,
-      previous: 0,
-    }
-    mrrByCurrency.set(row.mrr.currency, {
-      value: known.value + row.mrr.value,
-      previous: known.previous + row.mrr.previous,
-    })
-  }
-  const mrr =
-    [...mrrByCurrency.entries()].sort((a, b) => b[1].value - a[1].value)[0] ??
-    null
-  const mrrChange = mrr ? mrr[1].value - mrr[1].previous : 0
-  const showMrr = mrr ? hasCount(mrr[1].value, mrr[1].previous) : false
   return (
     <tr className="border-t border-foreground/15">
       <td className="py-3 font-medium">Total</td>
@@ -208,15 +168,6 @@ function TotalsRow({ summaries }: { summaries: SiteSummary[] }) {
               visitorsChange,
               visitorsDeltaLabel(visitorsChange)
             )}
-            className="ml-auto w-auto sm:w-auto"
-          />
-        ) : null}
-      </td>
-      <td className="hidden py-3 text-right font-mono text-xs text-muted-foreground sm:table-cell">
-        {showMrr && mrr ? (
-          <MetricPair
-            total={formatMoney(mrr[1].value, mrr[0])}
-            variation={changeLabel(mrrChange, mrrDeltaLabel(mrrChange, mrr[0]))}
             className="ml-auto w-auto sm:w-auto"
           />
         ) : null}
@@ -261,7 +212,6 @@ function SiteActions({
 function metricValue(summary: SiteSummary | undefined, key: SortKey) {
   if (!summary) return 0
   if (key === "visitors") return summary.visitors
-  if (key === "mrr") return summary.mrr?.value ?? 0
   return 0
 }
 
@@ -408,14 +358,6 @@ export function SitesPage() {
                     onClick={() => toggleSort("visitors")}
                   />
                 </th>
-                <th className="hidden py-2.5 text-right font-normal sm:table-cell">
-                  <SortHeader
-                    label="MRR"
-                    active={sort.key === "mrr"}
-                    dir={sort.dir}
-                    onClick={() => toggleSort("mrr")}
-                  />
-                </th>
                 <th className="py-2.5 text-right font-normal">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -443,9 +385,6 @@ export function SitesPage() {
                     </td>
                     <td className="py-3 text-right font-mono text-xs text-muted-foreground">
                       <SiteVisitors summary={summary} />
-                    </td>
-                    <td className="hidden py-3 text-right font-mono text-xs text-muted-foreground sm:table-cell">
-                      <SiteMrr summary={summary} />
                     </td>
                     <td className="py-2 text-right">
                       {canManage ? (
@@ -507,8 +446,8 @@ export function SitesPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete {pending?.domain}?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Pageviews and revenue for this site are removed. Type{" "}
-                  {pending?.domain} to confirm.
+                  Pageviews for this site are removed. Type {pending?.domain} to
+                  confirm.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <Input

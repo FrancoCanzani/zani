@@ -74,9 +74,7 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
       <p className="text-muted-foreground">
         {framework === "html"
           ? "Paste this before the closing body tag. For Vite, Astro, or any static site, it goes in the main HTML file."
-          : "Add this once in the root layout so every page records views."}{" "}
-        After signup, call{" "}
-        <code className="font-mono text-xs">zani.identify(userId)</code>.
+          : "Add this once in the root layout so every page records views."}
       </p>
       <p className="text-muted-foreground">{note}</p>
     </section>

@@ -36,8 +36,6 @@ function agentPrompt(site: CreatedSite) {
     `<script defer data-key="${site.writeKey}" src="${origin}/script.js"></script>`,
     "",
     `Add that once before </body>. On Next.js, put it in the root layout. Otherwise put it in the main HTML file. It records pageviews for ${site.domain} only.`,
-    "",
-    "After signup, call zani.identify(userId, { email }). Use the same userId as Stripe client_reference_id, or as customer metadata zani_user_id.",
   ].join("\n")
 }
 
