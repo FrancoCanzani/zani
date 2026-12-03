@@ -36,9 +36,16 @@ export type {
   VerificationResult,
 } from "./types"
 export {
+  clearPrefixCache,
+  resolveActorVerification,
   verificationSupportForSignature,
   verificationSupportForUserAgent,
   verifyActorIdentity,
+  verifyHttpMessageSignatures,
+  verifyIpRange,
+  verifyReverseForwardDns,
+  type BotAuthHeaders,
   type PendingVerification,
   type VerificationSupport,
+  type VerifyNetwork,
 } from "./verify"

@@ -25,7 +25,11 @@ export type BehavioralSignals = {
 export type VerificationResult = {
   provider: string
   passed: boolean
-  method: "ip_range" | "reverse_dns" | "forward_dns"
+  method:
+    | "ip_range"
+    | "reverse_dns"
+    | "forward_dns"
+    | "http_message_signature"
   detail?: string
 }
 
