@@ -269,14 +269,18 @@ export const siteConversion = sqliteTable(
     siteId: text("site_id")
       .notNull()
       .references(() => site.id, { onDelete: "cascade" }),
-    eventName: text("event_name").notNull(),
+    kind: text("kind").notNull().default("event"),
+    eventName: text("event_name").notNull().default(""),
+    pathPattern: text("path_pattern").notNull().default(""),
     label: text("label").notNull(),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [
-    uniqueIndex("site_conversion_site_event_idx").on(
+    uniqueIndex("site_conversion_site_kind_match_idx").on(
       table.siteId,
-      table.eventName
+      table.kind,
+      table.eventName,
+      table.pathPattern
     ),
     index("site_conversion_site_created_idx").on(table.siteId, table.createdAt),
   ]

@@ -1,19 +1,27 @@
 import type { AnyColumn, SQL } from "drizzle-orm"
 import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm"
 
-import { event, eventProp } from "../../../../db/schema"
+import { analyticsSession, event, eventProp } from "../../../../db/schema"
 import {
   actorTrafficCondition,
   humanTrafficCondition,
   liveEventCondition,
+  liveSessionCondition,
 } from "../../../../lib/actor"
 import type { ActorType } from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import { sourceFor } from "../../../../lib/source"
 
 import {
+  hasPropFilters,
+  operatorForKey,
+  parseFilterValues,
+  propFilterConditions,
+  stringFilterConditions,
+  type FilterQuery,
+} from "./filters"
+import {
   actorFilterValues,
-  filterKeys,
   type ActorFilterValue,
   type Breakdown,
   type FilterKey,
@@ -122,24 +130,8 @@ function isCustomEventBreakdown(breakdown: Breakdown | undefined) {
   )
 }
 
-export function filterConditions(
-  filters: Partial<Record<FilterKey, string | undefined>>
-): SQL[] {
-  const conditions: SQL[] = []
-  for (const key of filterKeys) {
-    const value = filters[key]
-    if (value === undefined) continue
-    if (
-      key === "source" ||
-      key === "prop" ||
-      key === "prop_value" ||
-      key === "actor"
-    ) {
-      continue
-    }
-    conditions.push(eq(dimensionColumns[key], value))
-  }
-  return conditions
+export function filterConditions(filters: FilterQuery): SQL[] {
+  return stringFilterConditions(filters)
 }
 
 function parseActorFilter(
@@ -149,18 +141,7 @@ function parseActorFilter(
   return actorFilterValues.find((item) => item === value)
 }
 
-export function propFilterConditions(
-  filters: Partial<Record<FilterKey, string | undefined>>
-): SQL[] {
-  const conditions: SQL[] = []
-  if (filters.prop !== undefined) {
-    conditions.push(eq(eventProp.key, filters.prop))
-  }
-  if (filters.prop_value !== undefined) {
-    conditions.push(eq(eventProp.value, filters.prop_value))
-  }
-  return conditions
-}
+export { propFilterConditions } from "./filters"
 
 export function trafficConditions(input: {
   breakdown: Breakdown | undefined
@@ -226,15 +207,14 @@ export function asNumber(value: unknown): number {
 export function siteWhere(
   siteId: string,
   range: StatsRange,
-  query: Partial<Record<FilterKey, string | undefined>> & {
+  query: FilterQuery & {
     breakdown?: Breakdown
-    event?: string
     bots?: string
-    actor?: string
   },
   extra: SQL[] = []
 ) {
   const actor = parseActorFilter(query.actor)
+  const eventValues = parseFilterValues(query.event)
   return and(
     eq(event.siteId, siteId),
     gte(event.timestamp, range.start),
@@ -243,23 +223,19 @@ export function siteWhere(
     ...extra,
     ...trafficConditions({
       breakdown: query.breakdown,
-      eventFilter: query.event,
+      eventFilter: eventValues[0],
       includeBots: query.bots === "1" || actor === "all",
       actor,
     })
   )
 }
 
-// Channels come from a regex over referrer hosts, so resolve the matching hosts first.
-export async function sourceCondition(
+async function resolveSourceHosts(
   db: Database,
   siteId: string,
   range: StatsRange,
-  source: string
-): Promise<SQL> {
-  if (source === "direct") {
-    return and(eq(event.utmSource, ""), eq(event.referrerHost, ""))!
-  }
+  sources: string[]
+) {
   const hosts = await db
     .selectDistinct({ host: event.referrerHost })
     .from(event)
@@ -273,17 +249,101 @@ export async function sourceCondition(
         liveEventCondition()
       )
     )
-  const matching = hosts
+  const wanted = new Set(sources)
+  return hosts
     .map((row) => row.host)
-    .filter((host) => sourceFor("", host) === source)
-  const byUtm = sql`lower(${event.utmSource}) = ${source}`
-  if (matching.length === 0) return byUtm
-  // One JSON parameter instead of one per host keeps this under D1's bound-parameter limit.
-  const hostList = sql`(select value from json_each(${JSON.stringify(matching)}))`
-  return or(
-    byUtm,
-    and(eq(event.utmSource, ""), sql`${event.referrerHost} in ${hostList}`)
-  )!
+    .filter((host) => wanted.has(sourceFor("", host)))
+}
+
+// Channels come from a regex over referrer hosts, so resolve the matching hosts first.
+export async function sourceCondition(
+  db: Database,
+  siteId: string,
+  range: StatsRange,
+  source: string,
+  operator: ReturnType<typeof operatorForKey> = "is"
+): Promise<SQL> {
+  const values = parseFilterValues(source)
+  if (values.length === 0) return sql`1 = 1`
+
+  if (operator === "contains" || operator === "not_contains") {
+    const parts = values.flatMap((value) => {
+      const needle = value.toLowerCase()
+      return [
+        sql`lower(${event.utmSource}) like ${`%${needle}%`}`,
+        sql`lower(${event.referrerHost}) like ${`%${needle}%`}`,
+      ]
+    })
+    const matched = or(...parts)!
+    return operator === "contains" ? matched : sql`not (${matched})`
+  }
+
+  const includesDirect = values.includes("direct")
+  const named = values.filter((value) => value !== "direct")
+  const matching =
+    named.length > 0
+      ? await resolveSourceHosts(db, siteId, range, named)
+      : []
+  const clauses: SQL[] = []
+  if (includesDirect) {
+    clauses.push(and(eq(event.utmSource, ""), eq(event.referrerHost, ""))!)
+  }
+  for (const value of named) {
+    clauses.push(sql`lower(${event.utmSource}) = ${value}`)
+  }
+  if (matching.length > 0) {
+    const hostList = sql`(select value from json_each(${JSON.stringify(matching)}))`
+    clauses.push(
+      and(eq(event.utmSource, ""), sql`${event.referrerHost} in ${hostList}`)!
+    )
+  }
+  const matched =
+    clauses.length === 0
+      ? sql`1 = 0`
+      : clauses.length === 1
+        ? clauses[0]!
+        : or(...clauses)!
+  return operator === "is_not" ? sql`not (${matched})` : matched
+}
+
+export async function averageVisitDurationMs(
+  db: Database,
+  siteId: string,
+  range: StatsRange,
+  eventWhere: ReturnType<typeof and>
+): Promise<number | null> {
+  const sessions = db
+    .selectDistinct({ sessionId: event.sessionId })
+    .from(event)
+    .where(
+      and(
+        eventWhere,
+        ne(event.sessionId, ""),
+        sql`${event.sessionKind} in ('browser_human', 'browser_agent')`
+      )
+    )
+    .as("filtered_sessions")
+
+  const [row] = await db
+    .select({
+      averageDurationMs: sql<
+        number | null
+      >`avg(case when ${analyticsSession.endedAt} > ${analyticsSession.startedAt} then ${analyticsSession.endedAt} - ${analyticsSession.startedAt} else null end)`,
+    })
+    .from(analyticsSession)
+    .innerJoin(sessions, eq(sessions.sessionId, analyticsSession.id))
+    .where(
+      and(
+        eq(analyticsSession.siteId, siteId),
+        liveSessionCondition(),
+        gte(analyticsSession.startedAt, range.start),
+        lt(analyticsSession.startedAt, range.end)
+      )
+    )
+
+  if (row?.averageDurationMs == null) return null
+  const value = Number(row.averageDurationMs)
+  return Number.isFinite(value) ? value : null
 }
 
 async function loadSourceBreakdown(
@@ -326,13 +386,9 @@ async function loadSourceBreakdown(
 
 function needsPropJoin(
   breakdown: Breakdown | undefined,
-  filters: Partial<Record<FilterKey, string | undefined>>
+  filters: FilterQuery
 ) {
-  return (
-    isPropBreakdown(breakdown) ||
-    filters.prop !== undefined ||
-    filters.prop_value !== undefined
-  )
+  return isPropBreakdown(breakdown) || hasPropFilters(filters)
 }
 
 export async function loadBreakdownRows(
@@ -342,7 +398,7 @@ export async function loadBreakdownRows(
     where: ReturnType<typeof and>
     grain: Grain
     timeZone?: string
-    filters: Partial<Record<FilterKey, string | undefined>>
+    filters: FilterQuery
   }
 ) {
   const { breakdown, where, grain, timeZone, filters } = input
@@ -396,7 +452,7 @@ async function loadPropBreakdown(
   input: {
     breakdown: "prop_key" | "prop_value"
     where: ReturnType<typeof and>
-    filters: Partial<Record<FilterKey, string | undefined>>
+    filters: FilterQuery
   }
 ) {
   const series =

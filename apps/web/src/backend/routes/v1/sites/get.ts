@@ -14,7 +14,14 @@ import type { AppEnv } from "../../../types"
 import { workspaceFromContext } from "../workspaces/lib/context"
 
 import { loadActorsAnalytics } from "./lib/actors"
-import { listConversionDefinitions } from "./lib/conversions"
+import {
+  conversionMatchCondition,
+  getConversionDefinition,
+  goalVisitorCondition,
+  listConversionDefinitions,
+  loadTrafficGoals,
+} from "./lib/conversions"
+import { parseFilterValues } from "./lib/filters"
 import { loadSite } from "./lib/load"
 import { simVisitorPrefix } from "./lib/simulate"
 import { actorsQuerySchema, statsQuerySchema } from "./lib/schema"
@@ -22,6 +29,7 @@ import { serializeSite } from "./lib/serialize"
 import { loadSiteSummaries } from "./lib/summary"
 import {
   asNumber,
+  averageVisitDurationMs,
   loadBreakdownRows,
   parseRange,
   pointLimit,
@@ -179,14 +187,34 @@ export const get = new Hono<AppEnv>()
       }
 
       const range = parsed.range
-      const where = siteWhere(
-        matched.id,
-        range,
-        query,
-        query.source
-          ? [await sourceCondition(db, matched.id, range, query.source)]
-          : []
-      )
+      const extra = []
+      if (query.source) {
+        extra.push(
+          await sourceCondition(
+            db,
+            matched.id,
+            range,
+            query.source,
+            query.source_op ?? "is"
+          )
+        )
+      }
+      if (query.goal) {
+        const definition = await getConversionDefinition(
+          db,
+          matched.id,
+          query.goal
+        )
+        const match = definition
+          ? conversionMatchCondition([definition])
+          : undefined
+        if (match) {
+          extra.push(goalVisitorCondition(matched.id, range, match))
+        } else {
+          extra.push(sql`1 = 0`)
+        }
+      }
+      const where = siteWhere(matched.id, range, query, extra)
       const propFilters = propFilterConditions(query)
       const joinProps =
         propFilters.length > 0 ||
@@ -205,16 +233,25 @@ export const get = new Hono<AppEnv>()
             .where(totalsWhere)
         : totalsQuery.where(where)
 
-      const [[totals], [seen]] = await Promise.all([
+      const [[totals], [seen], averageDurationMs, rows] = await Promise.all([
         totalsPromise,
         db
           .select({ id: event.id })
           .from(event)
           .where(and(eq(event.siteId, matched.id), liveEventCondition()))
           .limit(1),
+        averageVisitDurationMs(db, matched.id, range, where),
+        loadBreakdownRows(db, {
+          breakdown: query.breakdown,
+          where,
+          grain: range.grain,
+          timeZone: query.tz,
+          filters: query,
+        }),
       ])
 
       const totalViews = asNumber(totals?.views)
+      const totalVisitors = asNumber(totals?.visitors)
       const totalSessions = asNumber(totals?.sessions)
       const viewsPerVisit =
         totalSessions === 0
@@ -222,7 +259,11 @@ export const get = new Hono<AppEnv>()
           : Math.round((totalViews / totalSessions) * 100) / 100
 
       let bounceRate = 0
-      if (query.event === undefined && !joinProps && totalSessions > 0) {
+      if (
+        parseFilterValues(query.event).length === 0 &&
+        !joinProps &&
+        totalSessions > 0
+      ) {
         const bounced = db
           .select({ sessionId: event.sessionId })
           .from(event)
@@ -237,13 +278,10 @@ export const get = new Hono<AppEnv>()
           Math.round((asNumber(row?.count) / totalSessions) * 1000) / 10
       }
 
-      const rows = await loadBreakdownRows(db, {
-        breakdown: query.breakdown,
-        where,
-        grain: range.grain,
-        timeZone: query.tz,
-        filters: query,
-      })
+      const goals =
+        query.breakdown === undefined
+          ? await loadTrafficGoals(db, matched.id, range, totalVisitors)
+          : undefined
 
       return c.json(
         {
@@ -254,10 +292,11 @@ export const get = new Hono<AppEnv>()
             revokedAt: matched.revokedAt,
           },
           views: totalViews,
-          visitors: asNumber(totals?.visitors),
+          visitors: totalVisitors,
           sessions: totalSessions,
           bounceRate,
           viewsPerVisit,
+          averageDurationMs,
           hasEvents: seen !== undefined,
           truncated: rows.length >= pointLimit,
           points: rows.map((row) => ({
@@ -267,6 +306,7 @@ export const get = new Hono<AppEnv>()
             visitors: asNumber(row.visitors),
             sessions: asNumber(row.sessions),
           })),
+          ...(goals ? { goals } : {}),
         },
         200
       )

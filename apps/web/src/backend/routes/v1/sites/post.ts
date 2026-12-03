@@ -322,11 +322,32 @@ export const post = new Hono<AppEnv>()
       }
 
       const body = c.req.valid("json")
-      if (isReservedConversionName(body.eventName)) {
+      const kind = body.kind ?? "event"
+      if (kind === "event") {
+        const eventName = body.eventName
+        if (!eventName) {
+          return c.json(
+            {
+              error: "invalid_event" as const,
+              message: "Event name is required.",
+            },
+            400
+          )
+        }
+        if (isReservedConversionName(eventName)) {
+          return c.json(
+            {
+              error: "invalid_event" as const,
+              message: "System event names cannot be conversions.",
+            },
+            400
+          )
+        }
+      } else if (!body.pathPattern) {
         return c.json(
           {
             error: "invalid_event" as const,
-            message: "System event names cannot be conversions.",
+            message: "Page path is required.",
           },
           400
         )
@@ -335,7 +356,9 @@ export const post = new Hono<AppEnv>()
       const created = {
         id: newId(),
         siteId: matched.id,
-        eventName: body.eventName,
+        kind,
+        eventName: kind === "event" ? body.eventName! : "",
+        pathPattern: kind === "page" ? body.pathPattern! : "",
         label: body.label,
         createdAt: nowMs(),
       }
@@ -350,7 +373,9 @@ export const post = new Hono<AppEnv>()
         {
           definition: {
             id: created.id,
+            kind: created.kind,
             eventName: created.eventName,
+            pathPattern: created.pathPattern,
             label: created.label,
             createdAt: created.createdAt,
           },

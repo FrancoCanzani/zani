@@ -30,7 +30,11 @@ import {
   type BreakdownPanelConfig,
   type BreakdownTab,
 } from "../lib/panels"
-import type { FilterKey, SiteSearch } from "../lib/search"
+import {
+  parseFilterValues,
+  type FilterKey,
+  type SiteSearch,
+} from "../lib/search"
 
 const visibleRows = 8
 
@@ -53,6 +57,7 @@ function RowList({
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const max = Math.max(1, ...rows.map((row) => row.visitors))
+  const activeValues = new Set(parseFilterValues(activeValue))
 
   return (
     <div>
@@ -62,7 +67,7 @@ function RowList({
       </div>
       <ul className="space-y-0.5">
         {rows.map((row) => {
-          const selected = activeValue === row.value
+          const selected = activeValues.has(row.value)
           return (
             <li key={row.value || "(none)"}>
               <button
@@ -161,7 +166,7 @@ function BreakdownBody({
           value: row.visitors,
         }))}
         valueLabel="visitors"
-        activeValue={search.country}
+        activeValue={parseFilterValues(search.country)[0]}
         onSelect={(country) => onSelect("country", country)}
       />
     )

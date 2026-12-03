@@ -102,7 +102,9 @@ export const patch = new Hono<AppEnv>()
         {
           definition: {
             id: existing.id,
+            kind: existing.kind === "page" ? "page" : "event",
             eventName: existing.eventName,
+            pathPattern: existing.pathPattern ?? "",
             label: body.label,
             createdAt: existing.createdAt,
           },

@@ -26,18 +26,23 @@ import { siteStatsQueryOptions, type StatsRange } from "../api"
 import { DimensionIcon, dimensionLabel } from "./dimension-icon"
 import type { Breakdown } from "../lib/panels"
 import {
+  activeFilterChips,
   actorFilterLabels,
   actorFilterValues,
-  dependentFilters,
+  filterOperatorLabels,
+  filterOperators,
+  operatorFromSearch,
+  parseFilterValues,
   type ActorFilterValue,
-  type FilterKey,
+  type FilterOperator,
+  type OperatorFilterKey,
   type SiteSearch,
   type StatsFilters,
 } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
 
 type FilterOption = {
-  filterKey: FilterKey
+  filterKey: OperatorFilterKey
   breakdown: Breakdown
   label: string
 }
@@ -144,14 +149,14 @@ export function FilterMenu({
   range: StatsRange
   patchSearch: (patch: Partial<SiteSearch>) => void
 }) {
-  const { slug, siteId, filters, includeBots } = useSiteSearch()
+  const { slug, siteId, filters, includeBots, setFilter } = useSiteSearch()
   const [open, setOpen] = useState(false)
-  const activeCount = Object.keys(filters).length
+  const activeCount = activeFilterChips(search).length
 
-  function apply(key: FilterKey, value: string) {
+  function applyActor(value: ActorFilterValue) {
     patchSearch({
-      ...dependentFilters(key),
-      [key]: value,
+      actor: value,
+      bots: undefined,
     })
     setOpen(false)
   }
@@ -184,9 +189,7 @@ export function FilterMenu({
           <DropdownMenuSubContent className="w-56 p-0">
             <ActorFilterCommand
               selected={search.actor}
-              onSelect={(value) => {
-                apply("actor", value)
-              }}
+              onSelect={applyActor}
             />
           </DropdownMenuSubContent>
         </DropdownMenuSub>
@@ -198,7 +201,7 @@ export function FilterMenu({
                 <DropdownMenuSubTrigger>
                   {category.label}
                 </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-64 p-0">
+                <DropdownMenuSubContent className="w-72 p-0">
                   <FilterValueCommand
                     slug={slug}
                     siteId={siteId}
@@ -206,8 +209,12 @@ export function FilterMenu({
                     filters={filters}
                     includeBots={includeBots}
                     option={only}
-                    selected={search[only.filterKey]}
-                    onSelect={(value) => apply(only.filterKey, value)}
+                    selected={parseFilterValues(search[only.filterKey])}
+                    operator={operatorFromSearch(search, only.filterKey)}
+                    onApply={(values, operator) => {
+                      setFilter(only.filterKey, values, operator)
+                      setOpen(false)
+                    }}
                   />
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
@@ -224,7 +231,7 @@ export function FilterMenu({
                     <DropdownMenuSubTrigger>
                       {option.label}
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-64 p-0">
+                    <DropdownMenuSubContent className="w-72 p-0">
                       <FilterValueCommand
                         slug={slug}
                         siteId={siteId}
@@ -232,8 +239,12 @@ export function FilterMenu({
                         filters={filters}
                         includeBots={includeBots}
                         option={option}
-                        selected={search[option.filterKey]}
-                        onSelect={(value) => apply(option.filterKey, value)}
+                        selected={parseFilterValues(search[option.filterKey])}
+                        operator={operatorFromSearch(search, option.filterKey)}
+                        onApply={(values, operator) => {
+                          setFilter(option.filterKey, values, operator)
+                          setOpen(false)
+                        }}
                       />
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
@@ -289,7 +300,8 @@ function FilterValueCommand({
   includeBots,
   option,
   selected,
-  onSelect,
+  operator,
+  onApply,
 }: {
   slug: string
   siteId: string
@@ -297,10 +309,13 @@ function FilterValueCommand({
   filters: StatsFilters
   includeBots: boolean
   option: FilterOption
-  selected: string | undefined
-  onSelect: (value: string) => void
+  selected: string[]
+  operator: FilterOperator
+  onApply: (values: string[], operator: FilterOperator) => void
 }) {
   const [query, setQuery] = useState("")
+  const [draftOperator, setDraftOperator] = useState<FilterOperator>(operator)
+  const [draftSelected, setDraftSelected] = useState(selected)
   const { data, isPending } = useQuery(
     siteStatsQueryOptions(
       slug,
@@ -328,60 +343,116 @@ function FilterValueCommand({
       option.filterKey === "prop_value" ||
       option.filterKey.startsWith("utm_"))
 
+  function toggleValue(value: string) {
+    setDraftSelected((current) =>
+      current.includes(value)
+        ? current.filter((item) => item !== value)
+        : draftOperator === "contains" || draftOperator === "not_contains"
+          ? [value]
+          : [...current, value]
+    )
+  }
+
   return (
-    <Command shouldFilter>
-      <div className="p-1 pb-0">
-        <CommandPrimitive.Input
-          value={query}
-          onValueChange={setQuery}
-          autoFocus
-          placeholder={`Filter ${option.label.toLowerCase()}…`}
-          className="h-7 w-full rounded-md border border-input/30 bg-input/30 px-2 text-xs outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        />
+    <div className="flex flex-col">
+      <div className="flex flex-wrap gap-1 border-b border-border/60 p-1.5">
+        {filterOperators.map((value) => (
+          <button
+            key={value}
+            type="button"
+            className={cn(
+              "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",
+              draftOperator === value
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            )}
+            onClick={() => {
+              setDraftOperator(value)
+              if (value === "contains" || value === "not_contains") {
+                setDraftSelected((current) => current.slice(0, 1))
+              }
+            }}
+          >
+            {filterOperatorLabels[value]}
+          </button>
+        ))}
       </div>
-      <CommandList>
-        {isPending ? (
-          <div className="space-y-1.5 p-2">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-        ) : (
-          <>
-            <CommandEmpty>No matching values.</CommandEmpty>
-            <CommandGroup>
-              {allowCustom ? (
-                <CommandItem
-                  value={`custom:${trimmed}`}
-                  onSelect={() => onSelect(trimmed)}
-                >
-                  Use “{trimmed}”
-                </CommandItem>
-              ) : null}
-              {rows.map((row) => {
-                const label = dimensionLabel(option.breakdown, row.value)
-                return (
+      <Command shouldFilter>
+        <div className="p-1 pb-0">
+          <CommandPrimitive.Input
+            value={query}
+            onValueChange={setQuery}
+            autoFocus
+            placeholder={`Filter ${option.label.toLowerCase()}…`}
+            className="h-7 w-full rounded-md border border-input/30 bg-input/30 px-2 text-xs outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          />
+        </div>
+        <CommandList>
+          {isPending ? (
+            <div className="space-y-1.5 p-2">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : (
+            <>
+              <CommandEmpty>No matching values.</CommandEmpty>
+              <CommandGroup>
+                {allowCustom ? (
                   <CommandItem
-                    key={row.value || "(none)"}
-                    value={`${label} ${row.value}`}
-                    data-checked={selected === row.value ? true : undefined}
-                    onSelect={() => onSelect(row.value)}
+                    value={`custom:${trimmed}`}
+                    onSelect={() => toggleValue(trimmed)}
                   >
-                    <DimensionIcon
-                      dimension={option.breakdown}
-                      value={row.value}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{label}</span>
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {row.visitors.toLocaleString()}
-                    </span>
+                    Use “{trimmed}”
                   </CommandItem>
-                )
-              })}
-            </CommandGroup>
-          </>
-        )}
-      </CommandList>
-    </Command>
+                ) : null}
+                {rows.map((row) => {
+                  const label = dimensionLabel(option.breakdown, row.value)
+                  return (
+                    <CommandItem
+                      key={row.value || "(none)"}
+                      value={`${label} ${row.value}`}
+                      data-checked={
+                        draftSelected.includes(row.value) ? true : undefined
+                      }
+                      onSelect={() => toggleValue(row.value)}
+                    >
+                      <DimensionIcon
+                        dimension={option.breakdown}
+                        value={row.value}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{label}</span>
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        {row.visitors.toLocaleString()}
+                      </span>
+                    </CommandItem>
+                  )
+                })}
+              </CommandGroup>
+            </>
+          )}
+        </CommandList>
+      </Command>
+      <div className="flex items-center gap-1.5 border-t border-border/60 p-1.5">
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          disabled={draftSelected.length === 0}
+          onClick={() => onApply([], "is")}
+        >
+          Clear
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          className="ml-auto"
+          disabled={draftSelected.length === 0}
+          onClick={() => onApply(draftSelected, draftOperator)}
+        >
+          Apply
+        </Button>
+      </div>
+    </div>
   )
 }

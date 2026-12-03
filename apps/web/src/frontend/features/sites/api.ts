@@ -43,6 +43,16 @@ export type StatsPoint = {
   sessions: number
 }
 
+export type TrafficGoalRow = {
+  id: string
+  kind: "event" | "page"
+  label: string
+  match: string
+  uniques: number
+  total: number
+  conversionRate: number | null
+}
+
 export type SiteStats = {
   site: {
     id: string
@@ -55,9 +65,11 @@ export type SiteStats = {
   sessions: number
   bounceRate: number
   viewsPerVisit: number
+  averageDurationMs: number | null
   hasEvents: boolean
   truncated: boolean
   points: StatsPoint[]
+  goals?: TrafficGoalRow[]
 }
 
 export type StatsRange = {
@@ -183,7 +195,9 @@ export type ActorsAnalytics = {
 
 export type ConversionDefinition = {
   id: string
+  kind: "event" | "page"
   eventName: string
+  pathPattern: string
   label: string
   createdAt: number
 }
@@ -370,7 +384,9 @@ export function conversionDefinitionsQueryOptions(
 export async function createConversionDefinition(
   slug: string,
   siteId: string,
-  body: { eventName: string; label: string }
+  body:
+    | { kind?: "event"; eventName: string; label: string }
+    | { kind: "page"; pathPattern: string; label: string }
 ) {
   const response = await api.workspaces[":slug"].sites[":siteId"].conversions.$post(
     {
@@ -645,6 +661,7 @@ export function previousStatsRange(range: StatsRange): StatsRange {
     tz: range.tz,
   }
 }
+
 
 export function changePercent(
   current: number,

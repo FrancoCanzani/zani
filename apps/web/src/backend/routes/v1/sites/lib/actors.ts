@@ -1,9 +1,11 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
+import type { SQL } from "drizzle-orm"
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm"
 
 import { analyticsSession, event } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
 
 import {
+  conversionMatchCondition,
   loadConversionsAnalytics,
   type ConversionsAnalytics,
 } from "./conversions"
@@ -421,7 +423,7 @@ async function loadComparisonSide(
   siteId: string,
   range: StatsRange,
   actorType: ActorTypeKey,
-  conversionNames: string[]
+  conversionMatch: SQL | undefined
 ): Promise<ComparisonSide> {
   const browserLikeWhere =
     actorType === "human"
@@ -490,7 +492,7 @@ async function loadComparisonSide(
             )})`
           )
         ),
-      conversionNames.length === 0
+      conversionMatch === undefined
         ? Promise.resolve([{ conversions: null as number | null }])
         : db
             .select({
@@ -501,7 +503,7 @@ async function loadComparisonSide(
               and(
                 eventRangeWhere(siteId, range),
                 eq(event.actorType, actorType),
-                inArray(event.name, conversionNames)
+                conversionMatch
               )
             ),
     ])
@@ -526,7 +528,7 @@ async function loadComparisonSide(
     averageDurationMs: meaningfulDuration,
     customEvents: asNumber(customEventTotals?.customEvents),
     conversions:
-      conversionNames.length === 0
+      conversionMatch === undefined
         ? null
         : asNumber(conversionTotals?.conversions),
   }
@@ -595,7 +597,7 @@ export async function loadActorsAnalytics(
     range,
     previous
   )
-  const conversionNames = conversions.definitions.map((row) => row.eventName)
+  const conversionMatch = conversionMatchCondition(conversions.definitions)
 
   const [
     currentRows,
@@ -618,9 +620,9 @@ export async function loadActorsAnalytics(
     loadProviderRows(db, siteId, previous),
     loadPageRows(db, siteId, range),
     loadJourneyAnalytics(db, siteId, range),
-    loadComparisonSide(db, siteId, range, "human", conversionNames),
-    loadComparisonSide(db, siteId, range, "agent", conversionNames),
-    loadComparisonSide(db, siteId, range, "crawler", conversionNames),
+    loadComparisonSide(db, siteId, range, "human", conversionMatch),
+    loadComparisonSide(db, siteId, range, "agent", conversionMatch),
+    loadComparisonSide(db, siteId, range, "crawler", conversionMatch),
   ])
 
   const current = foldActorBuckets(currentRows, currentJourneys)
