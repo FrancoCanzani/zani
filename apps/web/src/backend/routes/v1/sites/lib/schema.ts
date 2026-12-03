@@ -67,9 +67,20 @@ export const filterKeys = [
   "utm_term",
 ] as const
 
+export const filterOperators = [
+  "is",
+  "is_not",
+  "contains",
+  "not_contains",
+] as const
+
+export const conversionKinds = ["event", "page"] as const
+
 export type Breakdown = (typeof breakdowns)[number]
 export type Grain = (typeof grains)[number]
 export type FilterKey = (typeof filterKeys)[number]
+export type FilterOperator = (typeof filterOperators)[number]
+export type ConversionKind = (typeof conversionKinds)[number]
 export type ActorFilterValue = (typeof actorFilterValues)[number]
 
 export const createSiteBodySchema = z.object({
@@ -84,7 +95,29 @@ export const updateSiteBodySchema = z
   })
   .refine((value) => value.name !== undefined || value.domain !== undefined)
 
-const filterValue = z.string().max(2048)
+const filterValue = z.string().max(8192)
+const filterOperatorValue = z.enum(filterOperators)
+
+const operatorFields = {
+  source_op: filterOperatorValue.optional(),
+  path_op: filterOperatorValue.optional(),
+  referrer_op: filterOperatorValue.optional(),
+  referrer_path_op: filterOperatorValue.optional(),
+  country_op: filterOperatorValue.optional(),
+  city_op: filterOperatorValue.optional(),
+  browser_op: filterOperatorValue.optional(),
+  device_op: filterOperatorValue.optional(),
+  os_op: filterOperatorValue.optional(),
+  screen_op: filterOperatorValue.optional(),
+  event_op: filterOperatorValue.optional(),
+  prop_op: filterOperatorValue.optional(),
+  prop_value_op: filterOperatorValue.optional(),
+  utm_source_op: filterOperatorValue.optional(),
+  utm_medium_op: filterOperatorValue.optional(),
+  utm_campaign_op: filterOperatorValue.optional(),
+  utm_content_op: filterOperatorValue.optional(),
+  utm_term_op: filterOperatorValue.optional(),
+} as const
 
 export const statsQuerySchema = z.object({
   start: z.string().trim().min(1),
@@ -94,6 +127,7 @@ export const statsQuerySchema = z.object({
   tz: z.string().trim().min(1).max(64).optional(),
   bots: z.enum(["0", "1"]).optional(),
   actor: z.enum(actorFilterValues).optional(),
+  goal: z.string().trim().min(1).max(64).optional(),
   source: filterValue.optional(),
   path: filterValue.optional(),
   referrer: filterValue.optional(),
@@ -112,6 +146,7 @@ export const statsQuerySchema = z.object({
   utm_campaign: filterValue.optional(),
   utm_content: filterValue.optional(),
   utm_term: filterValue.optional(),
+  ...operatorFields,
 })
 
 export const actorsQuerySchema = z.object({
@@ -128,10 +163,39 @@ const conversionEventNameSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9_-]{1,32}$/, "Use a-z, 0-9, _ or - (max 32).")
 
-export const createConversionBodySchema = z.object({
-  eventName: conversionEventNameSchema,
-  label: z.string().trim().min(1).max(80),
-})
+const conversionPathPatternSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine((value) => value.startsWith("/"), "Path must start with /.")
+
+export const createConversionBodySchema = z
+  .object({
+    kind: z.enum(conversionKinds).default("event"),
+    eventName: conversionEventNameSchema.optional(),
+    pathPattern: conversionPathPatternSchema.optional(),
+    label: z.string().trim().min(1).max(80),
+  })
+  .superRefine((value, ctx) => {
+    if (value.kind === "event") {
+      if (!value.eventName) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Event name is required.",
+          path: ["eventName"],
+        })
+      }
+      return
+    }
+    if (!value.pathPattern) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Page path is required.",
+        path: ["pathPattern"],
+      })
+    }
+  })
 
 export const updateConversionBodySchema = z.object({
   label: z.string().trim().min(1).max(80),

@@ -6,10 +6,15 @@ import { Skeleton } from "@components/ui/skeleton"
 import { previousStatsRange, siteStatsQueryOptions } from "../api"
 import { BreakdownPanel } from "./breakdown-panel"
 import { DashboardChart } from "./dashboard-chart"
+import { GoalsPanel } from "./goals-panel"
 import { KpiCards } from "./kpi-cards"
 import { LiveDashboard } from "./live-dashboard"
 import { breakdownPanels } from "../lib/panels"
-import { trafficMetricFromSearch } from "../lib/search"
+import {
+  chartMetricFromTraffic,
+  comparisonRangeFromSearch,
+  trafficMetricFromSearch,
+} from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
 
 export function SitePage() {
@@ -34,7 +39,11 @@ function Dashboard() {
     patchSearch,
     toggleFilter,
   } = useSiteSearch()
-  const previousRange = previousStatsRange(range)
+  const comparison = comparisonRangeFromSearch(search, range)
+  const previousRange = {
+    ...(comparison ?? previousStatsRange(range)),
+    tz: range.tz,
+  }
   const { data: totals } = useSuspenseQuery(
     siteStatsQueryOptions(
       slug,
@@ -45,7 +54,7 @@ function Dashboard() {
       includeBots
     )
   )
-  const previousTotals = useSuspenseQuery(
+  const { data: previousTotals } = useSuspenseQuery(
     siteStatsQueryOptions(
       slug,
       siteId,
@@ -56,29 +65,44 @@ function Dashboard() {
     )
   )
   const metric = trafficMetricFromSearch(search.metric)
-  const chartMetric = metric === "bounce" ? "visitors" : metric
+  const chartMetric = chartMetricFromTraffic(metric)
+  const compareEnabled = search.compare !== "off"
 
   return (
     <>
       <section className="overflow-hidden rounded-xl border border-border/70 bg-card">
         <KpiCards
           totals={totals}
-          previousTotals={previousTotals.data}
+          previousTotals={previousTotals}
           selected={metric}
           onSelect={(next) => patchSearch({ metric: next })}
         />
         <div className="px-3 pt-1 pb-3 sm:px-4">
           <DashboardChart
             points={totals.points}
-            previousPoints={previousTotals.data.points}
+            previousPoints={previousTotals.points}
             range={range}
             metric={chartMetric}
-            compare={search.compare}
+            compare={compareEnabled}
             timeZone={timeZone}
             framed={false}
           />
         </div>
       </section>
+
+      <GoalsPanel
+        slug={slug}
+        siteId={siteId}
+        range={range}
+        filters={filters}
+        includeBots={includeBots}
+        activeGoalId={search.goal}
+        onSelect={(goalId) =>
+          patchSearch({
+            goal: search.goal === goalId ? undefined : goalId,
+          })
+        }
+      />
 
       <div className="grid gap-3 md:grid-cols-2">
         {breakdownPanels.map((panel) => (

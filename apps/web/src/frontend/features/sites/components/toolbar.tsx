@@ -4,17 +4,21 @@ import { XIcon } from "lucide-react"
 import { Button } from "@components/ui/button"
 
 import type { StatsRange } from "../api"
+import { ComparePicker } from "./compare-picker"
 import { FilterMenu } from "./filter-menu"
 import { RangePicker } from "./range-picker"
 import {
   activeFilterChips,
   actorFilterLabels,
-  dependentFilters,
+  clearFilterPatch,
   filterKeys,
   filterLabels,
+  filterOperatorLabels,
+  parseFilterValues,
   rangeLabels,
   zonedParts,
   type ActorFilterValue,
+  type FilterKey,
   type SiteSearch,
 } from "../lib/search"
 
@@ -38,11 +42,17 @@ function customRangeLabel(from: string, to: string) {
 }
 
 function clearFiltersPatch(): Partial<SiteSearch> {
-  const patch: Partial<SiteSearch> = {}
+  const patch: Partial<SiteSearch> = { goal: undefined }
   for (const key of filterKeys) {
-    patch[key] = undefined
+    Object.assign(patch, clearFilterPatch(key))
   }
   return patch
+}
+
+function chipLabel(value: string) {
+  const values = parseFilterValues(value)
+  if (values.length <= 1) return values[0] || "(none)"
+  return `${values[0]} +${values.length - 1}`
 }
 
 function rangeTriggerLabel(search: SiteSearch) {
@@ -218,29 +228,54 @@ export function Toolbar({
               <XIcon />
             </Button>
           ) : null}
+          {surface === "traffic" ? (
+            <ComparePicker
+              mode={search.compare}
+              compareFrom={search.compareFrom}
+              compareTo={search.compareTo}
+              onMode={(mode) =>
+                patchSearch({
+                  compare: mode === "off" ? undefined : mode,
+                  compareFrom: undefined,
+                  compareTo: undefined,
+                })
+              }
+              onCustom={(from, to) =>
+                patchSearch({
+                  compare: "custom",
+                  compareFrom: from,
+                  compareTo: to,
+                })
+              }
+            />
+          ) : null}
         </>
       ) : null}
 
       {showFilterChips
         ? chips.map((chip) => (
             <Button
-              key={`${chip.key}:${chip.value}`}
+              key={`${chip.key}:${chip.operator}:${chip.value}`}
               type="button"
               size="xs"
               variant="secondary"
               onClick={() =>
-                patchSearch({
-                  ...dependentFilters(chip.key),
-                  [chip.key]: undefined,
-                })
+                patchSearch(
+                  chip.key === "goal"
+                    ? { goal: undefined }
+                    : clearFilterPatch(chip.key as FilterKey)
+                )
               }
             >
               <span className="text-muted-foreground">
                 {filterLabels[chip.key]}
+                {chip.key !== "actor" && chip.key !== "goal"
+                  ? ` ${filterOperatorLabels[chip.operator]}`
+                  : ""}
               </span>
               {chip.key === "actor" && chip.value in actorFilterLabels
                 ? actorFilterLabels[chip.value as ActorFilterValue]
-                : chip.value || "(none)"}
+                : chipLabel(chip.value)}
               <XIcon data-icon="inline-end" />
             </Button>
           ))

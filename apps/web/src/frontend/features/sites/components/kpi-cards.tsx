@@ -1,5 +1,9 @@
 import { changePercent, type SiteStats } from "../api"
-import { metricLabels, type TrafficMetric } from "../lib/search"
+import {
+  formatDurationMs,
+  metricLabels,
+  type TrafficMetric,
+} from "../lib/search"
 
 type Kpi = {
   metric: TrafficMetric
@@ -32,17 +36,19 @@ export function KpiCards({
   previousTotals,
   selected,
   onSelect,
+  showDeltas = true,
 }: {
   totals: SiteStats
   previousTotals: SiteStats
   selected: TrafficMetric
   onSelect: (metric: TrafficMetric) => void
+  showDeltas?: boolean
 }) {
   const kpis: Kpi[] = [
     {
-      metric: "views",
-      value: totals.views.toLocaleString(),
-      delta: changePercent(totals.views, previousTotals.views),
+      metric: "visitors",
+      value: totals.visitors.toLocaleString(),
+      delta: changePercent(totals.visitors, previousTotals.visitors),
     },
     {
       metric: "sessions",
@@ -50,15 +56,34 @@ export function KpiCards({
       delta: changePercent(totals.sessions, previousTotals.sessions),
     },
     {
-      metric: "visitors",
-      value: totals.visitors.toLocaleString(),
-      delta: changePercent(totals.visitors, previousTotals.visitors),
+      metric: "views",
+      value: totals.views.toLocaleString(),
+      delta: changePercent(totals.views, previousTotals.views),
+    },
+    {
+      metric: "views_per_visit",
+      value: totals.viewsPerVisit.toLocaleString(undefined, {
+        maximumFractionDigits: 2,
+      }),
+      delta: changePercent(totals.viewsPerVisit, previousTotals.viewsPerVisit),
     },
     {
       metric: "bounce",
       value: `${totals.bounceRate}%`,
       delta: changePercent(totals.bounceRate, previousTotals.bounceRate),
       invert: true,
+    },
+    {
+      metric: "duration",
+      value: formatDurationMs(totals.averageDurationMs),
+      delta:
+        totals.averageDurationMs == null ||
+        previousTotals.averageDurationMs == null
+          ? null
+          : changePercent(
+              totals.averageDurationMs,
+              previousTotals.averageDurationMs
+            ),
     },
   ]
 
@@ -72,7 +97,7 @@ export function KpiCards({
             type="button"
             aria-pressed={active}
             onClick={() => onSelect(kpi.metric)}
-            className={`min-w-[7rem] flex-1 rounded-lg px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+            className={`min-w-[6.5rem] flex-1 rounded-lg px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
               active ? "bg-muted/70" : "hover:bg-muted/40"
             }`}
           >
@@ -83,9 +108,9 @@ export function KpiCards({
               <span className="font-mono text-xl font-medium tracking-tight tabular-nums">
                 {kpi.value}
               </span>
-              {kpi.delta === null ? null : (
+              {showDeltas && kpi.delta !== null ? (
                 <DeltaBadge value={kpi.delta} invert={kpi.invert} />
-              )}
+              ) : null}
             </div>
           </button>
         )
