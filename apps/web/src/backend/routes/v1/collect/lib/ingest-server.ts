@@ -2,12 +2,15 @@ import { event, eventProp, site } from "../../../../db/schema"
 import {
   actorFieldsFromClassification,
   classifyActor,
+  matchProviderSignature,
+  resolveActorVerification,
   sanitizeSelfReportedActor,
 } from "../../../../lib/actor"
 import type { createDb } from "../../../../lib/db"
 import { newId } from "../../../../lib/utils"
 
 import { isDocumentPath } from "./document"
+import { clientIp } from "./identity"
 import {
   cityFromRequest,
   countryFromRequest,
@@ -78,7 +81,8 @@ export async function ingestServerEvent(
   const now = Date.now()
   const timestamp =
     body.timestamp && body.timestamp <= now + 60_000 ? body.timestamp : now
-  const ip = body.request?.ip?.trim() || "127.0.0.1"
+  const requestIp = request ? clientIp(request) : ""
+  const ip = body.request?.ip?.trim() || requestIp || "127.0.0.1"
 
   const selfReported = sanitizeSelfReportedActor({
     type:
@@ -96,10 +100,21 @@ export async function ingestServerEvent(
       ...(body.taskId ? [`task:${body.taskId}`] : []),
     ],
   })
-
+  const verification = await resolveActorVerification({
+    userAgent,
+    ip,
+    headers: request
+      ? {
+          signature: request.headers.get("signature") ?? undefined,
+          signatureInput: request.headers.get("signature-input") ?? undefined,
+          signatureAgent: request.headers.get("signature-agent") ?? undefined,
+        }
+      : undefined,
+  })
   const actor = classifyActor({
     userAgent,
     selfReported,
+    verification,
   })
   const actorFields = actorFieldsFromClassification(actor)
 
@@ -155,8 +170,11 @@ export async function ingestServerEvent(
       value: session.taskId.slice(0, 255),
     })
   }
-  if (actor.method === "self_reported") {
-    identityProps.push({ key: "actor_verified", value: "false" })
+  if (matchProviderSignature(userAgent) || selfReported || verification) {
+    identityProps.push({
+      key: "actor_verified",
+      value: actor.verified ? "true" : "false",
+    })
   }
   identityProps.push({ key: "ingest", value: "server" })
 

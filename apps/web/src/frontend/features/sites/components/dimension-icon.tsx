@@ -35,6 +35,11 @@ const channelHosts: Record<string, string> = {
   github: "github.com",
   youtube: "youtube.com",
   chatgpt: "chatgpt.com",
+  claude: "claude.ai",
+  gemini: "gemini.google.com",
+  perplexity: "perplexity.ai",
+  copilot: "copilot.microsoft.com",
+  "meta ai": "meta.ai",
 }
 
 const browserHosts: Record<string, string> = {
