@@ -1,4 +1,12 @@
 const knownReferrers: Array<[RegExp, string]> = [
+  // AI chat referrers before broad google/bing so gemini.google.com ≠ google.
+  [/(^|\.)(chatgpt\.com|openai\.com)$/, "chatgpt"],
+  [/^gemini\.google\.com$/, "gemini"],
+  [/^bard\.google\.com$/, "gemini"],
+  [/(^|\.)claude\.ai$/, "claude"],
+  [/(^|\.)perplexity\.ai$/, "perplexity"],
+  [/(^|\.)copilot\.microsoft\.com$/, "copilot"],
+  [/^meta\.ai$/, "meta ai"],
   [/(^|\.)google\./, "google"],
   [/(^|\.)bing\.com$/, "bing"],
   [/(^|\.)duckduckgo\.com$/, "duckduckgo"],
@@ -10,7 +18,6 @@ const knownReferrers: Array<[RegExp, string]> = [
   [/(^|\.)(facebook\.com|fb\.com)$/, "facebook"],
   [/(^|\.)github\.com$/, "github"],
   [/(^|\.)youtube\.com$/, "youtube"],
-  [/(^|\.)(chatgpt\.com|openai\.com)$/, "chatgpt"],
 ]
 
 export function sourceFor(utmSource: string, referrerHost: string) {

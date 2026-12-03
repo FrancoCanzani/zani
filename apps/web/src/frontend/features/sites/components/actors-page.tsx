@@ -90,6 +90,22 @@ function Section({
   )
 }
 
+function pageviewsFor(
+  overview: ActorsAnalytics["overview"],
+  actorType: ActorsAnalytics["overview"][number]["actorType"]
+) {
+  return overview.find((row) => row.actorType === actorType)?.pageviews ?? 0
+}
+
+function previousPageviewsFor(
+  overview: ActorsAnalytics["overview"],
+  actorType: ActorsAnalytics["overview"][number]["actorType"]
+) {
+  return (
+    overview.find((row) => row.actorType === actorType)?.previous.pageviews ?? 0
+  )
+}
+
 function ActorsBody({
   data,
   slug,
@@ -109,8 +125,86 @@ function ActorsBody({
     )
   }
 
+  const humanPageviews = pageviewsFor(data.overview, "human")
+  // Non-human = agent + crawler + bot (excludes unknown).
+  const automatedPageviews =
+    pageviewsFor(data.overview, "agent") +
+    pageviewsFor(data.overview, "crawler") +
+    pageviewsFor(data.overview, "bot")
+  const previousHumanPageviews = previousPageviewsFor(data.overview, "human")
+  const previousAutomatedPageviews =
+    previousPageviewsFor(data.overview, "agent") +
+    previousPageviewsFor(data.overview, "crawler") +
+    previousPageviewsFor(data.overview, "bot")
+  const classifiedPageviews = humanPageviews + automatedPageviews
+  const nonHumanShare =
+    classifiedPageviews > 0 ? automatedPageviews / classifiedPageviews : 0
+  const previousClassified =
+    previousHumanPageviews + previousAutomatedPageviews
+  const previousNonHumanShare =
+    previousClassified > 0
+      ? previousAutomatedPageviews / previousClassified
+      : 0
+
   return (
     <div className="space-y-8">
+      <Section
+        title="Agents vs humans"
+        description="Non-human share uses pageviews classified as agent, crawler, or bot. Unknown is excluded from the percentage."
+      >
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="rounded-xl border border-border/70 bg-background px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[12px] text-muted-foreground">Humans</div>
+              <Delta
+                current={humanPageviews}
+                previous={previousHumanPageviews}
+              />
+            </div>
+            <div className="mt-1 font-mono text-[18px] tabular-nums">
+              {humanPageviews.toLocaleString()}
+            </div>
+            <div className="mt-1 text-[12px] text-muted-foreground">
+              pageviews
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-background px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[12px] text-muted-foreground">
+                Agents & bots
+              </div>
+              <Delta
+                current={automatedPageviews}
+                previous={previousAutomatedPageviews}
+              />
+            </div>
+            <div className="mt-1 font-mono text-[18px] tabular-nums">
+              {automatedPageviews.toLocaleString()}
+            </div>
+            <div className="mt-1 text-[12px] text-muted-foreground">
+              agent + crawler + bot pageviews
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-background px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[12px] text-muted-foreground">
+                Non-human share
+              </div>
+              <Delta
+                current={Math.round(nonHumanShare * 1000)}
+                previous={Math.round(previousNonHumanShare * 1000)}
+              />
+            </div>
+            <div className="mt-1 font-mono text-[18px] tabular-nums">
+              {formatShare(nonHumanShare)}
+            </div>
+            <div className="mt-1 text-[12px] text-muted-foreground">
+              of classified pageviews
+            </div>
+          </div>
+        </div>
+      </Section>
+
       <Section
         title="Traffic by actor"
         description="Share is based on events. Unique visitors are only shown where durable visitor ids exist."

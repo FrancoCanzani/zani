@@ -11,6 +11,8 @@ import {
   actorFieldsFromClassification,
   classifyActor,
   isHumanActor,
+  matchProviderSignature,
+  resolveActorVerification,
   sanitizeSelfReportedActor,
 } from "../../../lib/actor"
 import { notifyFirstPageview } from "./lib/first-pageview"
@@ -147,15 +149,26 @@ export const post = new Hono<AppEnv>().post(
         ...(body.actor?.taskId ? [`task:${body.actor.taskId}`] : []),
       ],
     })
+    const ip = clientIp(c.req.raw)
+    const verification = await resolveActorVerification({
+      userAgent,
+      ip,
+      headers: {
+        signature: c.req.header("signature") ?? undefined,
+        signatureInput: c.req.header("signature-input") ?? undefined,
+        signatureAgent: c.req.header("signature-agent") ?? undefined,
+      },
+    })
     const actor = classifyActor({
       userAgent,
       selfReported,
+      verification,
     })
     const actorFields = actorFieldsFromClassification(actor)
     const session = await sessionize({
       secret: c.env.BETTER_AUTH_SECRET,
       siteId: matched.id,
-      ip: clientIp(c.req.raw),
+      ip,
       userAgent,
       now,
       ingestChannel: "browser",
@@ -185,8 +198,11 @@ export const post = new Hono<AppEnv>().post(
         value: session.taskId.slice(0, 255),
       })
     }
-    if (selfReported) {
-      identityProps.push({ key: "actor_verified", value: "false" })
+    if (matchProviderSignature(userAgent) || selfReported || verification) {
+      identityProps.push({
+        key: "actor_verified",
+        value: actor.verified ? "true" : "false",
+      })
     }
 
     const mergedProps = [...props]
