@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import type { SQL } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm"
 
 import {
   analyticsSession,
@@ -7,11 +8,13 @@ import {
 } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
 
+import { pathPatternToLike } from "./filters"
 import {
   eventRangeWhere,
   sessionRangeWhere,
   systemEventNames,
 } from "./range"
+import type { ConversionKind } from "./schema"
 import { asNumber, type StatsRange } from "./stats"
 
 const eligibleSessionKinds = [
@@ -28,7 +31,9 @@ export type AssociationConfidence =
 
 export type ConversionDefinition = {
   id: string
+  kind: ConversionKind
   eventName: string
+  pathPattern: string
   label: string
   createdAt: number
 }
@@ -92,6 +97,42 @@ export function isReservedConversionName(name: string) {
   return (systemEventNames as readonly string[]).includes(name)
 }
 
+export function parseConversionKind(value: string | null | undefined): ConversionKind {
+  return value === "page" ? "page" : "event"
+}
+
+export function conversionMatchCondition(
+  definitions: Array<Pick<ConversionDefinition, "kind" | "eventName" | "pathPattern">>
+): SQL | undefined {
+  const parts: SQL[] = []
+  const eventNames = definitions
+    .filter((row) => row.kind === "event" && row.eventName)
+    .map((row) => row.eventName)
+  if (eventNames.length > 0) {
+    parts.push(inArray(event.name, eventNames))
+  }
+  for (const row of definitions) {
+    if (row.kind !== "page" || !row.pathPattern) continue
+    parts.push(
+      and(
+        eq(event.name, "pageview"),
+        sql`${event.path} like ${pathPatternToLike(row.pathPattern)} escape '\\'`
+      )!
+    )
+  }
+  if (parts.length === 0) return undefined
+  if (parts.length === 1) return parts[0]
+  return or(...parts)
+}
+
+export function eventConversionNames(
+  definitions: Array<Pick<ConversionDefinition, "kind" | "eventName">>
+) {
+  return definitions
+    .filter((row) => row.kind === "event" && row.eventName)
+    .map((row) => row.eventName)
+}
+
 export function associationConfidence(input: {
   journeyId: string
   sessionId: string
@@ -126,7 +167,9 @@ export async function listConversionDefinitions(
   const rows = await db
     .select({
       id: siteConversion.id,
+      kind: siteConversion.kind,
       eventName: siteConversion.eventName,
+      pathPattern: siteConversion.pathPattern,
       label: siteConversion.label,
       createdAt: siteConversion.createdAt,
     })
@@ -136,10 +179,21 @@ export async function listConversionDefinitions(
 
   return rows.map((row) => ({
     id: row.id,
+    kind: parseConversionKind(row.kind),
     eventName: row.eventName,
+    pathPattern: row.pathPattern,
     label: row.label,
     createdAt: row.createdAt,
   }))
+}
+
+export async function getConversionDefinition(
+  db: Database,
+  siteId: string,
+  conversionId: string
+) {
+  const definitions = await listConversionDefinitions(db, siteId)
+  return definitions.find((row) => row.id === conversionId) ?? null
 }
 
 async function loadEligibleJourneyCounts(
@@ -183,9 +237,21 @@ export async function loadConversionsAnalytics(
     }
   }
 
-  const names = definitions.map((row) => row.eventName)
+  const match = conversionMatchCondition(definitions)
+  if (!match) {
+    return {
+      configured: false,
+      definitions,
+      overview: null,
+      byActor: [],
+      byProvider: [],
+      byLanding: [],
+      journeys: [],
+      trends: [],
+    }
+  }
   const conversionWhere = (rangeValue: StatsRange) =>
-    and(eventRangeWhere(siteId, rangeValue), inArray(event.name, names))
+    and(eventRangeWhere(siteId, rangeValue), match)
   const rateWhere = (rangeValue: StatsRange) =>
     and(conversionWhere(rangeValue), isEligibleConversionKind())
 
@@ -424,4 +490,79 @@ export async function loadConversionsAnalytics(
       conversions: asNumber(row.conversions),
     })),
   }
+}
+
+export type TrafficGoalRow = {
+  id: string
+  kind: ConversionKind
+  label: string
+  match: string
+  uniques: number
+  total: number
+  conversionRate: number | null
+}
+
+export async function loadTrafficGoals(
+  db: Database,
+  siteId: string,
+  range: StatsRange,
+  visitors: number
+): Promise<TrafficGoalRow[]> {
+  const definitions = await listConversionDefinitions(db, siteId)
+  if (definitions.length === 0) return []
+
+  const rows = await Promise.all(
+    definitions.map(async (definition) => {
+      const match = conversionMatchCondition([definition])
+      if (!match) {
+        return {
+          id: definition.id,
+          kind: definition.kind,
+          label: definition.label,
+          match:
+            definition.kind === "page"
+              ? definition.pathPattern
+              : definition.eventName,
+          uniques: 0,
+          total: 0,
+          conversionRate: null as number | null,
+        }
+      }
+      const [totals] = await db
+        .select({
+          total: sql<number>`count(*)`,
+          uniques: sql<number>`count(distinct ${event.visitorId})`,
+        })
+        .from(event)
+        .where(and(eventRangeWhere(siteId, range), match))
+      const total = asNumber(totals?.total)
+      const uniques = asNumber(totals?.uniques)
+      return {
+        id: definition.id,
+        kind: definition.kind,
+        label: definition.label,
+        match:
+          definition.kind === "page"
+            ? definition.pathPattern
+            : definition.eventName,
+        uniques,
+        total,
+        conversionRate: visitors > 0 ? uniques / visitors : null,
+      }
+    })
+  )
+
+  return rows.sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+}
+
+export function goalVisitorCondition(
+  siteId: string,
+  range: StatsRange,
+  match: SQL
+): SQL {
+  return sql`${event.visitorId} in (
+    select ${event.visitorId}
+    from ${event}
+    where ${and(eventRangeWhere(siteId, range), match)}
+  )`
 }

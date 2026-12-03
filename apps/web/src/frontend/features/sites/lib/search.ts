@@ -14,6 +14,8 @@ export const metrics = [
   "sessions",
   "views",
   "bounce",
+  "views_per_visit",
+  "duration",
   "signups",
 ] as const
 export const attributionDimensions = [
@@ -54,13 +56,56 @@ export const filterKeys = [
   "utm_term",
 ] as const
 
+export const filterOperators = [
+  "is",
+  "is_not",
+  "contains",
+  "not_contains",
+] as const
+
+export const compareModes = ["off", "previous", "yoy", "custom"] as const
+
+export const multiValueSeparator = "\n"
+
 export type RangePreset = (typeof rangePresets)[number]
 export type Metric = (typeof metrics)[number]
 export type FilterKey = (typeof filterKeys)[number]
+export type FilterOperator = (typeof filterOperators)[number]
+export type CompareMode = (typeof compareModes)[number]
 export type ActorFilterValue = (typeof actorFilterValues)[number]
 export type AttributionDimension = (typeof attributionDimensions)[number]
 export type Touch = (typeof touches)[number]
 export type Grain = "minute" | "hour" | "day" | "week"
+export type OperatorFilterKey = Exclude<FilterKey, "actor">
+
+const filterOperatorFields = {
+  source_op: z.enum(filterOperators).optional(),
+  path_op: z.enum(filterOperators).optional(),
+  referrer_op: z.enum(filterOperators).optional(),
+  referrer_path_op: z.enum(filterOperators).optional(),
+  country_op: z.enum(filterOperators).optional(),
+  city_op: z.enum(filterOperators).optional(),
+  browser_op: z.enum(filterOperators).optional(),
+  device_op: z.enum(filterOperators).optional(),
+  os_op: z.enum(filterOperators).optional(),
+  screen_op: z.enum(filterOperators).optional(),
+  event_op: z.enum(filterOperators).optional(),
+  prop_op: z.enum(filterOperators).optional(),
+  prop_value_op: z.enum(filterOperators).optional(),
+  utm_source_op: z.enum(filterOperators).optional(),
+  utm_medium_op: z.enum(filterOperators).optional(),
+  utm_campaign_op: z.enum(filterOperators).optional(),
+  utm_content_op: z.enum(filterOperators).optional(),
+  utm_term_op: z.enum(filterOperators).optional(),
+} as const
+
+function parseCompareMode(value: unknown): CompareMode {
+  if (value === true || value === "true" || value === "previous") {
+    return "previous"
+  }
+  if (value === "yoy" || value === "custom") return value
+  return "off"
+}
 
 export const siteSearchSchema = z.object({
   range: z.enum(rangePresets).default("30d"),
@@ -71,9 +116,16 @@ export const siteSearchSchema = z.object({
   to: z.string().optional(),
   tz: z.string().default("UTC"),
   compare: z
-    .union([z.literal("true"), z.literal("false"), z.boolean()])
+    .union([
+      z.enum(compareModes),
+      z.literal("true"),
+      z.literal("false"),
+      z.boolean(),
+    ])
     .optional()
-    .transform((value) => value === true || value === "true"),
+    .transform(parseCompareMode),
+  compareFrom: z.string().optional(),
+  compareTo: z.string().optional(),
   bots: z
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
@@ -82,6 +134,7 @@ export const siteSearchSchema = z.object({
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
     .transform((value) => value === true || value === "true"),
+  goal: z.string().optional(),
   actor: z.enum(actorFilterValues).optional(),
   source: z.string().optional(),
   path: z.string().optional(),
@@ -101,6 +154,7 @@ export const siteSearchSchema = z.object({
   utm_campaign: z.string().optional(),
   utm_content: z.string().optional(),
   utm_term: z.string().optional(),
+  ...filterOperatorFields,
 })
 
 export type SiteSearch = z.infer<typeof siteSearchSchema>
@@ -111,14 +165,21 @@ export const siteSearchDefaults = {
   by: "source",
   touch: "first",
   tz: "UTC",
-  compare: false,
+  compare: "off",
   bots: false,
   live: false,
 } satisfies Partial<SiteSearch>
 
 export type StatsSearch = Pick<
   SiteSearch,
-  "range" | "from" | "to" | "tz" | "bots" | FilterKey
+  | "range"
+  | "from"
+  | "to"
+  | "tz"
+  | "bots"
+  | "goal"
+  | FilterKey
+  | `${OperatorFilterKey}_op`
 >
 
 export function statsSearch(search: SiteSearch): StatsSearch {
@@ -315,16 +376,44 @@ export function liveRange(now: number) {
 export type StatsFilters = {
   [K in Exclude<FilterKey, "actor">]?: string
 } & {
+  [K in `${OperatorFilterKey}_op`]?: FilterOperator
+} & {
   actor?: ActorFilterValue
+  goal?: string
+}
+
+export function parseFilterValues(raw: string | undefined): string[] {
+  if (raw === undefined || raw === "") return []
+  return raw.split(multiValueSeparator).filter((value) => value.length > 0)
+}
+
+export function joinFilterValues(values: string[]): string | undefined {
+  const cleaned = values.filter((value) => value.length > 0)
+  if (cleaned.length === 0) return undefined
+  return cleaned.join(multiValueSeparator)
+}
+
+export function operatorKey(key: OperatorFilterKey): `${OperatorFilterKey}_op` {
+  return `${key}_op`
+}
+
+export function operatorFromSearch(
+  search: SiteSearch,
+  key: OperatorFilterKey
+): FilterOperator {
+  return search[operatorKey(key)] ?? "is"
 }
 
 export function filtersFromSearch(search: StatsSearch): StatsFilters {
   const filters: StatsFilters = {}
   if (search.actor !== undefined) filters.actor = search.actor
+  if (search.goal !== undefined) filters.goal = search.goal
   for (const key of filterKeys) {
     if (key === "actor") continue
     const value = search[key]
     if (value !== undefined) filters[key] = value
+    const op = search[operatorKey(key)]
+    if (op !== undefined && op !== "is") filters[operatorKey(key)] = op
   }
   return filters
 }
@@ -332,11 +421,19 @@ export function filtersFromSearch(search: StatsSearch): StatsFilters {
 export function dependentFilters(key: FilterKey): Partial<SiteSearch> {
   switch (key) {
     case "referrer":
-      return { referrer_path: undefined }
+      return {
+        referrer_path: undefined,
+        referrer_path_op: undefined,
+      }
     case "event":
-      return { prop: undefined, prop_value: undefined }
+      return {
+        prop: undefined,
+        prop_value: undefined,
+        prop_op: undefined,
+        prop_value_op: undefined,
+      }
     case "prop":
-      return { prop_value: undefined }
+      return { prop_value: undefined, prop_value_op: undefined }
     case "actor":
       return { bots: undefined }
     case "source":
@@ -362,14 +459,38 @@ export function dependentFilters(key: FilterKey): Partial<SiteSearch> {
   }
 }
 
-export function activeFilterChips(search: SiteSearch) {
-  return filterKeys.flatMap((key) => {
-    if (search[key] === undefined) return []
-    return [{ key, value: search[key] as string }]
-  })
+export function clearFilterPatch(key: FilterKey): Partial<SiteSearch> {
+  if (key === "actor") {
+    return { actor: undefined, ...dependentFilters(key) }
+  }
+  return {
+    ...dependentFilters(key),
+    [key]: undefined,
+    [operatorKey(key)]: undefined,
+  }
 }
 
-export const filterLabels: Record<FilterKey, string> = {
+export function activeFilterChips(search: SiteSearch) {
+  const chips: Array<{
+    key: FilterKey | "goal"
+    value: string
+    operator: FilterOperator
+  }> = []
+  if (search.goal !== undefined) {
+    chips.push({ key: "goal", value: search.goal, operator: "is" })
+  }
+  for (const key of filterKeys) {
+    if (search[key] === undefined) continue
+    chips.push({
+      key,
+      value: search[key] as string,
+      operator: key === "actor" ? "is" : operatorFromSearch(search, key),
+    })
+  }
+  return chips
+}
+
+export const filterLabels: Record<FilterKey | "goal", string> = {
   actor: "Actor",
   source: "Channel",
   path: "Page",
@@ -389,6 +510,21 @@ export const filterLabels: Record<FilterKey, string> = {
   utm_campaign: "UTM campaign",
   utm_content: "UTM content",
   utm_term: "UTM term",
+  goal: "Goal",
+}
+
+export const filterOperatorLabels: Record<FilterOperator, string> = {
+  is: "is",
+  is_not: "is not",
+  contains: "contains",
+  not_contains: "does not contain",
+}
+
+export const compareModeLabels: Record<CompareMode, string> = {
+  off: "Compare off",
+  previous: "Previous period",
+  yoy: "Year over year",
+  custom: "Custom period",
 }
 
 export const actorFilterLabels: Record<ActorFilterValue, string> = {
@@ -405,6 +541,8 @@ export const metricLabels: Record<Metric, string> = {
   sessions: "Visits",
   views: "Pageviews",
   bounce: "Bounce rate",
+  views_per_visit: "Views per visit",
+  duration: "Visit duration",
   signups: "Signups",
 }
 
@@ -418,7 +556,13 @@ export const rangeLabels: Record<RangePreset, string> = {
   custom: "Custom",
 }
 
-export type TrafficMetric = "visitors" | "sessions" | "views" | "bounce"
+export type TrafficMetric =
+  | "visitors"
+  | "sessions"
+  | "views"
+  | "bounce"
+  | "views_per_visit"
+  | "duration"
 export type ChartTrafficMetric = "visitors" | "sessions" | "views"
 
 export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
@@ -427,6 +571,8 @@ export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
     case "sessions":
     case "views":
     case "bounce":
+    case "views_per_visit":
+    case "duration":
       return metric
     case "signups":
       return "visitors"
@@ -435,4 +581,108 @@ export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
       return exhaustive
     }
   }
+}
+
+export function chartMetricFromTraffic(
+  metric: TrafficMetric
+): ChartTrafficMetric {
+  switch (metric) {
+    case "visitors":
+    case "sessions":
+    case "views":
+      return metric
+    case "bounce":
+    case "views_per_visit":
+    case "duration":
+      return "visitors"
+    default: {
+      const exhaustive: never = metric
+      return exhaustive
+    }
+  }
+}
+
+function shiftRangeByYears(
+  range: { start: string; end: string; grain: Grain },
+  years: number,
+  timeZone: string
+) {
+  const startMs = Date.parse(range.start)
+  const endMs = Date.parse(range.end)
+  const startParts = zonedParts(startMs, timeZone)
+  const endParts = zonedParts(endMs, timeZone)
+  const nextStart = zonedDateUtcMs(
+    timeZone,
+    startParts.year + years,
+    startParts.month,
+    startParts.day,
+    startParts.hour,
+    startParts.minute,
+    startParts.second
+  )
+  const nextEnd = zonedDateUtcMs(
+    timeZone,
+    endParts.year + years,
+    endParts.month,
+    endParts.day,
+    endParts.hour,
+    endParts.minute,
+    endParts.second
+  )
+  return {
+    start: new Date(nextStart).toISOString(),
+    end: new Date(nextEnd).toISOString(),
+    grain: range.grain,
+  }
+}
+
+export function comparisonRangeFromSearch(
+  search: SiteSearch,
+  primary: { start: string; end: string; grain: Grain }
+): { start: string; end: string; grain: Grain } | null {
+  const timeZone = search.tz || "UTC"
+  const mode = search.compare ?? "off"
+  switch (mode) {
+    case "off":
+    case "previous": {
+      const startMs = Date.parse(primary.start)
+      const endMs = Date.parse(primary.end)
+      const duration = Math.max(0, endMs - startMs)
+      return {
+        start: new Date(startMs - duration).toISOString(),
+        end: new Date(startMs).toISOString(),
+        grain: primary.grain,
+      }
+    }
+    case "yoy":
+      return shiftRangeByYears(primary, -1, timeZone)
+    case "custom": {
+      if (!search.compareFrom || !search.compareTo) return null
+      return rangeFromSearch({
+        range: "custom",
+        from: search.compareFrom,
+        to: search.compareTo,
+        tz: timeZone,
+        bots: false,
+      })
+    }
+    default: {
+      const exhaustive: never = mode
+      return exhaustive
+    }
+  }
+}
+
+export function formatDurationMs(ms: number | null | undefined) {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "—"
+  const totalSeconds = Math.round(ms / 1000)
+  if (totalSeconds < 60) return `${totalSeconds}s`
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  if (minutes < 60) {
+    return seconds === 0 ? `${minutes}m` : `${minutes}m ${seconds}s`
+  }
+  const hours = Math.floor(minutes / 60)
+  const remMinutes = minutes % 60
+  return remMinutes === 0 ? `${hours}h` : `${hours}h ${remMinutes}m`
 }
