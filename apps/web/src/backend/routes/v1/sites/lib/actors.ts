@@ -1,5 +1,5 @@
 import type { SQL } from "drizzle-orm"
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
 
 import { analyticsSession, event } from "../../../../db/schema"
 import type { Database } from "../../../../lib/db"
@@ -345,7 +345,8 @@ async function loadJourneyAnalytics(
         and(
           where,
           ne(analyticsSession.entryPath, ""),
-          ne(analyticsSession.exitPath, "")
+          ne(analyticsSession.exitPath, ""),
+          inArray(analyticsSession.actorType, ["agent", "crawler", "bot"])
         )
       )
       .groupBy(

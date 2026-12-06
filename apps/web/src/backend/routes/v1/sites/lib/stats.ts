@@ -148,6 +148,7 @@ export function trafficConditions(input: {
   eventFilter: string | undefined
   includeBots: boolean
   actor?: string
+  allEvents?: boolean
 }): SQL[] {
   const conditions: SQL[] = [liveEventCondition()]
   const actor = parseActorFilter(input.actor)
@@ -156,7 +157,7 @@ export function trafficConditions(input: {
   } else if (!input.includeBots && actor !== "all") {
     conditions.push(humanTrafficCondition())
   }
-  if (input.eventFilter !== undefined) return conditions
+  if (input.allEvents || input.eventFilter !== undefined) return conditions
   conditions.push(
     isCustomEventBreakdown(input.breakdown)
       ? ne(event.name, pageviewName)
@@ -211,7 +212,8 @@ export function siteWhere(
     breakdown?: Breakdown
     bots?: string
   },
-  extra: SQL[] = []
+  extra: SQL[] = [],
+  options?: { allEvents?: boolean }
 ) {
   const actor = parseActorFilter(query.actor)
   const eventValues = parseFilterValues(query.event)
@@ -226,6 +228,7 @@ export function siteWhere(
       eventFilter: eventValues[0],
       includeBots: query.bots === "1" || actor === "all",
       actor,
+      allEvents: options?.allEvents,
     })
   )
 }
@@ -535,6 +538,106 @@ async function loadEdgeBreakdown(
     }))
     .sort((a, b) => b.visitors - a.visitors)
     .slice(0, pointLimit)
+}
+
+function bucketNumber(value: SQL, grain: Grain, timeZone?: string) {
+  const size = bucketSize(grain)
+  if (!timeZone || timeZone === "UTC") {
+    return sql<number>`cast((${value} / ${size}) as integer) * ${size}`
+  }
+  const offsetMs = timezoneOffsetMs(timeZone, Date.now())
+  return sql<number>`cast(((${value} + ${offsetMs}) / ${size}) as integer) * ${size} - ${offsetMs}`
+}
+
+export async function loadChartRates(
+  db: Database,
+  siteId: string,
+  range: StatsRange,
+  where: ReturnType<typeof and>,
+  timeZone?: string
+) {
+  const perSession = db
+    .select({
+      sessionId: event.sessionId,
+      events: sql<number>`count(*)`.as("events"),
+      started: sql<number>`min(${event.timestamp})`.as("started"),
+    })
+    .from(event)
+    .where(and(where, ne(event.sessionId, "")))
+    .groupBy(event.sessionId)
+    .as("chart_sessions")
+
+  const bounceBucket = bucketNumber(
+    sql`${perSession.started}`,
+    range.grain,
+    timeZone
+  )
+  const durationSessions = db
+    .selectDistinct({ sessionId: event.sessionId })
+    .from(event)
+    .where(
+      and(
+        where,
+        ne(event.sessionId, ""),
+        sql`${event.sessionKind} in ('browser_human', 'browser_agent')`
+      )
+    )
+    .as("chart_duration_sessions")
+  const durationBucket = bucketSql(
+    range.grain,
+    timeZone,
+    analyticsSession.startedAt
+  )
+
+  const [bounceRows, durationRows] = await Promise.all([
+    db
+      .select({
+        bucket: bounceBucket,
+        sessions: sql<number>`count(*)`,
+        bounced: sql<number>`coalesce(sum(case when ${perSession.events} = 1 then 1 else 0 end), 0)`,
+      })
+      .from(perSession)
+      .groupBy(bounceBucket),
+    db
+      .select({
+        bucket: durationBucket,
+        averageDurationMs: sql<
+          number | null
+        >`avg(case when ${analyticsSession.endedAt} > ${analyticsSession.startedAt} then ${analyticsSession.endedAt} - ${analyticsSession.startedAt} else null end)`,
+      })
+      .from(analyticsSession)
+      .innerJoin(
+        durationSessions,
+        eq(durationSessions.sessionId, analyticsSession.id)
+      )
+      .where(
+        and(
+          eq(analyticsSession.siteId, siteId),
+          liveSessionCondition(),
+          gte(analyticsSession.startedAt, range.start),
+          lt(analyticsSession.startedAt, range.end)
+        )
+      )
+      .groupBy(durationBucket),
+  ])
+
+  const bounce = new Map<number, number>()
+  for (const row of bounceRows) {
+    const sessions = asNumber(row.sessions)
+    if (sessions === 0) continue
+    bounce.set(
+      asNumber(row.bucket),
+      Math.round((asNumber(row.bounced) / sessions) * 1000) / 10
+    )
+  }
+  const duration = new Map<number, number>()
+  for (const row of durationRows) {
+    if (row.averageDurationMs == null) continue
+    const value = Number(row.averageDurationMs)
+    if (!Number.isFinite(value)) continue
+    duration.set(asNumber(row.bucket), value)
+  }
+  return { bounce, duration }
 }
 
 export { pointLimit }

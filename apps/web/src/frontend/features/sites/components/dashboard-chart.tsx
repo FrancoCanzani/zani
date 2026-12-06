@@ -12,6 +12,7 @@ import { formatCount } from "@lib/utils"
 import type { StatsPoint, StatsRange } from "../api"
 import {
   dayMs,
+  formatDurationMs,
   hourMs,
   metricLabels,
   zonedOffsetMs,
@@ -80,6 +81,37 @@ type ChartRow = {
   partial: boolean
 }
 
+function pointValue(point: StatsPoint, metric: ChartTrafficMetric) {
+  switch (metric) {
+    case "visitors":
+      return point.visitors
+    case "sessions":
+      return point.sessions
+    case "views":
+      return point.views
+    case "bounce":
+      return point.bounceRate ?? 0
+    case "duration":
+      return point.durationMs ?? 0
+    default: {
+      const exhaustive: never = metric
+      return exhaustive
+    }
+  }
+}
+
+function formatChartValue(metric: ChartTrafficMetric, value: number) {
+  if (metric === "bounce") return `${value}%`
+  if (metric === "duration") return formatDurationMs(value)
+  return value.toLocaleString()
+}
+
+function formatAxisValue(metric: ChartTrafficMetric, value: number) {
+  if (metric === "bounce") return `${Math.round(value)}%`
+  if (metric === "duration") return formatDurationMs(value)
+  return formatCount(value)
+}
+
 export function DashboardChart({
   points,
   previousPoints,
@@ -88,6 +120,7 @@ export function DashboardChart({
   compare,
   timeZone,
   framed = true,
+  label,
 }: {
   points: StatsPoint[]
   previousPoints: StatsPoint[]
@@ -96,6 +129,7 @@ export function DashboardChart({
   compare: boolean
   timeZone: string
   framed?: boolean
+  label?: string
 }) {
   const grain = range.grain
   const [now] = useState(() => Date.now())
@@ -109,12 +143,12 @@ export function DashboardChart({
     const traffic = new Map(
       points
         .filter((point) => point.bucket !== null)
-        .map((point) => [point.bucket as number, point[metric]])
+        .map((point) => [point.bucket as number, pointValue(point, metric)])
     )
     const previousByBucket = new Map(
       previousPoints
         .filter((point) => point.bucket !== null)
-        .map((point) => [point.bucket as number, point[metric]])
+        .map((point) => [point.bucket as number, pointValue(point, metric)])
     )
     const firstPrevious = bucketOf(startMs - (endMs - startMs))
     const result: ChartRow[] = []
@@ -145,7 +179,7 @@ export function DashboardChart({
     now,
   ])
 
-  const seriesLabel = metricLabels[metric]
+  const seriesLabel = label ?? metricLabels[metric]
   const chartConfig = {
     value: { label: seriesLabel, color: trafficAccent },
     previous: {
@@ -231,8 +265,8 @@ export function DashboardChart({
             axisLine={false}
             tickMargin={6}
             width="auto"
-            allowDecimals={false}
-            tickFormatter={(value) => formatCount(Number(value))}
+            allowDecimals={metric === "bounce"}
+            tickFormatter={(value) => formatAxisValue(metric, Number(value))}
           />
           <ChartTooltip
             cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
@@ -252,12 +286,12 @@ export function DashboardChart({
                   <dl className="space-y-1 font-mono tabular-nums">
                     <TooltipRow
                       label={seriesLabel}
-                      value={(row.value ?? 0).toLocaleString()}
+                      value={formatChartValue(metric, row.value ?? 0)}
                     />
                     {compare && row.previous !== null ? (
                       <TooltipRow
                         label="Previous"
-                        value={row.previous.toLocaleString()}
+                        value={formatChartValue(metric, row.previous)}
                         muted
                       />
                     ) : null}

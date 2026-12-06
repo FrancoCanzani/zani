@@ -38,6 +38,16 @@ import {
 
 const visibleRows = 8
 
+// Same height as the list header, rows, and view-all button.
+function listSlotHeight(rowCount: number) {
+  const shown =
+    rowCount === 0 ? visibleRows : Math.min(rowCount, visibleRows)
+  const header = 40
+  const rows = shown * 30 + Math.max(0, shown - 1) * 2
+  const viewAll = rowCount > visibleRows ? 28 : 0
+  return header + rows + viewAll
+}
+
 type Row = {
   value: string
   visitors: number
@@ -48,12 +58,14 @@ function RowList({
   filterKey,
   rows,
   activeValue,
+  valueLabel,
   onSelect,
 }: {
   dimension: Breakdown
   filterKey: FilterKey
   rows: Row[]
   activeValue: string | undefined
+  valueLabel: string
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const max = Math.max(1, ...rows.map((row) => row.visitors))
@@ -63,7 +75,7 @@ function RowList({
     <div>
       <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
-        <span className="w-20 text-right">Visitors</span>
+        <span className="w-20 text-right">{valueLabel}</span>
       </div>
       <ul className="space-y-0.5">
         {rows.map((row) => {
@@ -123,6 +135,7 @@ function BreakdownBody({
   filters,
   includeBots,
   search,
+  valueLabel,
   onSelect,
 }: {
   title: string
@@ -133,6 +146,7 @@ function BreakdownBody({
   filters: StatsFilters
   includeBots: boolean
   search: SiteSearch
+  valueLabel: string
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const dataKey = breakdownKey(tab)
@@ -160,15 +174,20 @@ function BreakdownBody({
 
   if (tab.view === "map") {
     return (
-      <CountriesMap
-        points={rows.map((row) => ({
-          series: row.value,
-          value: row.visitors,
-        }))}
-        valueLabel="visitors"
-        activeValue={parseFilterValues(search.country)[0]}
-        onSelect={(country) => onSelect("country", country)}
-      />
+      <div
+        className="w-full"
+        style={{ height: listSlotHeight(rows.length) }}
+      >
+        <CountriesMap
+          points={rows.map((row) => ({
+            series: row.value,
+            value: row.visitors,
+          }))}
+          valueLabel="visitors"
+          selected={parseFilterValues(search.country)}
+          onSelect={(country) => onSelect("country", country)}
+        />
+      </div>
     )
   }
 
@@ -184,6 +203,7 @@ function BreakdownBody({
     dimension: dataKey,
     filterKey: tab.filterKey,
     activeValue: search[tab.filterKey],
+    valueLabel,
   }
 
   return (
@@ -211,7 +231,7 @@ function BreakdownBody({
                 {title} · {tab.label}
               </SheetTitle>
               <SheetDescription>
-                Visitors in the selected range.
+                {valueLabel} in the selected range.
               </SheetDescription>
             </SheetHeader>
             <div className="px-4 pb-6">
@@ -237,6 +257,7 @@ export function BreakdownPanel({
   filters,
   includeBots,
   search,
+  valueLabel = "Visitors",
   onSelect,
 }: {
   panel: BreakdownPanelConfig
@@ -246,6 +267,7 @@ export function BreakdownPanel({
   filters: StatsFilters
   includeBots: boolean
   search: SiteSearch
+  valueLabel?: string
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const queryClient = useQueryClient()
@@ -258,13 +280,15 @@ export function BreakdownPanel({
     tabs.map((item) => [item.key, item.label])
   ) as Record<BreakdownTab["key"], string>
   const title =
-    panel.id === "sources" && search.referrer !== undefined
-      ? `Sources · ${search.referrer || "(none)"}`
-      : panel.id === "events" && search.event !== undefined
-        ? search.prop !== undefined
-          ? `Events · ${search.event} · ${search.prop}`
-          : `Events · ${search.event}`
-        : panel.title
+    panel.id === "properties" && search.prop !== undefined
+      ? `Properties · ${search.prop}`
+      : panel.id === "sources" && search.referrer !== undefined
+        ? `Sources · ${search.referrer || "(none)"}`
+        : panel.id === "events" && search.event !== undefined
+          ? search.prop !== undefined
+            ? `Events · ${search.event} · ${search.prop}`
+            : `Events · ${search.event}`
+          : panel.title
 
   function prefetch(breakdown: Breakdown) {
     void queryClient.prefetchQuery(
@@ -308,6 +332,7 @@ export function BreakdownPanel({
           filters={filters}
           includeBots={includeBots}
           search={search}
+          valueLabel={valueLabel}
           onSelect={onSelect}
         />
       </Suspense>

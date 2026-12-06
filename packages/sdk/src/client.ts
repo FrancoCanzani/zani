@@ -93,6 +93,14 @@ export function createClient(options: ZaniClientOptions): ZaniPublicApi {
     throw new Error("zani: writeKey is required")
   }
 
+  // The heatmap preview frames the live site. Recording that view would count the analyst as traffic.
+  if (typeof window !== "undefined" && window.name === "zani-heatmap") {
+    return {
+      track() {},
+      agent: { identify() {} },
+    }
+  }
+
   const collectUrl = new URL(options.collectUrl)
   const autoPageviews = options.autoPageviews !== false
 

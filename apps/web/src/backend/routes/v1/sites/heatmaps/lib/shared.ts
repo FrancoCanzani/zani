@@ -12,11 +12,13 @@ export const clickEventNames = [
 ] as const
 
 export const scrollEventName = "scroll_depth"
+export const attentionEventName = "attention"
+export const errorEventName = "js_error"
 
 export const browserSessionKinds = ["browser_human", "browser_agent"] as const
 
-export const gridWidth = 100
-export const gridHeight = 120
+export const gridWidth = 160
+export const gridHeight = 240
 export const maxClickEvents = 12_000
 export const maxScrollEvents = 20_000
 

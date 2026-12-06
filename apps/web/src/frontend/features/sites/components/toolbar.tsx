@@ -42,7 +42,7 @@ function customRangeLabel(from: string, to: string) {
 }
 
 function clearFiltersPatch(): Partial<SiteSearch> {
-  const patch: Partial<SiteSearch> = { goal: undefined }
+  const patch: Partial<SiteSearch> = { goal: undefined, goal_op: undefined }
   for (const key of filterKeys) {
     Object.assign(patch, clearFilterPatch(key))
   }
@@ -142,7 +142,6 @@ export function Toolbar({
   patchSearch: (patch: Partial<SiteSearch>) => void
 }) {
   const surface = useToolbarSurface(slug, siteId)
-  const chips = activeFilterChips(search)
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
   const showFilter = surface === "traffic" || surface === "activity"
   const showRange =
@@ -150,8 +149,6 @@ export function Toolbar({
     surface === "activity" ||
     surface === "actors" ||
     surface === "heatmaps"
-  const showFilterChips = showFilter
-
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {search.live && surface === "traffic" ? (
@@ -251,36 +248,59 @@ export function Toolbar({
           ) : null}
         </>
       ) : null}
+    </div>
+  )
+}
 
-      {showFilterChips
-        ? chips.map((chip) => (
-            <Button
-              key={`${chip.key}:${chip.operator}:${chip.value}`}
-              type="button"
-              size="xs"
-              variant="secondary"
-              onClick={() =>
-                patchSearch(
-                  chip.key === "goal"
-                    ? { goal: undefined }
-                    : clearFilterPatch(chip.key as FilterKey)
-                )
-              }
-            >
-              <span className="text-muted-foreground">
-                {filterLabels[chip.key]}
-                {chip.key !== "actor" && chip.key !== "goal"
-                  ? ` ${filterOperatorLabels[chip.operator]}`
-                  : ""}
-              </span>
-              {chip.key === "actor" && chip.value in actorFilterLabels
-                ? actorFilterLabels[chip.value as ActorFilterValue]
-                : chipLabel(chip.value)}
-              <XIcon data-icon="inline-end" />
-            </Button>
-          ))
-        : null}
-      {showFilterChips && chips.length > 1 ? (
+export function FilterChipRow({
+  slug,
+  siteId,
+  search,
+  patchSearch,
+  goalLabel,
+}: {
+  slug: string
+  siteId: string
+  search: SiteSearch
+  patchSearch: (patch: Partial<SiteSearch>) => void
+  goalLabel?: string
+}) {
+  const surface = useToolbarSurface(slug, siteId)
+  const chips = activeFilterChips(search)
+  if (surface !== "traffic" && surface !== "activity") return null
+  if (chips.length === 0) return null
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {chips.map((chip) => (
+        <Button
+          key={`${chip.key}:${chip.operator}:${chip.value}`}
+          type="button"
+          size="xs"
+          variant="secondary"
+          onClick={() =>
+            patchSearch(
+              chip.key === "goal"
+                ? { goal: undefined, goal_op: undefined }
+                : clearFilterPatch(chip.key as FilterKey)
+            )
+          }
+        >
+          <span className="text-muted-foreground">
+            {filterLabels[chip.key]}
+            {chip.key === "actor"
+              ? ""
+              : ` ${filterOperatorLabels[chip.operator]}`}
+          </span>
+          {chip.key === "goal"
+            ? (goalLabel ?? "Goal")
+            : chip.key === "actor" && chip.value in actorFilterLabels
+              ? actorFilterLabels[chip.value as ActorFilterValue]
+              : chipLabel(chip.value)}
+          <XIcon data-icon="inline-end" />
+        </Button>
+      ))}
+      {chips.length > 1 ? (
         <Button
           type="button"
           size="xs"

@@ -15,7 +15,7 @@ import {
   systemEventNames,
 } from "./range"
 import type { ConversionKind } from "./schema"
-import { asNumber, type StatsRange } from "./stats"
+import { asNumber, bucketSql, type StatsRange } from "./stats"
 
 const eligibleSessionKinds = [
   "browser_human",
@@ -555,14 +555,54 @@ export async function loadTrafficGoals(
   return rows.sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
 }
 
+export async function loadGoalSeries(
+  db: Database,
+  siteId: string,
+  range: StatsRange,
+  match: SQL,
+  timeZone?: string
+) {
+  const bucket = bucketSql(range.grain, timeZone)
+  const rows = await db
+    .select({
+      bucket,
+      views: sql<number>`count(*)`,
+      visitors: sql<number>`count(distinct ${event.visitorId})`,
+    })
+    .from(event)
+    .where(and(eventRangeWhere(siteId, range), match))
+    .groupBy(bucket)
+    .orderBy(asc(bucket))
+
+  return rows.map((row) => ({
+    bucket: asNumber(row.bucket),
+    series: "",
+    views: asNumber(row.views),
+    visitors: asNumber(row.visitors),
+    sessions: 0,
+  }))
+}
+
+function goalVisitorSelect(siteId: string, range: StatsRange, match: SQL) {
+  return sql`(
+    select ${event.visitorId}
+    from ${event}
+    where ${and(eventRangeWhere(siteId, range), match)}
+  )`
+}
+
 export function goalVisitorCondition(
   siteId: string,
   range: StatsRange,
   match: SQL
 ): SQL {
-  return sql`${event.visitorId} in (
-    select ${event.visitorId}
-    from ${event}
-    where ${and(eventRangeWhere(siteId, range), match)}
-  )`
+  return sql`${event.visitorId} in ${goalVisitorSelect(siteId, range, match)}`
+}
+
+export function goalVisitorExcludedCondition(
+  siteId: string,
+  range: StatsRange,
+  match: SQL
+): SQL {
+  return sql`${event.visitorId} not in ${goalVisitorSelect(siteId, range, match)}`
 }

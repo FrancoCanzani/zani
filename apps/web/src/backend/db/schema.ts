@@ -288,6 +288,46 @@ export const siteConversion = sqliteTable(
   ]
 )
 
+export const siteFunnel = sqliteTable(
+  "site_funnel",
+  {
+    id: text("id").primaryKey(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("site_funnel_site_name_idx").on(table.siteId, table.name),
+    index("site_funnel_site_created_idx").on(table.siteId, table.createdAt),
+  ]
+)
+
+export const siteFunnelStep = sqliteTable(
+  "site_funnel_step",
+  {
+    id: text("id").primaryKey(),
+    funnelId: text("funnel_id")
+      .notNull()
+      .references(() => siteFunnel.id, { onDelete: "cascade" }),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => site.id, { onDelete: "cascade" }),
+    conversionId: text("conversion_id")
+      .notNull()
+      .references(() => siteConversion.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    uniqueIndex("site_funnel_step_funnel_position_idx").on(
+      table.funnelId,
+      table.position
+    ),
+    index("site_funnel_step_conversion_idx").on(table.conversionId),
+  ]
+)
+
 export const eventProp = sqliteTable(
   "event_prop",
   {

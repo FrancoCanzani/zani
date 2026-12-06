@@ -128,6 +128,7 @@ export const statsQuerySchema = z.object({
   bots: z.enum(["0", "1"]).optional(),
   actor: z.enum(actorFilterValues).optional(),
   goal: z.string().trim().min(1).max(64).optional(),
+  goal_op: z.enum(["is", "is_not"]).optional(),
   source: filterValue.optional(),
   path: filterValue.optional(),
   referrer: filterValue.optional(),
@@ -199,4 +200,9 @@ export const createConversionBodySchema = z
 
 export const updateConversionBodySchema = z.object({
   label: z.string().trim().min(1).max(80),
+})
+
+export const createFunnelBodySchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  steps: z.array(z.string().trim().min(1).max(64)).min(2).max(8),
 })

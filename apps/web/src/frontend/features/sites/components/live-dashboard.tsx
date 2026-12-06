@@ -1,12 +1,13 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { startTransition, useEffect, useState } from "react"
 
-import { ActivityFeed } from "./activity-feed"
 import { siteOnlineQueryOptions, siteStatsQueryOptions } from "../api"
+import { ActivityFeed } from "./activity-feed"
 import { BreakdownPanel } from "./breakdown-panel"
 import { DashboardChart } from "./dashboard-chart"
+import { GoalsPanel } from "./goals-panel"
 import { breakdownPanels } from "../lib/panels"
-import { liveRange, liveTickMs } from "../lib/search"
+import { goalNarrowsToConversions, liveRange, liveTickMs } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
 
 const livePanelIds = new Set(["pages", "sources", "countries"])
@@ -78,6 +79,7 @@ export function LiveDashboard() {
     filters,
     includeBots,
     timeZone,
+    patchSearch,
     toggleFilter,
   } = useSiteSearch()
   const [now, setNow] = useState(() => Date.now())
@@ -110,10 +112,17 @@ export function LiveDashboard() {
       </div>
 
       <DashboardChart
-        points={totals.data.points}
+        points={
+          goalNarrowsToConversions(search)
+            ? (totals.data.conversionPoints ?? [])
+            : totals.data.points
+        }
         previousPoints={[]}
         range={range}
-        metric="views"
+        metric="visitors"
+        label={
+          goalNarrowsToConversions(search) ? "Unique conversions" : undefined
+        }
         compare={false}
         timeZone={timeZone}
       />
@@ -142,6 +151,23 @@ export function LiveDashboard() {
           framed
           now={now}
           onSelect={toggleFilter}
+        />
+        <GoalsPanel
+          slug={slug}
+          siteId={siteId}
+          range={range}
+          filters={filters}
+          includeBots={includeBots}
+          activeGoalId={
+            goalNarrowsToConversions(search) ? search.goal : undefined
+          }
+          onSelect={(goalId) =>
+            patchSearch(
+              search.goal === goalId && search.goal_op !== "is_not"
+                ? { goal: undefined, goal_op: undefined }
+                : { goal: goalId, goal_op: undefined }
+            )
+          }
         />
       </div>
     </>

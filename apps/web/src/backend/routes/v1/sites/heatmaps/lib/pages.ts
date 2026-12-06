@@ -5,6 +5,7 @@ import type { Database } from "../../../../../lib/db"
 import type { StatsRange } from "../../lib/stats"
 
 import {
+  attentionEventName,
   clickEventNames,
   heatmapEventWhere,
   scrollEventName,
@@ -21,7 +22,7 @@ export async function loadHeatmapPages(
     siteId,
     range,
     { ...filters, path: undefined },
-    [...clickEventNames, scrollEventName]
+    [...clickEventNames, scrollEventName, attentionEventName]
   )
 
   const rows = await db

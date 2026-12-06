@@ -88,6 +88,11 @@ export const breakdownPanels: BreakdownPanelConfig[] = [
     title: "Events",
     tabs: [{ key: "event", label: "Name", filterKey: "event" }],
   },
+  {
+    id: "properties",
+    title: "Properties",
+    tabs: [{ key: "prop_key", label: "Key", filterKey: "prop" }],
+  },
 ]
 
 export function breakdownKey(tab: BreakdownTab): Breakdown {
@@ -126,6 +131,17 @@ export function panelTabsForSearch(
             key: "prop_key",
             label: "Property",
             filterKey: "prop",
+          },
+        ]
+      }
+      return panel.tabs
+    case "properties":
+      if (search.prop !== undefined) {
+        return [
+          {
+            key: "prop_value",
+            label: "Value",
+            filterKey: "prop_value",
           },
         ]
       }

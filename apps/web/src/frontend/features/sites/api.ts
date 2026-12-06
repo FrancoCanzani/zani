@@ -41,6 +41,8 @@ export type StatsPoint = {
   views: number
   visitors: number
   sessions: number
+  bounceRate?: number
+  durationMs?: number
 }
 
 export type TrafficGoalRow = {
@@ -69,6 +71,7 @@ export type SiteStats = {
   hasEvents: boolean
   truncated: boolean
   points: StatsPoint[]
+  conversionPoints?: StatsPoint[]
   goals?: TrafficGoalRow[]
 }
 
@@ -377,7 +380,7 @@ export function conversionDefinitionsQueryOptions(
         }),
         "definitions"
       ),
-    staleTime: "static",
+    staleTime: statsStaleMs,
   })
 }
 
@@ -410,6 +413,153 @@ export async function createConversionDefinition(
     response,
     "definition"
   )
+}
+
+export type SiteFunnelStep = {
+  position: number
+  conversionId: string
+  label: string
+  kind: "event" | "page"
+}
+
+export type SiteFunnel = {
+  id: string
+  name: string
+  createdAt: number
+  steps: SiteFunnelStep[]
+}
+
+export type FunnelReport = {
+  funnel: { id: string; name: string }
+  truncated: boolean
+  steps: Array<{
+    position: number
+    label: string
+    visitors: number
+    dropoff: number
+    rate: number | null
+  }>
+}
+
+export function siteFunnelsQueryOptions(slug: string, siteId: string) {
+  return queryOptions({
+    queryKey: ["site-funnels", slug, siteId] as const,
+    queryFn: async () =>
+      requireJson<{ funnels: SiteFunnel[] }>(
+        await api.workspaces[":slug"].sites[":siteId"].funnels.$get({
+          param: { slug, siteId },
+        }),
+        "funnels"
+      ),
+    staleTime: statsStaleMs,
+  })
+}
+
+export function funnelStatsQueryOptions(
+  slug: string,
+  siteId: string,
+  funnelId: string,
+  range: StatsRange,
+  filters: StatsFilters = {},
+  includeBots = false
+) {
+  return queryOptions({
+    queryKey: [
+      "funnel-stats",
+      slug,
+      siteId,
+      funnelId,
+      range,
+      filters,
+      includeBots,
+    ] as const,
+    queryFn: async () => {
+      const response = await api.workspaces[":slug"].sites[":siteId"].funnels[
+        ":funnelId"
+      ].stats.$get({
+        param: { slug, siteId, funnelId },
+        query: {
+          ...rangeQuery(range, filters),
+          ...(includeBots && !filters.actor ? { bots: "1" as const } : {}),
+        },
+      })
+      if (response.status === 404) {
+        throw new Error("Funnel not found.")
+      }
+      return requireJson<FunnelReport>(response, "steps")
+    },
+    staleTime: statsStaleMs,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export async function createFunnel(
+  slug: string,
+  siteId: string,
+  body: { name: string; steps: string[] }
+) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].funnels.$post(
+    {
+      param: { slug, siteId },
+      json: body,
+    }
+  )
+  if (response.status === 403) {
+    throw new Error("You cannot manage funnels.")
+  }
+  if (response.status === 409) {
+    throw new Error("A funnel with that name already exists.")
+  }
+  if (response.status === 400) {
+    const payload = (await response.json().catch(() => null)) as {
+      message?: string
+    } | null
+    throw new Error(payload?.message ?? "Choose two different goals.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not add the funnel.")
+  }
+  return requireJson<{ funnel: SiteFunnel }>(response, "funnel")
+}
+
+export async function deleteFunnel(
+  slug: string,
+  siteId: string,
+  funnelId: string
+) {
+  const response = await api.workspaces[":slug"].sites[":siteId"].funnels[
+    ":funnelId"
+  ].$delete({
+    param: { slug, siteId, funnelId },
+  })
+  if (response.status === 403) {
+    throw new Error("You cannot manage funnels.")
+  }
+  if (response.status === 404) {
+    throw new Error("Funnel not found.")
+  }
+  if (!response.ok) {
+    throw new Error("Could not remove the funnel.")
+  }
+}
+
+export type PropertyKey = {
+  key: string
+  visitors: number
+}
+
+export function sitePropertiesQueryOptions(slug: string, siteId: string) {
+  return queryOptions({
+    queryKey: ["site-properties", slug, siteId] as const,
+    queryFn: async () =>
+      requireJson<{ keys: PropertyKey[] }>(
+        await api.workspaces[":slug"].sites[":siteId"].properties.$get({
+          param: { slug, siteId },
+        }),
+        "keys"
+      ),
+    staleTime: statsStaleMs,
+  })
 }
 
 export async function deleteConversionDefinition(
@@ -938,6 +1088,15 @@ export type HeatmapPageRow = {
   lastAt: number
 }
 
+export type ClickKind = "all" | "dead" | "rage" | "error" | "first" | "last"
+
+export type HeatmapPageSize = {
+  docWidth: number | null
+  docHeight: number | null
+  viewportWidth: number | null
+  viewportHeight: number | null
+}
+
 export type ClickHeatmap = {
   path: string
   clicks: number
@@ -946,12 +1105,23 @@ export type ClickHeatmap = {
   plottedSessions: number
   excluded: number
   truncated: boolean
+  counts: Record<ClickKind, number>
   grid: {
     width: number
     height: number
-    cells: Array<{ x: number; y: number; count: number; weight: number }>
+    cells: Array<{
+      x: number
+      y: number
+      count: number
+      weight: number
+      dead?: number
+      rage?: number
+      error?: number
+      first?: number
+      last?: number
+    }>
   }
-  page: { docWidth: number | null; docHeight: number | null }
+  page: HeatmapPageSize
   elements: Array<{
     tag: string
     id?: string
@@ -960,6 +1130,13 @@ export type ClickHeatmap = {
     count: number
     sessions: number
     sources: Record<string, number>
+    x?: number
+    y?: number
+    dead?: number
+    rage?: number
+    error?: number
+    first?: number
+    last?: number
   }>
   byActor: Array<{
     actorType: string
@@ -982,6 +1159,8 @@ export type ScrollHeatmap = {
   truncated: boolean
   averageDepth: number | null
   medianDepth: number | null
+  fold: number | null
+  page: HeatmapPageSize
   milestones: Array<{ depth: number; sessions: number; rate: number }>
   distribution: Array<{ depth: number; sessions: number; rate: number }>
   byActor: Array<{
@@ -991,6 +1170,16 @@ export type ScrollHeatmap = {
     medianDepth: number | null
     milestones: Array<{ depth: number; sessions: number; rate: number }>
   }>
+}
+
+export type AttentionHeatmap = {
+  path: string
+  sessions: number
+  events: number
+  truncated: boolean
+  averageSessionMs: number | null
+  bands: Array<{ depth: number; averageMs: number; share: number }>
+  page: HeatmapPageSize
 }
 
 export type HeatmapActorType =
@@ -1082,6 +1271,31 @@ export function scrollHeatmapQueryOptions(
           param: { slug, siteId },
           query: heatmapQuery(range, filters, path),
         }),
+        "heatmap"
+      ),
+    enabled: Boolean(path),
+    staleTime: statsStaleMs,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function attentionHeatmapQueryOptions(
+  slug: string,
+  siteId: string,
+  range: StatsRange,
+  path: string,
+  filters: HeatmapFilters = {}
+) {
+  return queryOptions({
+    queryKey: ["heatmap-attention", slug, siteId, range, path, filters] as const,
+    queryFn: async () =>
+      requireJson<{ heatmap: AttentionHeatmap }>(
+        await api.workspaces[":slug"].sites[":siteId"].heatmaps.attention.$get(
+          {
+            param: { slug, siteId },
+            query: heatmapQuery(range, filters, path),
+          }
+        ),
         "heatmap"
       ),
     enabled: Boolean(path),

@@ -1,5 +1,3 @@
-import { useMemo, useState, type MouseEvent } from "react"
-import { createPortal } from "react-dom"
 import {
   alpha2ToNumeric,
   getName,
@@ -7,6 +5,8 @@ import {
   registerLocale,
 } from "i18n-iso-countries"
 import enLocale from "i18n-iso-countries/langs/en.json"
+import { useMemo, useState, type MouseEvent } from "react"
+import { createPortal } from "react-dom"
 import {
   ComposableMap,
   Geographies,
@@ -31,7 +31,7 @@ type CountriesMapProps = {
     detail?: string
   }>
   valueLabel: string
-  activeValue: string | undefined
+  selected: string[]
   onSelect: (country: string) => void
 }
 
@@ -67,6 +67,10 @@ const minZoom = 1
 const maxZoom = 8
 const zoomStep = 1.6
 
+function countryName(code: string, fallback: string) {
+  return getName(code, "en") ?? fallback
+}
+
 function hoverFromEvent(
   event: MouseEvent,
   code: string,
@@ -93,7 +97,7 @@ function clampZoom(zoom: number) {
 export function CountriesMap({
   points,
   valueLabel,
-  activeValue,
+  selected,
   onSelect,
 }: CountriesMapProps) {
   const [hover, setHover] = useState<HoverState | null>(null)
@@ -101,6 +105,7 @@ export function CountriesMap({
     coordinates: defaultCenter,
     zoom: minZoom,
   })
+  const selectedSet = useMemo(() => new Set(selected), [selected])
 
   const { byNumeric, weights, details, totalViews, maxWeight } = useMemo(() => {
     const map = new Map<string, number>()
@@ -157,16 +162,19 @@ export function CountriesMap({
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-md"
+      className="relative h-full w-full overflow-hidden rounded-md"
       onMouseLeave={() => setHover(null)}
     >
-      <ComposableMap
-        projection="geoEqualEarth"
-        projectionConfig={{ scale: 155, center: defaultCenter }}
-        width={800}
-        height={420}
-        style={{ width: "100%", height: "auto", display: "block" }}
+      <div
+        className="absolute top-1/2 left-1/2 h-full -translate-x-1/2 -translate-y-1/2 aspect-[800/420]"
       >
+        <ComposableMap
+          projection="geoEqualEarth"
+          projectionConfig={{ scale: 155, center: defaultCenter }}
+          width={800}
+          height={420}
+          style={{ width: "100%", height: "100%", display: "block" }}
+        >
         <ZoomableGroup
           center={position.coordinates}
           zoom={position.zoom}
@@ -193,17 +201,13 @@ export function CountriesMap({
                 const numeric = String(geo.id ?? "").padStart(3, "0")
                 const views = byNumeric.get(numeric)
                 const alpha2 = numericToAlpha2(numeric) ?? ""
-                const selected = activeValue === alpha2
-                const name =
-                  (alpha2 ? getName(alpha2, "en") : undefined) ??
-                  (typeof geo.properties?.name === "string"
-                    ? geo.properties.name
-                    : alpha2)
+                const selectedCountry = selectedSet.has(alpha2)
+                const name = alpha2 ? countryName(alpha2, alpha2) : alpha2
                 const weight = weights.get(numeric) ?? 0
                 const fill =
                   views == null
                     ? emptyFill
-                    : selected
+                    : selectedCountry
                       ? selectedBlue
                       : `color-mix(in srgb, ${dataBlue} ${maxWeight > 0 ? Math.round(18 + (weight / maxWeight) * 82) : 18}%, ${emptyFill})`
 
@@ -236,6 +240,7 @@ export function CountriesMap({
                     }}
                     onMouseMove={(event) => {
                       if (!alpha2 || views == null) return
+                      if (event.buttons !== 0) return
                       setHover(
                         hoverFromEvent(
                           event,
@@ -258,8 +263,9 @@ export function CountriesMap({
             }
           </Geographies>
         </ZoomableGroup>
-      </ComposableMap>
-      <div className="absolute right-2 bottom-2 flex gap-1">
+        </ComposableMap>
+      </div>
+      <div className="absolute right-2 bottom-2 z-10 flex gap-1">
         <Button
           type="button"
           size="xs"

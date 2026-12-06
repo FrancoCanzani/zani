@@ -40,7 +40,10 @@ import {
   updateSite,
 } from "../api"
 import { ConversionSettings } from "./conversion-settings"
+import { FunnelSettings } from "./funnel-settings"
 import { InstallStatus } from "./install-status"
+import { PropertySettings } from "./property-settings"
+import { SettingsSection } from "./settings-section"
 import { useRememberedWriteKey } from "../lib/write-key"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/settings")
@@ -162,9 +165,22 @@ export function SiteSettingsPage() {
     form.reset({ name: site.name, domain: site.domain })
   }, [form, site.domain, site.id, site.name])
 
+  const links = [
+    { id: "general", label: "General" },
+    { id: "goals", label: "Goals" },
+    { id: "funnels", label: "Funnels" },
+    { id: "properties", label: "Properties" },
+    ...(canManage
+      ? [
+          { id: "install", label: "Install" },
+          { id: "danger", label: "Danger" },
+        ]
+      : []),
+  ]
+
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-10">
-      <div className="space-y-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="space-y-3">
         <Link
           to="/$slug/$siteId"
           params={{ slug, siteId }}
@@ -173,13 +189,30 @@ export function SiteSettingsPage() {
           Back
         </Link>
         <div className="space-y-1">
-          <h1 className="text-4xl font-light tracking-tight">Settings</h1>
+          <h1 className="text-2xl font-medium tracking-tight">Settings</h1>
           <p className="truncate text-sm text-muted-foreground">{site.name}</p>
         </div>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-sm text-muted-foreground">Details</h2>
+      <div className="grid items-start gap-6 md:grid-cols-[10.5rem_minmax(0,1fr)]">
+        <nav className="flex gap-1 overflow-x-auto md:sticky md:top-24 md:flex-col">
+          {links.map((link) => (
+            <a
+              key={link.id}
+              href={`#${link.id}`}
+              className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="flex min-w-0 flex-col gap-4">
+      <SettingsSection
+        id="general"
+        title="General"
+        description="The name and domain for this site."
+      >
         {canManage ? (
           <form
             className="space-y-3"
@@ -263,9 +296,9 @@ export function SiteSettingsPage() {
             </div>
           </dl>
         )}
-      </section>
+      </SettingsSection>
 
-      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+      <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
         <ConversionSettings
           slug={slug}
           siteId={siteId}
@@ -273,15 +306,26 @@ export function SiteSettingsPage() {
         />
       </Suspense>
 
+      <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+        <FunnelSettings slug={slug} siteId={siteId} canManage={canManage} />
+      </Suspense>
+
+      <Suspense fallback={<Skeleton className="h-32 w-full rounded-xl" />}>
+        <PropertySettings slug={slug} siteId={siteId} />
+      </Suspense>
+
       {canManage ? (
-        <section id="install" className="scroll-mt-24 space-y-3">
-          <h2 className="text-sm text-muted-foreground">Install</h2>
+        <SettingsSection
+          id="install"
+          title="Install"
+          description="Paste the script on the site. The write key is shown once."
+        >
           {site.revokedAt !== null ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
               Collection is stopped, so the script no longer records pageviews.
             </p>
           ) : (
-            <>
+            <div className="space-y-3">
               <InstallStatus slug={slug} siteId={siteId} domain={site.domain} />
               {writeKey ? (
                 <InstallSnippet
@@ -306,39 +350,38 @@ export function SiteSettingsPage() {
               >
                 Rotate key
               </Button>
-            </>
+            </div>
           )}
-        </section>
+        </SettingsSection>
       ) : null}
 
       {canManage ? (
-        <section className="space-y-3 border-t pt-8">
-          <h2 className="text-sm text-muted-foreground">Danger</h2>
+        <SettingsSection
+          id="danger"
+          title="Danger"
+          description="Stop recording pageviews for this domain. Existing stats stay available."
+        >
           {site.revokedAt !== null ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
               Collection is stopped. New pageviews are not recorded.
             </p>
           ) : (
-            <>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Stop recording pageviews for this domain. Existing stats stay
-                available.
-              </p>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => {
-                  revoke.reset()
-                  setRevokeConfirm("")
-                  setRevokeOpen(true)
-                }}
-              >
-                Revoke site
-              </Button>
-            </>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                revoke.reset()
+                setRevokeConfirm("")
+                setRevokeOpen(true)
+              }}
+            >
+              Revoke site
+            </Button>
           )}
-        </section>
+        </SettingsSection>
       ) : null}
+        </div>
+      </div>
 
       <AlertDialog open={rotateOpen} onOpenChange={setRotateOpen}>
         <AlertDialogContent>

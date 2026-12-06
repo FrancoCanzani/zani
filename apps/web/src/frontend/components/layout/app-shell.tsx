@@ -24,7 +24,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="h-14 bg-background">
-        <div className="mx-auto flex h-full w-full max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <div className="mx-auto flex h-full w-full max-w-5xl items-center gap-6 px-4 sm:px-6">
           <BrandMark to="/" className="text-3xl" />
           <div className="ml-auto">
             <UserMenu name={session.user.name} email={session.user.email} />
@@ -33,7 +33,7 @@ export function AppShell() {
       </header>
       <main
         className={cn(
-          "mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-8 sm:px-6",
+          "mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pt-8 sm:px-6",
           padForSiteNav ? "pb-24" : "pb-8"
         )}
       >

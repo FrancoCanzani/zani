@@ -6,6 +6,7 @@ import { Skeleton } from "@components/ui/skeleton"
 import { previousStatsRange, siteStatsQueryOptions } from "../api"
 import { BreakdownPanel } from "./breakdown-panel"
 import { DashboardChart } from "./dashboard-chart"
+import { FunnelReport } from "./funnel-report"
 import { GoalsPanel } from "./goals-panel"
 import { KpiCards } from "./kpi-cards"
 import { LiveDashboard } from "./live-dashboard"
@@ -13,6 +14,7 @@ import { breakdownPanels } from "../lib/panels"
 import {
   chartMetricFromTraffic,
   comparisonRangeFromSearch,
+  goalNarrowsToConversions,
   trafficMetricFromSearch,
 } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
@@ -64,9 +66,28 @@ function Dashboard() {
       includeBots
     )
   )
-  const metric = trafficMetricFromSearch(search.metric)
+  const rawMetric = trafficMetricFromSearch(search.metric)
+  const conversionGoal = goalNarrowsToConversions(search)
+    ? search.goal
+    : undefined
+  const goal = totals.goals?.find((row) => row.id === conversionGoal)
+  const previousGoal = previousTotals.goals?.find(
+    (row) => row.id === conversionGoal
+  )
+  const metric = goal
+    ? rawMetric === "views"
+      ? "views"
+      : "visitors"
+    : rawMetric === "views_per_visit"
+      ? "visitors"
+      : rawMetric
   const chartMetric = chartMetricFromTraffic(metric)
   const compareEnabled = search.compare !== "off"
+  const chartLabel = goal
+    ? chartMetric === "views"
+      ? "Total conversions"
+      : "Unique conversions"
+    : undefined
 
   return (
     <>
@@ -75,34 +96,27 @@ function Dashboard() {
           totals={totals}
           previousTotals={previousTotals}
           selected={metric}
+          goal={goal}
+          previousGoal={previousGoal}
           onSelect={(next) => patchSearch({ metric: next })}
         />
         <div className="px-3 pt-1 pb-3 sm:px-4">
           <DashboardChart
-            points={totals.points}
-            previousPoints={previousTotals.points}
+            points={goal ? (totals.conversionPoints ?? []) : totals.points}
+            previousPoints={
+              goal
+                ? (previousTotals.conversionPoints ?? [])
+                : previousTotals.points
+            }
             range={range}
             metric={chartMetric}
+            label={chartLabel}
             compare={compareEnabled}
             timeZone={timeZone}
             framed={false}
           />
         </div>
       </section>
-
-      <GoalsPanel
-        slug={slug}
-        siteId={siteId}
-        range={range}
-        filters={filters}
-        includeBots={includeBots}
-        activeGoalId={search.goal}
-        onSelect={(goalId) =>
-          patchSearch({
-            goal: search.goal === goalId ? undefined : goalId,
-          })
-        }
-      />
 
       <div className="grid gap-3 md:grid-cols-2">
         {breakdownPanels.map((panel) => (
@@ -115,9 +129,38 @@ function Dashboard() {
             filters={filters}
             includeBots={includeBots}
             search={search}
+            valueLabel={
+              panel.id === "properties" && conversionGoal
+                ? "Conversions"
+                : "Visitors"
+            }
             onSelect={toggleFilter}
           />
         ))}
+        <FunnelReport
+          slug={slug}
+          siteId={siteId}
+          range={range}
+          filters={filters}
+          includeBots={includeBots}
+          funnelId={search.funnel}
+          onSelect={(id) => patchSearch({ funnel: id })}
+        />
+        <GoalsPanel
+          slug={slug}
+          siteId={siteId}
+          range={range}
+          filters={filters}
+          includeBots={includeBots}
+          activeGoalId={conversionGoal}
+          onSelect={(goalId) =>
+            patchSearch(
+              conversionGoal === goalId
+                ? { goal: undefined, goal_op: undefined }
+                : { goal: goalId, goal_op: undefined }
+            )
+          }
+        />
       </div>
     </>
   )

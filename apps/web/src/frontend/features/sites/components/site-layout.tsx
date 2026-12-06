@@ -31,7 +31,8 @@ import {
 } from "../api"
 import { LivePill } from "./live-dashboard"
 import { SiteNav } from "./site-nav"
-import { Toolbar } from "./toolbar"
+import { SiteSwitcher } from "./site-switcher"
+import { FilterChipRow, Toolbar } from "./toolbar"
 import { useSiteSearch } from "../lib/use-site-search"
 
 export function SiteLayout() {
@@ -100,6 +101,9 @@ export function SiteLayout() {
         queryKey: ["heatmap-scroll", slug, siteId],
       }),
       queryClient.invalidateQueries({
+        queryKey: ["heatmap-attention", slug, siteId],
+      }),
+      queryClient.invalidateQueries({
         queryKey: ["site-setup", slug, siteId],
       }),
       queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] }),
@@ -110,7 +114,7 @@ export function SiteLayout() {
     mutationFn: () => simulateSiteViews(slug, siteId),
     onSuccess: async (result) => {
       toast.success(
-        `Simulated ${result.inserted.toLocaleString()} pageviews and ${result.signups} signups`
+        `Simulated ${result.inserted.toLocaleString()} events and ${result.signups} signups`
       )
       await refreshSite()
     },
@@ -136,19 +140,8 @@ export function SiteLayout() {
       <div className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:-mx-6 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="truncate text-lg font-medium tracking-tight">
-              <a
-                href={
-                  import.meta.env.DEV && site.domain === "localhost"
-                    ? "http://localhost:5180"
-                    : `https://${site.domain}`
-                }
-                target="_blank"
-                rel="noreferrer"
-                className="hover:underline"
-              >
-                {site.domain}
-              </a>
+            <h1 className="min-w-0">
+              <SiteSwitcher slug={slug} domain={site.domain} />
             </h1>
             {hasDashboard ? (
               <LivePill
@@ -218,6 +211,17 @@ export function SiteLayout() {
             </Button>
           </div>
         </div>
+        {hasDashboard ? (
+          <FilterChipRow
+            slug={slug}
+            siteId={siteId}
+            search={search}
+            patchSearch={patchSearch}
+            goalLabel={
+              totals.data.goals?.find((row) => row.id === search.goal)?.label
+            }
+          />
+        ) : null}
       </div>
 
       {revoked ? (

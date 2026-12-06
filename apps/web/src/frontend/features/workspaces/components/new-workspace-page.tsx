@@ -8,6 +8,7 @@ import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
 
+import { OnboardingFrame } from "@features/auth/components/onboarding-frame"
 import { authClient } from "@lib/auth/client"
 import { sessionQueryOptions } from "@lib/auth/session"
 import { fieldErrors } from "@lib/utils"
@@ -16,6 +17,7 @@ import {
   createWorkspace,
   workspaceQueryOptions,
   workspacesQueryOptions,
+  type Workspace,
 } from "../api"
 import { readLastWorkspaceSlug, writeLastWorkspaceSlug } from "../lib/last-workspace"
 
@@ -44,11 +46,13 @@ export function NewWorkspacePage({
   description,
   cancelSlug,
   onboarding = false,
+  onCreated,
 }: {
   title: string
   description: string
   cancelSlug?: string
   onboarding?: boolean
+  onCreated?: (workspace: Workspace) => void
 }) {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -74,6 +78,10 @@ export function NewWorkspacePage({
           workspaceQueryOptions(workspace.slug).queryKey,
           { workspace }
         )
+        if (onCreated) {
+          onCreated(workspace)
+          return
+        }
         await router.navigate({
           to: "/$slug",
           params: { slug: workspace.slug },
@@ -89,14 +97,8 @@ export function NewWorkspacePage({
     },
   })
 
-  return (
-    <main
-      className={
-        onboarding
-          ? "mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center px-6 py-16"
-          : "mx-auto my-auto w-full min-w-0 max-w-sm"
-      }
-    >
+  const body = (
+    <>
       {onboarding ? (
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">Almost there</p>
@@ -188,6 +190,12 @@ export function NewWorkspacePage({
           </div>
         </FieldGroup>
       </form>
-    </main>
+    </>
   )
+
+  if (onboarding) {
+    return <OnboardingFrame step={1}>{body}</OnboardingFrame>
+  }
+
+  return <main className="mx-auto my-auto w-full min-w-0 max-w-sm">{body}</main>
 }

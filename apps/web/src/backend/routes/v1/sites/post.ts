@@ -8,6 +8,8 @@ import {
   eventProp,
   site,
   siteConversion,
+  siteFunnel,
+  siteFunnelStep,
 } from "../../../db/schema"
 import {
   chunk,
@@ -28,6 +30,7 @@ import { isReservedConversionName } from "./lib/conversions"
 import { loadSite } from "./lib/load"
 import {
   createConversionBodySchema,
+  createFunnelBodySchema,
   createSiteBodySchema,
 } from "./lib/schema"
 import { serializeSite } from "./lib/serialize"
@@ -378,6 +381,111 @@ export const post = new Hono<AppEnv>()
             pathPattern: created.pathPattern,
             label: created.label,
             createdAt: created.createdAt,
+          },
+        },
+        201
+      )
+    }
+  )
+  .post(
+    "/:siteId/funnels",
+    requireSession,
+    requireWorkspaceMember,
+    zValidator("json", createFunnelBodySchema),
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const role = parseWorkspaceRole(current.membership.role)
+      if (!role || !canManageBusiness(role)) {
+        return c.json({ error: "forbidden" as const }, 403)
+      }
+
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+      if (matched.revokedAt !== null) {
+        return c.json({ error: "revoked" as const }, 409)
+      }
+
+      const body = c.req.valid("json")
+      if (new Set(body.steps).size !== body.steps.length) {
+        return c.json(
+          {
+            error: "invalid_steps" as const,
+            message: "Each step needs a different goal.",
+          },
+          400
+        )
+      }
+
+      const definitions = await db
+        .select({
+          id: siteConversion.id,
+          label: siteConversion.label,
+          kind: siteConversion.kind,
+        })
+        .from(siteConversion)
+        .where(
+          and(
+            eq(siteConversion.siteId, matched.id),
+            inArray(siteConversion.id, body.steps)
+          )
+        )
+      if (definitions.length !== body.steps.length) {
+        return c.json(
+          {
+            error: "invalid_steps" as const,
+            message: "One of those goals no longer exists.",
+          },
+          400
+        )
+      }
+
+      const byId = new Map(definitions.map((row) => [row.id, row]))
+      const funnelId = newId()
+      const createdAt = nowMs()
+      const stepRows = body.steps.map((conversionId, position) => ({
+        id: newId(),
+        funnelId,
+        siteId: matched.id,
+        conversionId,
+        position,
+      }))
+
+      try {
+        await runBatch(db, [
+          db.insert(siteFunnel).values({
+            id: funnelId,
+            siteId: matched.id,
+            name: body.name,
+            createdAt,
+          }),
+          db.insert(siteFunnelStep).values(stepRows),
+        ])
+      } catch {
+        return c.json({ error: "conflict" as const }, 409)
+      }
+
+      return c.json(
+        {
+          funnel: {
+            id: funnelId,
+            name: body.name,
+            createdAt,
+            steps: stepRows.map((step) => {
+              const definition = byId.get(step.conversionId)
+              return {
+                position: step.position,
+                conversionId: step.conversionId,
+                label: definition?.label ?? "",
+                kind: definition?.kind === "page" ? "page" : "event",
+              }
+            }),
           },
         },
         201

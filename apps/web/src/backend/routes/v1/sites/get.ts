@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator"
-import { and, asc, eq, gte, notLike, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, notLike, sql } from "drizzle-orm"
 import { Hono } from "hono"
 
 import { event, eventProp, site } from "../../../db/schema"
@@ -18,10 +18,13 @@ import {
   conversionMatchCondition,
   getConversionDefinition,
   goalVisitorCondition,
+  goalVisitorExcludedCondition,
   listConversionDefinitions,
+  loadGoalSeries,
   loadTrafficGoals,
 } from "./lib/conversions"
 import { parseFilterValues } from "./lib/filters"
+import { listFunnels, loadFunnelReport } from "./lib/funnels"
 import { loadSite } from "./lib/load"
 import { simVisitorPrefix } from "./lib/simulate"
 import { actorsQuerySchema, statsQuerySchema } from "./lib/schema"
@@ -31,6 +34,7 @@ import {
   asNumber,
   averageVisitDurationMs,
   loadBreakdownRows,
+  loadChartRates,
   parseRange,
   pointLimit,
   propFilterConditions,
@@ -199,22 +203,29 @@ export const get = new Hono<AppEnv>()
           )
         )
       }
+      let goalMatch: ReturnType<typeof conversionMatchCondition> = undefined
       if (query.goal) {
         const definition = await getConversionDefinition(
           db,
           matched.id,
           query.goal
         )
-        const match = definition
+        goalMatch = definition
           ? conversionMatchCondition([definition])
           : undefined
-        if (match) {
-          extra.push(goalVisitorCondition(matched.id, range, match))
-        } else {
-          extra.push(sql`1 = 0`)
-        }
       }
       const where = siteWhere(matched.id, range, query, extra)
+      const goalExcludes = query.goal_op === "is_not"
+      const scopedWhere = query.goal
+        ? and(
+            where,
+            goalMatch
+              ? goalExcludes
+                ? goalVisitorExcludedCondition(matched.id, range, goalMatch)
+                : goalVisitorCondition(matched.id, range, goalMatch)
+              : sql`1 = 0`
+          )
+        : where
       const propFilters = propFilterConditions(query)
       const joinProps =
         propFilters.length > 0 ||
@@ -224,31 +235,51 @@ export const get = new Hono<AppEnv>()
       const visitors = sql<number>`count(distinct ${event.visitorId})`
       const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
       const totalsWhere =
-        propFilters.length > 0 ? and(where, ...propFilters) : where
+        propFilters.length > 0 ? and(scopedWhere, ...propFilters) : scopedWhere
 
       const totalsQuery = db.select({ views, visitors, sessions }).from(event)
       const totalsPromise = joinProps
         ? totalsQuery
             .innerJoin(eventProp, eq(eventProp.eventId, event.id))
             .where(totalsWhere)
-        : totalsQuery.where(where)
+        : totalsQuery.where(scopedWhere)
 
-      const [[totals], [seen], averageDurationMs, rows] = await Promise.all([
-        totalsPromise,
-        db
-          .select({ id: event.id })
-          .from(event)
-          .where(and(eq(event.siteId, matched.id), liveEventCondition()))
-          .limit(1),
-        averageVisitDurationMs(db, matched.id, range, where),
-        loadBreakdownRows(db, {
-          breakdown: query.breakdown,
-          where,
-          grain: range.grain,
-          timeZone: query.tz,
-          filters: query,
-        }),
-      ])
+      const [[totals], [seen], averageDurationMs, rows, chartRates, conversionPoints, openVisitors] =
+        await Promise.all([
+          totalsPromise,
+          db
+            .select({ id: event.id })
+            .from(event)
+            .where(and(eq(event.siteId, matched.id), liveEventCondition()))
+            .limit(1),
+          averageVisitDurationMs(db, matched.id, range, scopedWhere),
+          loadBreakdownRows(db, {
+            breakdown: query.breakdown,
+            where:
+              goalMatch &&
+              !goalExcludes &&
+              (query.breakdown === "prop_key" ||
+                query.breakdown === "prop_value")
+                ? and(where, goalMatch)
+                : scopedWhere,
+            grain: range.grain,
+            timeZone: query.tz,
+            filters: query,
+          }),
+          query.breakdown === undefined && (!query.goal || goalExcludes)
+            ? loadChartRates(db, matched.id, range, scopedWhere, query.tz)
+            : Promise.resolve(null),
+          query.breakdown === undefined && goalMatch && !goalExcludes
+            ? loadGoalSeries(db, matched.id, range, goalMatch, query.tz)
+            : Promise.resolve(undefined),
+          query.goal && !goalExcludes
+            ? db
+                .select({ visitors })
+                .from(event)
+                .where(where)
+                .then((result) => asNumber(result[0]?.visitors))
+            : Promise.resolve(undefined),
+        ])
 
       const totalViews = asNumber(totals?.views)
       const totalVisitors = asNumber(totals?.visitors)
@@ -267,7 +298,7 @@ export const get = new Hono<AppEnv>()
         const bounced = db
           .select({ sessionId: event.sessionId })
           .from(event)
-          .where(where)
+          .where(scopedWhere)
           .groupBy(event.sessionId)
           .having(sql`count(*) = 1`)
           .as("bounced")
@@ -280,7 +311,12 @@ export const get = new Hono<AppEnv>()
 
       const goals =
         query.breakdown === undefined
-          ? await loadTrafficGoals(db, matched.id, range, totalVisitors)
+          ? await loadTrafficGoals(
+              db,
+              matched.id,
+              range,
+              openVisitors ?? totalVisitors
+            )
           : undefined
 
       return c.json(
@@ -299,13 +335,23 @@ export const get = new Hono<AppEnv>()
           averageDurationMs,
           hasEvents: seen !== undefined,
           truncated: rows.length >= pointLimit,
-          points: rows.map((row) => ({
-            bucket: "bucket" in row ? asNumber(row.bucket) : null,
-            series: typeof row.series === "string" ? row.series : "",
-            views: asNumber(row.views),
-            visitors: asNumber(row.visitors),
-            sessions: asNumber(row.sessions),
-          })),
+          points: rows.map((row) => {
+            const bucket = "bucket" in row ? asNumber(row.bucket) : null
+            return {
+              bucket,
+              series: typeof row.series === "string" ? row.series : "",
+              views: asNumber(row.views),
+              visitors: asNumber(row.visitors),
+              sessions: asNumber(row.sessions),
+              ...(chartRates && bucket !== null
+                ? {
+                    bounceRate: chartRates.bounce.get(bucket) ?? 0,
+                    durationMs: chartRates.duration.get(bucket) ?? 0,
+                  }
+                : {}),
+            }
+          }),
+          ...(conversionPoints ? { conversionPoints } : {}),
           ...(goals ? { goals } : {}),
         },
         200
@@ -398,6 +444,160 @@ export const get = new Hono<AppEnv>()
           },
           definitions,
           suggested: [{ eventName: "signup", label: "Signup" }],
+        },
+        200
+      )
+    }
+  )
+  .get(
+    "/:siteId/properties",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const visitors = sql<number>`count(distinct ${event.visitorId})`
+      const keys = await db
+        .select({
+          key: eventProp.key,
+          visitors,
+        })
+        .from(eventProp)
+        .innerJoin(event, eq(eventProp.eventId, event.id))
+        .where(eq(eventProp.siteId, matched.id))
+        .groupBy(eventProp.key)
+        .orderBy(desc(visitors))
+        .limit(100)
+
+      return c.json(
+        {
+          keys: keys.map((row) => ({
+            key: row.key,
+            visitors: asNumber(row.visitors),
+          })),
+        },
+        200
+      )
+    }
+  )
+  .get("/:siteId/funnels", requireSession, requireWorkspaceMember, async (c) => {
+    const current = workspaceFromContext(c.var)
+    const db = createDb(c.env)
+    const matched = await loadSite(
+      db,
+      current.workspace.id,
+      c.req.param("siteId")
+    )
+    if (!matched) {
+      return c.json({ error: "not_found" as const }, 404)
+    }
+
+    const funnels = await listFunnels(db, matched.id)
+    return c.json(
+      {
+        funnels: funnels.map((funnel) => ({
+          id: funnel.id,
+          name: funnel.name,
+          createdAt: funnel.createdAt,
+          steps: funnel.steps.map((step) => ({
+            position: step.position,
+            conversionId: step.conversionId,
+            label: step.label,
+            kind: step.kind,
+          })),
+        })),
+      },
+      200
+    )
+  })
+  .get(
+    "/:siteId/funnels/:funnelId/stats",
+    requireSession,
+    requireWorkspaceMember,
+    zValidator("query", statsQuerySchema),
+    async (c) => {
+      const query = c.req.valid("query")
+      const parsed = parseRange(query)
+      if (!parsed.ok) {
+        return c.json(
+          { error: "invalid_range" as const, message: parsed.message },
+          400
+        )
+      }
+
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const funnels = await listFunnels(db, matched.id)
+      const funnel = funnels.find((row) => row.id === c.req.param("funnelId"))
+      if (!funnel) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const range = parsed.range
+      const extra = []
+      if (query.source) {
+        extra.push(
+          await sourceCondition(
+            db,
+            matched.id,
+            range,
+            query.source,
+            query.source_op ?? "is"
+          )
+        )
+      }
+      let goalMatch: ReturnType<typeof conversionMatchCondition> = undefined
+      if (query.goal) {
+        const definition = await getConversionDefinition(
+          db,
+          matched.id,
+          query.goal
+        )
+        goalMatch = definition
+          ? conversionMatchCondition([definition])
+          : undefined
+      }
+      const where = siteWhere(matched.id, range, query, extra, {
+        allEvents: true,
+      })
+      const goalExcludes = query.goal_op === "is_not"
+      const scopedWhere = query.goal
+        ? and(
+            where,
+            goalMatch
+              ? goalExcludes
+                ? goalVisitorExcludedCondition(matched.id, range, goalMatch)
+                : goalVisitorCondition(matched.id, range, goalMatch)
+              : sql`1 = 0`
+          )
+        : where
+
+      const report = await loadFunnelReport(db, scopedWhere, funnel.steps)
+      return c.json(
+        {
+          funnel: {
+            id: funnel.id,
+            name: funnel.name,
+          },
+          ...report,
         },
         200
       )

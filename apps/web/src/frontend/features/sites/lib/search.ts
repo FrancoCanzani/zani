@@ -109,7 +109,7 @@ function parseCompareMode(value: unknown): CompareMode {
 
 export const siteSearchSchema = z.object({
   range: z.enum(rangePresets).default("30d"),
-  metric: z.enum(metrics).default("views"),
+  metric: z.enum(metrics).default("visitors"),
   by: z.enum(attributionDimensions).default("source"),
   touch: z.enum(touches).default("first"),
   from: z.string().optional(),
@@ -135,6 +135,8 @@ export const siteSearchSchema = z.object({
     .optional()
     .transform((value) => value === true || value === "true"),
   goal: z.string().optional(),
+  goal_op: z.enum(["is", "is_not"]).optional(),
+  funnel: z.string().optional(),
   actor: z.enum(actorFilterValues).optional(),
   source: z.string().optional(),
   path: z.string().optional(),
@@ -161,7 +163,7 @@ export type SiteSearch = z.infer<typeof siteSearchSchema>
 
 export const siteSearchDefaults = {
   range: "30d",
-  metric: "views",
+  metric: "visitors",
   by: "source",
   touch: "first",
   tz: "UTC",
@@ -178,6 +180,7 @@ export type StatsSearch = Pick<
   | "tz"
   | "bots"
   | "goal"
+  | "goal_op"
   | FilterKey
   | `${OperatorFilterKey}_op`
 >
@@ -380,6 +383,7 @@ export type StatsFilters = {
 } & {
   actor?: ActorFilterValue
   goal?: string
+  goal_op?: "is" | "is_not"
 }
 
 export function parseFilterValues(raw: string | undefined): string[] {
@@ -407,7 +411,10 @@ export function operatorFromSearch(
 export function filtersFromSearch(search: StatsSearch): StatsFilters {
   const filters: StatsFilters = {}
   if (search.actor !== undefined) filters.actor = search.actor
-  if (search.goal !== undefined) filters.goal = search.goal
+  if (search.goal !== undefined) {
+    filters.goal = search.goal
+    if (search.goal_op === "is_not") filters.goal_op = "is_not"
+  }
   for (const key of filterKeys) {
     if (key === "actor") continue
     const value = search[key]
@@ -477,7 +484,11 @@ export function activeFilterChips(search: SiteSearch) {
     operator: FilterOperator
   }> = []
   if (search.goal !== undefined) {
-    chips.push({ key: "goal", value: search.goal, operator: "is" })
+    chips.push({
+      key: "goal",
+      value: search.goal,
+      operator: search.goal_op === "is_not" ? "is_not" : "is",
+    })
   }
   for (const key of filterKeys) {
     if (search[key] === undefined) continue
@@ -511,6 +522,13 @@ export const filterLabels: Record<FilterKey | "goal", string> = {
   utm_content: "UTM content",
   utm_term: "UTM term",
   goal: "Goal",
+}
+
+export function goalNarrowsToConversions(search: {
+  goal?: string
+  goal_op?: "is" | "is_not"
+}) {
+  return search.goal !== undefined && search.goal_op !== "is_not"
 }
 
 export const filterOperatorLabels: Record<FilterOperator, string> = {
@@ -563,7 +581,12 @@ export type TrafficMetric =
   | "bounce"
   | "views_per_visit"
   | "duration"
-export type ChartTrafficMetric = "visitors" | "sessions" | "views"
+export type ChartTrafficMetric =
+  | "visitors"
+  | "sessions"
+  | "views"
+  | "bounce"
+  | "duration"
 
 export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
   switch (metric) {
@@ -590,10 +613,10 @@ export function chartMetricFromTraffic(
     case "visitors":
     case "sessions":
     case "views":
-      return metric
     case "bounce":
-    case "views_per_visit":
     case "duration":
+      return metric
+    case "views_per_visit":
       return "visitors"
     default: {
       const exhaustive: never = metric

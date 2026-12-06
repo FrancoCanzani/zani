@@ -11,6 +11,7 @@ import {
   maxScrollEvents,
   median,
   parseNumber,
+  parseSize,
   scrollEventName,
   type HeatmapFilters,
 } from "./shared"
@@ -43,7 +44,7 @@ export async function loadScrollHeatmap(
     db,
     siteId,
     rows.map((row) => row.id),
-    ["depth", "max", "final"]
+    ["depth", "max", "final", "vp", "doc"]
   )
 
   type SessionAgg = {
@@ -52,9 +53,25 @@ export async function loadScrollHeatmap(
     maxDepth: number
   }
   const sessions = new Map<string, SessionAgg>()
+  const docWidths: number[] = []
+  const docHeights: number[] = []
+  const vpWidths: number[] = []
+  const vpHeights: number[] = []
+  const foldRatios: number[] = []
 
   for (const row of rows) {
     const props = propsByEvent.get(row.id) ?? new Map<string, string>()
+    const doc = parseSize(props.get("doc"))
+    const vp = parseSize(props.get("vp"))
+    if (doc) {
+      docWidths.push(doc.width)
+      docHeights.push(doc.height)
+    }
+    if (vp) {
+      vpWidths.push(vp.width)
+      vpHeights.push(vp.height)
+    }
+    if (doc && vp && doc.height > 0) foldRatios.push(vp.height / doc.height)
     const depth =
       parseNumber(props.get("max")) ?? parseNumber(props.get("depth"))
     if (depth === null || depth < 0 || depth > 100) continue
@@ -85,6 +102,18 @@ export async function loadScrollHeatmap(
     truncated: rows.length >= maxScrollEvents,
     averageDepth: average(allDepths),
     medianDepth: median(allDepths),
+    fold:
+      foldRatios.length > 0
+        ? Math.round(
+            Math.min(100, Math.max(0, (median(foldRatios) ?? 0) * 100))
+          )
+        : null,
+    page: {
+      docWidth: median(docWidths),
+      docHeight: median(docHeights),
+      viewportWidth: median(vpWidths),
+      viewportHeight: median(vpHeights),
+    },
     milestones: milestoneRates(allDepths),
     distribution: depthDistribution(allDepths),
     byActor: [...byActorMap.entries()]
@@ -107,6 +136,13 @@ function emptyScrollHeatmap(path: string) {
     truncated: false,
     averageDepth: null as number | null,
     medianDepth: null as number | null,
+    fold: null as number | null,
+    page: {
+      docWidth: null as number | null,
+      docHeight: null as number | null,
+      viewportWidth: null as number | null,
+      viewportHeight: null as number | null,
+    },
     milestones: milestones.map((depth) => ({
       depth,
       sessions: 0,

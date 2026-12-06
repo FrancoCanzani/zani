@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Command as CommandPrimitive } from "cmdk"
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { useState } from "react"
 import { cn } from "cn"
 
@@ -15,14 +15,16 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@components/ui/dropdown-menu"
 import { Skeleton } from "@components/ui/skeleton"
 
-import { siteStatsQueryOptions, type StatsRange } from "../api"
+import {
+  conversionDefinitionsQueryOptions,
+  siteStatsQueryOptions,
+  type StatsRange,
+} from "../api"
 import { DimensionIcon, dimensionLabel } from "./dimension-icon"
 import type { Breakdown } from "../lib/panels"
 import {
@@ -73,6 +75,34 @@ const filterCategories: FilterCategory[] = [
     ],
   },
   {
+    id: "location",
+    label: "Location",
+    options: [
+      { filterKey: "country", breakdown: "country", label: "Country" },
+      { filterKey: "city", breakdown: "city", label: "City" },
+    ],
+  },
+  {
+    id: "screen",
+    label: "Screen",
+    options: [
+      { filterKey: "screen", breakdown: "screen", label: "Screen" },
+      { filterKey: "device", breakdown: "device", label: "Device" },
+    ],
+  },
+  {
+    id: "browser",
+    label: "Browser",
+    options: [
+      { filterKey: "browser", breakdown: "browser", label: "Browser" },
+    ],
+  },
+  {
+    id: "os",
+    label: "Operating system",
+    options: [{ filterKey: "os", breakdown: "os", label: "OS" }],
+  },
+  {
     id: "utm",
     label: "UTM tags",
     options: [
@@ -90,34 +120,6 @@ const filterCategories: FilterCategory[] = [
       },
       { filterKey: "utm_term", breakdown: "utm_term", label: "UTM term" },
     ],
-  },
-  {
-    id: "location",
-    label: "Location",
-    options: [
-      { filterKey: "country", breakdown: "country", label: "Country" },
-      { filterKey: "city", breakdown: "city", label: "City" },
-    ],
-  },
-  {
-    id: "screen",
-    label: "Screen size",
-    options: [
-      { filterKey: "screen", breakdown: "screen", label: "Screen" },
-      { filterKey: "device", breakdown: "device", label: "Device" },
-    ],
-  },
-  {
-    id: "browser",
-    label: "Browser",
-    options: [
-      { filterKey: "browser", breakdown: "browser", label: "Browser" },
-    ],
-  },
-  {
-    id: "os",
-    label: "Operating system",
-    options: [{ filterKey: "os", breakdown: "os", label: "OS" }],
   },
   {
     id: "event",
@@ -140,6 +142,15 @@ const filterCategories: FilterCategory[] = [
   },
 ]
 
+type FilterPanel =
+  | { view: "groups" }
+  | { view: "dimensions"; category: FilterCategory }
+  | { view: "values"; category: FilterCategory; option: FilterOption }
+  | { view: "actor" }
+  | { view: "goal" }
+
+const goalOperators = ["is", "is_not"] as const satisfies ReadonlyArray<FilterOperator>
+
 export function FilterMenu({
   search,
   range,
@@ -151,18 +162,44 @@ export function FilterMenu({
 }) {
   const { slug, siteId, filters, includeBots, setFilter } = useSiteSearch()
   const [open, setOpen] = useState(false)
+  const [panel, setPanel] = useState<FilterPanel>({ view: "groups" })
   const activeCount = activeFilterChips(search).length
+  const wide = panel.view === "values" || panel.view === "goal"
+  const flush =
+    panel.view === "values" ||
+    panel.view === "goal" ||
+    panel.view === "actor"
+
+  function close() {
+    setOpen(false)
+    setPanel({ view: "groups" })
+  }
+
+  function openCategory(category: FilterCategory) {
+    const only = category.options[0]
+    if (category.options.length === 1 && only) {
+      setPanel({ view: "values", category, option: only })
+      return
+    }
+    setPanel({ view: "dimensions", category })
+  }
 
   function applyActor(value: ActorFilterValue) {
     patchSearch({
       actor: value,
       bots: undefined,
     })
-    setOpen(false)
+    close()
   }
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setPanel({ view: "groups" })
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -183,78 +220,156 @@ export function FilterMenu({
           />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44">
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Actor</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-56 p-0">
+      <DropdownMenuContent
+        align="end"
+        className={cn(
+          wide ? "w-72" : panel.view === "actor" ? "w-56" : "min-w-44",
+          flush && "p-0"
+        )}
+      >
+        {panel.view === "groups" ? (
+          <>
+            {filterCategories.map((category) => (
+              <DropdownMenuItem
+                key={category.id}
+                onSelect={(event) => {
+                  event.preventDefault()
+                  openCategory(category)
+                }}
+              >
+                <span className="flex-1">{category.label}</span>
+                <ChevronRightIcon className="opacity-60" />
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault()
+                setPanel({ view: "actor" })
+              }}
+            >
+              <span className="flex-1">Actor</span>
+              <ChevronRightIcon className="opacity-60" />
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault()
+                setPanel({ view: "goal" })
+              }}
+            >
+              <span className="flex-1">Goal</span>
+              <ChevronRightIcon className="opacity-60" />
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {panel.view === "dimensions" ? (
+          <>
+            <PanelBack
+              label={panel.category.label}
+              onBack={() => setPanel({ view: "groups" })}
+            />
+            {panel.category.options.map((option) => (
+              <DropdownMenuItem
+                key={option.filterKey}
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setPanel({
+                    view: "values",
+                    category: panel.category,
+                    option,
+                  })
+                }}
+              >
+                <span className="flex-1">{option.label}</span>
+                <ChevronRightIcon className="opacity-60" />
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
+        {panel.view === "values" ? (
+          <>
+            <PanelBack
+              label={
+                panel.category.options.length === 1
+                  ? panel.category.label
+                  : panel.option.label
+              }
+              onBack={() =>
+                setPanel(
+                  panel.category.options.length === 1
+                    ? { view: "groups" }
+                    : { view: "dimensions", category: panel.category }
+                )
+              }
+            />
+            <FilterValueCommand
+              slug={slug}
+              siteId={siteId}
+              range={range}
+              filters={filters}
+              includeBots={includeBots}
+              option={panel.option}
+              selected={parseFilterValues(search[panel.option.filterKey])}
+              operator={operatorFromSearch(search, panel.option.filterKey)}
+              onApply={(values, operator) => {
+                setFilter(panel.option.filterKey, values, operator)
+                close()
+              }}
+            />
+          </>
+        ) : null}
+        {panel.view === "actor" ? (
+          <>
+            <PanelBack
+              label="Actor"
+              onBack={() => setPanel({ view: "groups" })}
+            />
             <ActorFilterCommand
               selected={search.actor}
               onSelect={applyActor}
             />
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        {filterCategories.map((category) => {
-          const only = category.options[0]
-          if (category.options.length === 1 && only) {
-            return (
-              <DropdownMenuSub key={category.id}>
-                <DropdownMenuSubTrigger>
-                  {category.label}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-72 p-0">
-                  <FilterValueCommand
-                    slug={slug}
-                    siteId={siteId}
-                    range={range}
-                    filters={filters}
-                    includeBots={includeBots}
-                    option={only}
-                    selected={parseFilterValues(search[only.filterKey])}
-                    operator={operatorFromSearch(search, only.filterKey)}
-                    onApply={(values, operator) => {
-                      setFilter(only.filterKey, values, operator)
-                      setOpen(false)
-                    }}
-                  />
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )
-          }
-          return (
-            <DropdownMenuSub key={category.id}>
-              <DropdownMenuSubTrigger>
-                {category.label}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="min-w-40 p-1">
-                {category.options.map((option) => (
-                  <DropdownMenuSub key={option.filterKey}>
-                    <DropdownMenuSubTrigger>
-                      {option.label}
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-72 p-0">
-                      <FilterValueCommand
-                        slug={slug}
-                        siteId={siteId}
-                        range={range}
-                        filters={filters}
-                        includeBots={includeBots}
-                        option={option}
-                        selected={parseFilterValues(search[option.filterKey])}
-                        operator={operatorFromSearch(search, option.filterKey)}
-                        onApply={(values, operator) => {
-                          setFilter(option.filterKey, values, operator)
-                          setOpen(false)
-                        }}
-                      />
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          )
-        })}
+          </>
+        ) : null}
+        {panel.view === "goal" ? (
+          <>
+            <PanelBack
+              label="Goal"
+              onBack={() => setPanel({ view: "groups" })}
+            />
+            <GoalFilterCommand
+              slug={slug}
+              siteId={siteId}
+              selected={search.goal}
+              operator={search.goal_op === "is_not" ? "is_not" : "is"}
+              onApply={(goalId, operator) => {
+                patchSearch({
+                  goal: goalId,
+                  goal_op:
+                    goalId === undefined || operator === "is"
+                      ? undefined
+                      : "is_not",
+                })
+                close()
+              }}
+            />
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+function PanelBack({ label, onBack }: { label: string; onBack: () => void }) {
+  return (
+    <div className="border-b border-border/60 p-1">
+      <button
+        type="button"
+        className="flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-xs font-medium hover:bg-muted/60"
+        onClick={onBack}
+      >
+        <ChevronLeftIcon className="size-3.5 opacity-60" />
+        {label}
+      </button>
+    </div>
   )
 }
 
@@ -301,6 +416,7 @@ function FilterValueCommand({
   option,
   selected,
   operator,
+  operators = filterOperators,
   onApply,
 }: {
   slug: string
@@ -311,6 +427,7 @@ function FilterValueCommand({
   option: FilterOption
   selected: string[]
   operator: FilterOperator
+  operators?: readonly FilterOperator[]
   onApply: (values: string[], operator: FilterOperator) => void
 }) {
   const [query, setQuery] = useState("")
@@ -356,7 +473,7 @@ function FilterValueCommand({
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap gap-1 border-b border-border/60 p-1.5">
-        {filterOperators.map((value) => (
+        {operators.map((value) => (
           <button
             key={value}
             type="button"
@@ -449,6 +566,106 @@ function FilterValueCommand({
           className="ml-auto"
           disabled={draftSelected.length === 0}
           onClick={() => onApply(draftSelected, draftOperator)}
+        >
+          Apply
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function GoalFilterCommand({
+  slug,
+  siteId,
+  selected,
+  operator,
+  onApply,
+}: {
+  slug: string
+  siteId: string
+  selected: string | undefined
+  operator: (typeof goalOperators)[number]
+  onApply: (
+    goalId: string | undefined,
+    operator: (typeof goalOperators)[number]
+  ) => void
+}) {
+  const [draftOperator, setDraftOperator] = useState(operator)
+  const [draftId, setDraftId] = useState(selected)
+  const definitions = useQuery(conversionDefinitionsQueryOptions(slug, siteId))
+  const rows = definitions.data?.definitions ?? []
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex flex-wrap gap-1 border-b border-border/60 p-1.5">
+        {goalOperators.map((value) => (
+          <button
+            key={value}
+            type="button"
+            className={cn(
+              "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",
+              draftOperator === value
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            )}
+            onClick={() => setDraftOperator(value)}
+          >
+            {filterOperatorLabels[value]}
+          </button>
+        ))}
+      </div>
+      {definitions.isPending ? (
+        <div className="space-y-1.5 p-2">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ) : definitions.isError ? (
+        <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          Could not load goals.
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          No goals yet.
+        </p>
+      ) : (
+        <Command shouldFilter>
+          <CommandList>
+            <CommandGroup>
+              {rows.map((row) => (
+                <CommandItem
+                  key={row.id}
+                  value={`${row.label} ${row.kind === "page" ? row.pathPattern : row.eventName}`}
+                  data-checked={draftId === row.id ? true : undefined}
+                  onSelect={() => setDraftId(row.id)}
+                >
+                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                  <span className="max-w-28 truncate text-xs text-muted-foreground">
+                    {row.kind === "page" ? row.pathPattern : row.eventName}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      )}
+      <div className="flex items-center gap-1.5 border-t border-border/60 p-1.5">
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          disabled={draftId === undefined}
+          onClick={() => onApply(undefined, "is")}
+        >
+          Clear
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          className="ml-auto"
+          disabled={draftId === undefined}
+          onClick={() => {
+            if (draftId) onApply(draftId, draftOperator)
+          }}
         >
           Apply
         </Button>
