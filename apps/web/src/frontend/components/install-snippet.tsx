@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { Segmented } from "@components/segmented"
 import { Button } from "@components/ui/button"
+import { Switch } from "@components/ui/switch"
 
 type InstallSnippetProps = {
   label: string
@@ -18,18 +19,26 @@ type Token = {
   text: string
 }
 
-function scriptSource(writeKey: string) {
+function scriptSource(
+  writeKey: string,
+  options: { outbound: boolean; replay: boolean }
+) {
   const src = `${window.location.origin}/script.js`
   return [
     "<script",
     "  defer",
     `  data-key="${writeKey}"`,
+    ...(options.outbound ? ['  data-track-outbound="true"'] : []),
+    ...(options.replay ? ['  data-replay="true"'] : []),
     `  src="${src}"`,
     "></script>",
   ].join("\n")
 }
 
-function nextSource(writeKey: string) {
+function nextSource(
+  writeKey: string,
+  options: { outbound: boolean; replay: boolean }
+) {
   const src = `${window.location.origin}/script.js`
   return [
     "// app/layout.tsx, inside <body>",
@@ -37,6 +46,8 @@ function nextSource(writeKey: string) {
     "",
     "<Script",
     `  data-key="${writeKey}"`,
+    ...(options.outbound ? ['  data-track-outbound="true"'] : []),
+    ...(options.replay ? ['  data-replay="true"'] : []),
     `  src="${src}"`,
     '  strategy="afterInteractive"',
     "/>",
@@ -52,6 +63,8 @@ const frameworkLabels: Record<Framework, string> = {
 
 export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
   const [framework, setFramework] = useState<Framework>("html")
+  const [outbound, setOutbound] = useState(true)
+  const [replay, setReplay] = useState(false)
 
   return (
     <section className="space-y-3 text-sm">
@@ -59,17 +72,40 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
         <h2 className="text-muted-foreground">{label}</h2>
         <WriteKeyLine value={writeKey} />
       </div>
-      <Segmented
-        label="Framework"
-        options={frameworks}
-        value={framework}
-        labels={frameworkLabels}
-        onChange={setFramework}
-      />
+      <div className="flex flex-wrap items-center gap-4">
+        <Segmented
+          label="Framework"
+          options={frameworks}
+          value={framework}
+          labels={frameworkLabels}
+          onChange={setFramework}
+        />
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={outbound}
+            onCheckedChange={setOutbound}
+          />
+          Outbound links
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={replay}
+            onCheckedChange={setReplay}
+          />
+          Session replay
+        </label>
+      </div>
       {framework === "html" ? (
-        <ScriptBlock source={scriptSource(writeKey)} />
+        <ScriptBlock
+          source={scriptSource(writeKey, { outbound, replay })}
+        />
       ) : (
-        <PlainBlock language="tsx" source={nextSource(writeKey)} />
+        <PlainBlock
+          language="tsx"
+          source={nextSource(writeKey, { outbound, replay })}
+        />
       )}
       <p className="text-muted-foreground">
         {framework === "html"
@@ -84,13 +120,156 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
   )
 }
 
-function WriteKeyLine({ value }: { value: string }) {
+const serverRuntimes = ["worker", "nextjs", "fetch"] as const
+type ServerRuntime = (typeof serverRuntimes)[number]
+const serverRuntimeLabels: Record<ServerRuntime, string> = {
+  worker: "Cloudflare Worker",
+  nextjs: "Next.js",
+  fetch: "Fetch",
+}
+
+function workerServerSource(serverKey: string) {
+  const endpoint = `${window.location.origin}/api/v1/collect/server`
+  return [
+    "export default {",
+    "  async fetch(request: Request, env: unknown, ctx: ExecutionContext) {",
+    "    const response = await fetch(request)",
+    "    const accept = request.headers.get('accept') ?? ''",
+    "    if (request.method === 'GET' && !accept.includes('text/css')) {",
+    "      ctx.waitUntil(",
+    `        fetch("${endpoint}", {`,
+    '          method: "POST",',
+    "          headers: {",
+    '            "content-type": "application/json",',
+    `            "x-server-key": "${serverKey}",`,
+    "          },",
+    "          body: JSON.stringify({",
+    '            type: "page_view",',
+    "            status: response.status,",
+    "            page: {",
+    "              path: new URL(request.url).pathname,",
+    '              referrer: request.headers.get("referer") ?? undefined,',
+    "            },",
+    "            request: {",
+    '              userAgent: request.headers.get("user-agent") ?? "",',
+    '              ip: request.headers.get("cf-connecting-ip") ?? undefined,',
+    "            },",
+    "          }),",
+    "        })",
+    "      )",
+    "    }",
+    "    return response",
+    "  },",
+    "}",
+  ].join("\n")
+}
+
+function nextMiddlewareServerSource(serverKey: string) {
+  const endpoint = `${window.location.origin}/api/v1/collect/server`
+  return [
+    "// middleware.ts",
+    'import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server"',
+    "",
+    "export function middleware(request: NextRequest, event: NextFetchEvent) {",
+    "  const response = NextResponse.next()",
+    "  event.waitUntil(",
+    `    fetch("${endpoint}", {`,
+    '      method: "POST",',
+    "      headers: {",
+    '        "content-type": "application/json",',
+    `        "x-server-key": "${serverKey}",`,
+    "      },",
+    "      body: JSON.stringify({",
+    '        type: "page_view",',
+    "        status: response.status,",
+    "        page: {",
+    "          path: request.nextUrl.pathname,",
+    '          referrer: request.headers.get("referer") ?? undefined,',
+    "        },",
+    "        request: {",
+    '          userAgent: request.headers.get("user-agent") ?? "",',
+    '          ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),',
+    "        },",
+    "      }),",
+    "    })",
+    "  )",
+    "  return response",
+    "}",
+  ].join("\n")
+}
+
+function fetchServerSource(serverKey: string) {
+  const endpoint = `${window.location.origin}/api/v1/collect/server`
+  return [
+    `await fetch("${endpoint}", {`,
+    '  method: "POST",',
+    "  headers: {",
+    '    "content-type": "application/json",',
+    `    "x-server-key": "${serverKey}",`,
+    "  },",
+    "  body: JSON.stringify({",
+    '    type: "page_view",',
+    "    status: res.status,",
+    '    page: { path: "/pricing" },',
+    "    request: {",
+    '      userAgent: req.headers.get("user-agent") ?? "",',
+    '      ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),',
+    "    },",
+    "  }),",
+    "})",
+  ].join("\n")
+}
+
+export function ServerInstallSnippet({
+  serverKey,
+  note,
+}: {
+  serverKey: string
+  note: string
+}) {
+  const [runtime, setRuntime] = useState<ServerRuntime>("worker")
+
+  return (
+    <section className="space-y-3 text-sm">
+      <div className="space-y-2">
+        <h3 className="text-muted-foreground">Server key</h3>
+        <WriteKeyLine value={serverKey} label="Copy server key" />
+      </div>
+      <Segmented
+        label="Server runtime"
+        options={serverRuntimes}
+        value={runtime}
+        labels={serverRuntimeLabels}
+        onChange={setRuntime}
+      />
+      <PlainBlock
+        language="ts"
+        source={
+          runtime === "worker"
+            ? workerServerSource(serverKey)
+            : runtime === "nextjs"
+              ? nextMiddlewareServerSource(serverKey)
+              : fetchServerSource(serverKey)
+        }
+      />
+      <p className="text-muted-foreground">{note}</p>
+    </section>
+  )
+}
+
+function WriteKeyLine({
+  value,
+  label = "Copy write key",
+}: {
+  value: string
+  label?: string
+}) {
   return (
     <div className="flex items-center gap-1">
       <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs">
         <span className="whitespace-nowrap">{value}</span>
       </div>
-      <CopyButton value={value} label="Copy write key" />
+      <CopyButton value={value} label={label} />
     </div>
   )
 }

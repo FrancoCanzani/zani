@@ -46,5 +46,6 @@ export const recordingsListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   sessionId: uuid.optional(),
   journeyId: z.string().trim().max(128).optional(),
-  actorType: z.enum(["human", "agent", "crawler"]).optional(),
+  path: z.string().trim().min(1).max(2048).optional(),
+  actorType: z.enum(["human", "agent", "crawler", "bot", "unknown"]).optional(),
 })

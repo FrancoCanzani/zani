@@ -47,6 +47,9 @@ export const get = new Hono<AppEnv>()
       if (query.journeyId) {
         filters.push(eq(sessionRecording.journeyId, query.journeyId))
       }
+      if (query.path) {
+        filters.push(eq(sessionRecording.entryPath, query.path))
+      }
       if (query.actorType) {
         filters.push(eq(sessionRecording.actorType, query.actorType))
       }

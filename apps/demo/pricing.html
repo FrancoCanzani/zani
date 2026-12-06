@@ -3,67 +3,144 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Pricing — Lumenboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+    <title>Pricing — Kite</title>
   </head>
   <body data-page="pricing">
-    <header class="site-header">
-      <div class="shell nav">
-        <a class="brand" href="/" data-testid="brand-home"><span class="brand-mark" aria-hidden="true"></span>Lumenboard</a>
+    <header class="header">
+      <div class="wrap nav">
+        <a class="brand" href="/" data-testid="brand-home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          Kite
+        </a>
         <nav class="nav-links" aria-label="Primary">
-          <a href="/" data-nav data-testid="nav-home">Home</a>
           <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
-          <a href="/docs/" data-nav data-testid="nav-docs">Docs</a>
-          <a href="/about" data-nav data-testid="nav-about">About</a>
-          <a href="/contact" data-nav data-testid="nav-contact">Contact</a>
-          <a class="button" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+          <a href="/docs" data-nav data-testid="nav-docs">Docs</a>
+          <a class="btn btn-sm" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
         </nav>
       </div>
     </header>
-    <main class="shell section">
-      <h1>Pricing that scales with clarity</h1>
-      <p class="lede">Pick a plan, then continue to signup. Plan buttons emit <code>pricing_plan_selected</code>.</p>
+
+    <main class="wrap section-tight">
+      <p class="eyebrow">Pricing</p>
+      <h1>Simple plans for small teams.</h1>
+      <p class="lede">Start free, upgrade when your roadmap grows.</p>
+
+      <div class="tabs" role="tablist" aria-label="Billing interval" data-billing-toggle>
+        <button type="button" class="tab" role="tab" data-billing="monthly" aria-selected="true" data-testid="billing-monthly">Monthly</button>
+        <button type="button" class="tab" role="tab" data-billing="yearly" aria-selected="false" data-testid="billing-yearly">Yearly · save 20%</button>
+      </div>
+
       <div class="grid-3">
         <article class="card">
-          <h2>Starter</h2>
-          <p class="price">$19 <span>/seat</span></p>
-          <ul class="list"><li>3 roadmaps</li><li>Basic briefs</li><li>Email support</li></ul>
-          <p style="margin-top:1rem; display:flex; gap:0.5rem; flex-wrap:wrap">
-            <button type="button" class="button" data-testid="plan-starter" data-track="pricing_plan_selected" data-track-plan="starter">Choose Starter</button>
-            <a class="button button-secondary" href="/signup?plan=starter" data-testid="plan-starter-signup">Continue</a>
-          </p>
+          <h3>Starter</h3>
+          <p class="price"><span data-price-monthly="$19" data-price-yearly="$15">$19</span> <span>/seat</span></p>
+          <ul class="list">
+            <li>3 active roadmaps</li>
+            <li>Weekly snapshots</li>
+            <li>Email support</li>
+          </ul>
+          <a
+            class="btn btn-ghost"
+            href="/signup?plan=starter&billing=monthly"
+            data-plan-link
+            data-testid="plan-starter"
+            data-track="pricing_plan_selected"
+            data-track-plan="starter"
+            data-track-billing="monthly"
+          >Start with Starter</a>
         </article>
-        <article class="card">
-          <h2>Growth</h2>
-          <p class="price">$49 <span>/seat</span></p>
-          <ul class="list"><li>Unlimited roadmaps</li><li>Agent briefs</li><li>SSO preview</li></ul>
-          <p style="margin-top:1rem; display:flex; gap:0.5rem; flex-wrap:wrap">
-            <button type="button" class="button" data-testid="plan-growth" data-track="pricing_plan_selected" data-track-plan="growth">Choose Growth</button>
-            <a class="button button-secondary" href="/signup?plan=growth" data-testid="plan-growth-signup">Continue</a>
-          </p>
+
+        <article class="card card-featured">
+          <h3>Growth</h3>
+          <p class="price"><span data-price-monthly="$49" data-price-yearly="$39">$49</span> <span>/seat</span></p>
+          <ul class="list">
+            <li>Unlimited roadmaps</li>
+            <li>Structured agent briefs</li>
+            <li>Read-only share links</li>
+          </ul>
+          <a
+            class="btn"
+            href="/signup?plan=growth&billing=monthly"
+            data-plan-link
+            data-testid="plan-growth"
+            data-track="pricing_plan_selected"
+            data-track-plan="growth"
+            data-track-billing="monthly"
+          >Start with Growth</a>
         </article>
+
         <article class="card">
-          <h2>Enterprise</h2>
-          <p class="price">Talk <span>to us</span></p>
-          <ul class="list"><li>Security review</li><li>Custom retention</li><li>Dedicated CSM</li></ul>
-          <p style="margin-top:1rem"><a class="button button-secondary" href="/contact" data-testid="plan-enterprise" data-track="pricing_plan_selected" data-track-plan="enterprise">Contact sales</a></p>
+          <h3>Enterprise</h3>
+          <p class="price">Custom</p>
+          <ul class="list">
+            <li>SSO &amp; audit exports</li>
+            <li>Custom retention</li>
+            <li>Dedicated onboarding</li>
+          </ul>
+          <a
+            class="btn btn-ghost"
+            href="/signup?plan=enterprise&billing=monthly"
+            data-plan-link
+            data-testid="plan-enterprise"
+            data-track="pricing_plan_selected"
+            data-track-plan="enterprise"
+            data-track-billing="monthly"
+          >Talk to us</a>
         </article>
       </div>
+
       <section class="section">
-        <h2>Compare</h2>
+        <h2>Compare plans</h2>
         <table class="table">
-          <thead><tr><th>Capability</th><th>Starter</th><th>Growth</th><th>Enterprise</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Starter</th>
+              <th>Growth</th>
+              <th>Enterprise</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr><td>Outcome maps</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-            <tr><td>Agent briefs</td><td>—</td><td>Yes</td><td>Yes</td></tr>
-            <tr><td>Audit exports</td><td>—</td><td>—</td><td>Yes</td></tr>
+            <tr>
+              <td>Outcome maps</td>
+              <td>Up to 3</td>
+              <td>Unlimited</td>
+              <td>Unlimited</td>
+            </tr>
+            <tr>
+              <td>Agent briefs</td>
+              <td>—</td>
+              <td>Included</td>
+              <td>Included</td>
+            </tr>
+            <tr>
+              <td>Read-only share links</td>
+              <td>—</td>
+              <td>Included</td>
+              <td>Included</td>
+            </tr>
+            <tr>
+              <td>Audit exports &amp; SSO</td>
+              <td>—</td>
+              <td>—</td>
+              <td>Included</td>
+            </tr>
           </tbody>
         </table>
       </section>
     </main>
-    <footer class="site-footer"><div class="shell"><p class="muted">Lumenboard demo · instrumented for Zani</p></div></footer>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span>Kite</span>
+        <div class="footer-links">
+          <a href="/pricing">Pricing</a>
+          <a href="/docs">Docs</a>
+          <a href="/lab" data-testid="footer-lab">QA lab</a>
+          <a href="/signup">Start free</a>
+        </div>
+      </div>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

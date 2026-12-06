@@ -1,25 +1,46 @@
 import {
   BotIcon,
   GlobeIcon,
+  HelpCircleIcon,
   LinkIcon,
   MailIcon,
   MonitorIcon,
+  ScanSearchIcon,
   SmartphoneIcon,
+  SparklesIcon,
   TabletIcon,
   TerminalIcon,
+  UserIcon,
 } from "lucide-react"
-import { getName, registerLocale } from "i18n-iso-countries"
-import enLocale from "i18n-iso-countries/langs/en.json"
 import { useState } from "react"
 
 import type { Breakdown } from "../lib/panels"
 
-registerLocale(enLocale)
-
-export function dimensionLabel(dimension: Breakdown, value: string) {
-  if (!value) return dimension === "source" ? "direct" : "(none)"
-  if (dimension === "country") return getName(value, "en") ?? value
-  return value
+const providerHosts: Record<string, string> = {
+  openai: "openai.com",
+  anthropic: "anthropic.com",
+  perplexity: "perplexity.ai",
+  google: "google.com",
+  microsoft: "microsoft.com",
+  apple: "apple.com",
+  meta: "meta.com",
+  x: "x.com",
+  linkedin: "linkedin.com",
+  discord: "discord.com",
+  slack: "slack.com",
+  telegram: "telegram.org",
+  duckduckgo: "duckduckgo.com",
+  yandex: "yandex.com",
+  baidu: "baidu.com",
+  bytedance: "bytedance.com",
+  huawei: "huawei.com",
+  semrush: "semrush.com",
+  ahrefs: "ahrefs.com",
+  majestic: "majestic.com",
+  moz: "moz.com",
+  "archive.org": "archive.org",
+  pingdom: "pingdom.com",
+  uptimerobot: "uptimerobot.com",
 }
 
 const channelHosts: Record<string, string> = {
@@ -149,6 +170,30 @@ export function DimensionIcon({
         <MonitorIcon aria-hidden className={iconClass} />
       )
     }
+    case "actor_type": {
+      if (value === "human")
+        return <UserIcon aria-hidden className={iconClass} />
+      if (value === "agent")
+        return <SparklesIcon aria-hidden className={iconClass} />
+      if (value === "crawler")
+        return <ScanSearchIcon aria-hidden className={iconClass} />
+      if (value === "bot")
+        return <BotIcon aria-hidden className={iconClass} />
+      return <HelpCircleIcon aria-hidden className={iconClass} />
+    }
+    case "actor_provider": {
+      if (value === "curl")
+        return <TerminalIcon aria-hidden className={iconClass} />
+      const host = providerHosts[value] ?? (value.includes(".") ? value : null)
+      return host ? (
+        <Favicon key={host} host={host} />
+      ) : (
+        <BotIcon aria-hidden className={iconClass} />
+      )
+    }
+    case "actor_purpose":
+    case "http_status":
+    case "ai_funnel":
     case "referrer_path":
     case "prop_key":
     case "prop_value":

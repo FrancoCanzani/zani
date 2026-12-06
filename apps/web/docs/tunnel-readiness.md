@@ -54,7 +54,6 @@ bun run demo   # http://localhost:5180
 - [ ] Tunnel URL is private, **or** `dev-sign-in` is disabled.
 - [ ] Dashboard routes require a signed-in session.
 - [ ] Recording list/detail/events require workspace membership.
-- [ ] Heatmaps require workspace membership.
 - [ ] Collect / script / health / stripe webhooks remain the only public write/read surfaces for tracking.
 - [ ] API errors return stable codes (`unauthorized`, `not_found`, …), not stack traces or secrets.
 - [ ] Collect origin checks still reject write keys used from the wrong site domain.
@@ -64,9 +63,9 @@ bun run demo   # http://localhost:5180
 ## Smoke after tunnel is up
 
 1. Open the tunnel URL → sign in (OTP in console when `ENVIRONMENT=development`).
-2. Workspace → site → Traffic, Actors, Attribution, Activity, Revenue.
-3. Replay list + player; Heatmaps page selection.
-4. Confirm another workspace/site cannot read recordings or heatmaps.
+2. Workspace → site → Traffic, Activity, Replay, and Settings.
+3. Replay list + player + Activity session drawer.
+4. Confirm another workspace/site cannot read recordings or session details.
 5. Confirm browser console has no critical errors on normal navigation.
 
 ## Known testing caveats

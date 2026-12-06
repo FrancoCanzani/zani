@@ -1,6 +1,15 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import { PlayIcon } from "lucide-react"
 
-import { Skeleton } from "@components/ui/skeleton"
+import { Button } from "@components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@components/ui/select"
 
 import {
   funnelStatsQueryOptions,
@@ -8,13 +17,13 @@ import {
   type StatsFilters,
   type StatsRange,
 } from "../api"
+import { FunnelStepsSkeleton } from "./skeletons"
 
 export function FunnelReport({
   slug,
   siteId,
   range,
   filters,
-  includeBots,
   funnelId,
   onSelect,
 }: {
@@ -22,7 +31,6 @@ export function FunnelReport({
   siteId: string
   range: StatsRange
   filters: StatsFilters
-  includeBots: boolean
   funnelId: string | undefined
   onSelect: (funnelId: string) => void
 }) {
@@ -36,8 +44,7 @@ export function FunnelReport({
       siteId,
       selected?.id ?? "",
       range,
-      filters,
-      includeBots
+      filters
     ),
     enabled: selected !== undefined,
   })
@@ -47,38 +54,49 @@ export function FunnelReport({
   const steps = stats.data?.steps ?? []
 
   return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border/70 bg-card p-4 md:col-span-2">
+    <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border/70 bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         {list.length > 1 ? (
-          <select
-            aria-label="Funnel"
-            className="h-8 max-w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            value={selected.id}
-            onChange={(event) => onSelect(event.target.value)}
-          >
-            {list.map((funnel) => (
-              <option key={funnel.id} value={funnel.id}>
-                {funnel.name}
-              </option>
-            ))}
-          </select>
+          <Select value={selected.id} onValueChange={onSelect}>
+            <SelectTrigger size="xs" aria-label="Funnel" className="w-fit">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start">
+              {list.map((funnel) => (
+                <SelectItem key={funnel.id} value={funnel.id}>
+                  {funnel.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : (
           <h2 className="text-[15px] font-medium tracking-tight">
             {selected.name}
           </h2>
         )}
-        <span className="shrink-0 text-xs text-muted-foreground">
-          Within 24 hours
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-xs text-muted-foreground">
+            Within 24 hours
+          </span>
+          <Button asChild size="xs" variant="ghost">
+            <Link
+              to="/$slug/$siteId/replay"
+              params={{ slug, siteId }}
+            >
+              <PlayIcon data-icon="inline-start" />
+              Replays
+            </Link>
+          </Button>
+        </div>
       </div>
       {stats.isPending ? (
-        <Skeleton className="h-24 w-full" />
+        <FunnelStepsSkeleton />
       ) : stats.isError ? (
         <p className="py-6 text-center text-xs text-muted-foreground">
           Could not load this funnel.
         </p>
       ) : (
-        <ol className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+        <ol className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
           {steps.map((step) => {
             const width =
               step.position === steps[0]?.position
@@ -104,7 +122,7 @@ export function FunnelReport({
                 <div className="mt-1.5 text-xs text-muted-foreground">
                   {step.position === steps[0]?.position
                     ? "Entered"
-                    : `${width}% of the first step${
+                    : `${width}% of first step${
                         step.dropoff > 0
                           ? ` · ${step.dropoff.toLocaleString()} dropped`
                           : ""

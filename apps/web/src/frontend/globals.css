@@ -5,6 +5,7 @@
 @import "@fontsource-variable/source-code-pro";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant can-hover (@media (hover: hover));
 @source "./**/*.{ts,tsx}";
 
 @theme inline {

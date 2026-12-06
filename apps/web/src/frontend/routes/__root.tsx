@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import { createRootRouteWithContext } from "@tanstack/react-router"
 
 import { NotFoundScreen } from "@components/not-found-screen"
-import { pendingScreen } from "@components/pending-screen"
+import { AppBootSkeleton } from "@components/route-skeletons"
 import { RootLayout } from "@components/root-layout"
 import { authClient } from "@lib/auth/client"
 import { sessionQueryOptions } from "@lib/auth/session"
@@ -26,7 +26,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     })
     return { session }
   },
-  pendingComponent: pendingScreen("Loading…"),
+  pendingComponent: AppBootSkeleton,
   notFoundComponent: NotFoundScreen,
   component: RootLayout,
 })

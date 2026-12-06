@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome — Kite</title>
+  </head>
+  <body data-page="welcome">
+    <header class="header">
+      <div class="wrap nav">
+        <a class="brand" href="/" data-testid="brand-home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          Kite
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
+          <a href="/docs" data-nav data-testid="nav-docs">Docs</a>
+          <a class="btn btn-sm" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap section-tight">
+      <p class="eyebrow">Ready</p>
+      <h1>Workspace created.</h1>
+      <p class="lede" data-welcome-summary>Your workspace is active.</p>
+      <div class="actions">
+        <a class="btn" href="/docs" data-testid="welcome-docs" data-track="cta_clicked" data-track-source="welcome_docs">Read quickstart</a>
+        <a class="btn btn-ghost" href="/" data-testid="welcome-home">Back home</a>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span>Kite</span>
+        <div class="footer-links">
+          <a href="/pricing">Pricing</a>
+          <a href="/docs">Docs</a>
+          <a href="/lab" data-testid="footer-lab">QA lab</a>
+          <a href="/signup">Start free</a>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

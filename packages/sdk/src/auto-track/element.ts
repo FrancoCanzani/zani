@@ -17,7 +17,6 @@ export function actionableTarget(start: EventTarget | null): Element | null {
   const hit = start.closest(interactiveSelector)
   if (hit && !isIgnoredElement(hit)) return hit
   if (isIgnoredElement(start)) return null
-  // Non-interactive surfaces still matter for heatmaps later — capture the element itself.
   return start instanceof HTMLElement ? start : null
 }
 

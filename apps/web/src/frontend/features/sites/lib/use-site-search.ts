@@ -1,5 +1,4 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router"
-import { startTransition } from "react"
 
 import { statsQueryFromSearch } from "../api"
 import {
@@ -22,18 +21,16 @@ export function useSiteSearch() {
   const navigate = useNavigate()
 
   function patchSearch(patch: Partial<SiteSearch>) {
-    startTransition(() => {
-      void navigate({
-        to: ".",
-        search: () => {
-          const next = { ...search, ...patch }
-          for (const key of Object.keys(patch) as Array<keyof SiteSearch>) {
-            if (patch[key] === undefined) delete next[key]
-          }
-          return next
-        },
-        resetScroll: false,
-      })
+    void navigate({
+      to: ".",
+      search: () => {
+        const next = { ...search, ...patch }
+        for (const key of Object.keys(patch) as Array<keyof SiteSearch>) {
+          if (patch[key] === undefined) delete next[key]
+        }
+        return next
+      },
+      resetScroll: false,
     })
   }
 
@@ -41,7 +38,10 @@ export function useSiteSearch() {
     if (key === "actor") {
       patchSearch({
         ...dependentFilters(key),
-        actor: search.actor === value ? undefined : (value as never),
+        actor:
+          value === "human" || search.actor === value
+            ? undefined
+            : (value as SiteSearch["actor"]),
       })
       return
     }

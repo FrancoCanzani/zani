@@ -1,10 +1,11 @@
-import { createClient } from "./client"
+import { createBaseClient, type RecorderInstaller } from "./base-client"
 import type { AutoTrackOptions } from "./auto-track"
-import type { RecordOptions } from "./record"
+import type { RecordOptions } from "./record/types"
 
 declare global {
   interface Window {
-    zani?: ReturnType<typeof createClient>
+    zani?: ReturnType<typeof createBaseClient>
+    __zaniReplay?: RecorderInstaller
   }
 }
 
@@ -97,6 +98,28 @@ function recordFromScript(el: HTMLScriptElement): RecordOptions | undefined {
   }
 }
 
+function lazyRecorder(replayUrl: URL): RecorderInstaller {
+  return (input) => {
+    if (typeof window.__zaniReplay === "function") {
+      return window.__zaniReplay(input)
+    }
+    let stopped = false
+    let stop: (() => void) | undefined
+    const script = document.createElement("script")
+    script.async = true
+    script.src = replayUrl.toString()
+    script.onload = () => {
+      if (stopped || typeof window.__zaniReplay !== "function") return
+      stop = window.__zaniReplay(input)
+    }
+    ;(document.head || document.documentElement).appendChild(script)
+    return () => {
+      stopped = true
+      stop?.()
+    }
+  }
+}
+
 ;(() => {
   const el = document.currentScript
   if (!(el instanceof HTMLScriptElement)) return
@@ -105,12 +128,17 @@ function recordFromScript(el: HTMLScriptElement): RecordOptions | undefined {
   if (!key) return
   const collectUrl = new URL("/api/v1/collect", el.src)
   const recordingsUrl = new URL("/api/v1/recordings", el.src)
-  window.zani = createClient({
-    writeKey: key,
-    collectUrl,
-    recordingsUrl,
-    autoPageviews: true,
-    autoTrack: autoTrackFromScript(el),
-    record: recordFromScript(el),
-  })
+  const record = recordFromScript(el)
+  const replayUrl = new URL("/replay.js", el.src)
+  window.zani = createBaseClient(
+    {
+      writeKey: key,
+      collectUrl,
+      recordingsUrl,
+      autoPageviews: true,
+      autoTrack: autoTrackFromScript(el),
+      record,
+    },
+    record?.enabled ? lazyRecorder(replayUrl) : undefined
+  )
 })()

@@ -22,7 +22,7 @@ export const providerSignatures: ProviderSignature[] = [
   {
     id: "openai-chatgpt-user",
     provider: "openai",
-    patterns: [/chatgpt-user/i],
+    patterns: [/chatgpt-user/i, /oai-operator/i, /chatgpt-operator/i],
     actorType: "agent",
     purpose: "user_retrieval",
     documentationUrl: "https://platform.openai.com/docs/bots",
@@ -49,10 +49,19 @@ export const providerSignatures: ProviderSignature[] = [
   {
     id: "anthropic-claude-user",
     provider: "anthropic",
-    patterns: [/claude-user/i],
+    patterns: [/claude-user/i, /claude-web/i],
     actorType: "agent",
     purpose: "user_retrieval",
     documentationUrl: "https://support.anthropic.com/en/articles/8896518",
+    verificationSupported: true,
+  },
+  {
+    id: "perplexity-user",
+    provider: "perplexity",
+    patterns: [/perplexity-user/i],
+    actorType: "agent",
+    purpose: "user_retrieval",
+    documentationUrl: "https://docs.perplexity.ai/guides/bots",
     verificationSupported: true,
   },
   {
@@ -62,6 +71,15 @@ export const providerSignatures: ProviderSignature[] = [
     actorType: "crawler",
     purpose: "search_index",
     documentationUrl: "https://docs.perplexity.ai/guides/bots",
+    verificationSupported: true,
+  },
+  {
+    id: "google-extended",
+    provider: "google",
+    patterns: [/google-extended/i, /googleother/i],
+    actorType: "crawler",
+    purpose: "training_crawl",
+    documentationUrl: "https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers",
     verificationSupported: true,
   },
   {
@@ -138,6 +156,22 @@ export const providerSignatures: ProviderSignature[] = [
     patterns: [/petalbot/i],
     actorType: "crawler",
     purpose: "search_index",
+    verificationSupported: false,
+  },
+  {
+    id: "meta-externalfetcher",
+    provider: "meta",
+    patterns: [/meta-externalfetcher/i],
+    actorType: "agent",
+    purpose: "user_retrieval",
+    verificationSupported: false,
+  },
+  {
+    id: "meta-externalagent",
+    provider: "meta",
+    patterns: [/meta-externalagent/i],
+    actorType: "crawler",
+    purpose: "training_crawl",
     verificationSupported: false,
   },
   {

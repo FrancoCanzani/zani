@@ -82,9 +82,6 @@ export function AddGoalDialog({
           queryKey: ["site-conversions", slug, siteId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ["site-actors", slug, siteId],
-        }),
-        queryClient.invalidateQueries({
           queryKey: ["site-stats", slug, siteId],
         }),
       ])

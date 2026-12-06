@@ -36,7 +36,6 @@ export async function loadSiteSummaries(
           ...trafficConditions({
             breakdown: undefined,
             eventFilter: undefined,
-            includeBots: false,
           })
         )
       )

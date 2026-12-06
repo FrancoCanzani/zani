@@ -2,7 +2,7 @@
 
 ## Scope
 
-This repository is first-party web analytics for small teams: traffic, visitors, events, actors, conversions, session replay, and heatmaps.
+This repository is first-party web analytics for small teams: traffic, visitors, events, actors, conversions, and session replay.
 
 One-line product: see where traffic and conversions come from.
 
@@ -14,7 +14,7 @@ Do not add web vitals / RUM / Speed unless explicitly requested.
 
 Do not add an Agent Playground, scripted traffic simulator, or browser-run simulation product unless explicitly requested.
 
-v1 is sites, pageviews with a first-party anonymous visitor id, custom event properties, conversion definitions, actor analytics, session replay, and heatmaps stored in D1. Do not take a cut of payments. Do not build invoicing or Stripe billing for this product unless asked.
+v1 is sites, pageviews with a first-party anonymous visitor id, custom event properties, conversion definitions, actor analytics, and session replay stored in D1. Do not take a cut of payments. Do not build invoicing or Stripe billing for this product unless asked.
 
 Authentication is Better Auth email OTP on `/api/v1/auth`. Do not add passwords, OAuth, or extra auth providers unless asked.
 
@@ -82,7 +82,7 @@ Agents may edit `apps/web/src/backend/db/schema.ts` only. Do not generate, edit,
 
 Never run remote DB commands (`wrangler d1 … --remote`) unless the user explicitly asks.
 
-Auth, workspace, site, event, visitor, session, conversion, recording, and heatmap tables are the v1 domain.
+Auth, workspace, site, event, visitor, session, conversion, and recording tables are the v1 domain.
 
 Do not implement billing for this product, PDF export, or invoicing unless the current task asks for them.
 
@@ -110,6 +110,6 @@ Install shadcn/ui components with the CLI. Do not copy component source by hand.
 
 Prefer shadcn primitives over custom markup. Keep `globals.css` to theme tokens + base only.
 
-A site has Traffic (KPIs, chart, breakdowns, map), Actors, Activity, Replay, and Heatmaps. Do not add unrelated chrome unless asked.
+A site has Traffic (KPIs, chart, breakdowns, map), Activity, Replay, and Settings in the bottom dock, with a shared Actor filter across views. Do not add unrelated chrome unless asked.
 
 In development, the site's "Simulate data" action fills pageviews, signups, sessions, and actor-like traffic. Keep it working when the data model changes.

@@ -3,31 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Page not found — Lumenboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+    <title>Not found — Kite</title>
   </head>
   <body data-page="404">
-    <header class="site-header">
-      <div class="shell nav">
-        <a class="brand" href="/" data-testid="brand-home"><span class="brand-mark" aria-hidden="true"></span>Lumenboard</a>
+    <header class="header">
+      <div class="wrap nav">
+        <a class="brand" href="/" data-testid="brand-home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          Kite
+        </a>
         <nav class="nav-links" aria-label="Primary">
-          <a href="/" data-nav data-testid="nav-home">Home</a>
           <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
-          <a href="/docs/" data-nav data-testid="nav-docs">Docs</a>
-          <a href="/about" data-nav data-testid="nav-about">About</a>
-          <a href="/contact" data-nav data-testid="nav-contact">Contact</a>
-          <a class="button" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+          <a href="/docs" data-nav data-testid="nav-docs">Docs</a>
+          <a class="btn btn-sm" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
         </nav>
       </div>
     </header>
-    <main class="shell section">
-      <h1>We lost that page</h1>
-      <p class="lede">This 404 is intentional for crawler and browser-agent scenarios.</p>
-      <a class="button" href="/" data-testid="404-home">Back home</a>
+
+    <main class="wrap section-tight">
+      <p class="eyebrow">404</p>
+      <h1>Page not found.</h1>
+      <p class="lede">The page you requested does not exist.</p>
+      <div class="actions">
+        <a class="btn" href="/" data-testid="404-home">Back home</a>
+      </div>
     </main>
-    <footer class="site-footer"><div class="shell"><p class="muted">Lumenboard demo · instrumented for Zani</p></div></footer>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span>Kite</span>
+        <div class="footer-links">
+          <a href="/pricing">Pricing</a>
+          <a href="/docs">Docs</a>
+          <a href="/lab" data-testid="footer-lab">QA lab</a>
+          <a href="/signup">Start free</a>
+        </div>
+      </div>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

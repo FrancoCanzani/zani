@@ -1,22 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { NotFoundScreen } from "@components/not-found-screen"
-import { pendingScreen } from "@components/pending-screen"
 
-import { SitesPage } from "@features/sites/components/sites-page"
 import {
   sitesQueryOptions,
   sitesSummaryQueryOptions,
 } from "@features/sites/api"
+import { SitesPage } from "@features/sites/components/sites-page"
+import { SitesPageSkeleton } from "@features/sites/components/skeletons"
 
 export const Route = createFileRoute("/_authed/$slug/")({
-  pendingComponent: pendingScreen("Loading sites…"),
+  pendingComponent: SitesPageSkeleton,
   notFoundComponent: NotFoundScreen,
-  loader: async ({ context, params }) => {
-    await Promise.all([
-      context.queryClient.query(sitesQueryOptions(params.slug)),
-      context.queryClient.query(sitesSummaryQueryOptions(params.slug)),
-    ])
+  loader: ({ context, params }) => {
+    void context.queryClient
+      .query(sitesQueryOptions(params.slug))
+      .catch(() => undefined)
+    void context.queryClient
+      .query(sitesSummaryQueryOptions(params.slug))
+      .catch(() => undefined)
   },
   component: SitesPage,
 })

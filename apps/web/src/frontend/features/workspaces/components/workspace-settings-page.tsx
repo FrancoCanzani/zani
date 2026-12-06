@@ -1,9 +1,11 @@
 import { useForm } from "@tanstack/react-form"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router"
+import { Suspense } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { WorkspacePeopleSkeleton } from "@components/route-skeletons"
 import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
@@ -172,7 +174,9 @@ export function WorkspaceSettingsPage() {
         )}
       </section>
 
-      <PeoplePanel slug={slug} email={session.user.email} />
+      <Suspense fallback={<WorkspacePeopleSkeleton />}>
+        <PeoplePanel slug={slug} email={session.user.email} />
+      </Suspense>
     </div>
   )
 }

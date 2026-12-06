@@ -1,4 +1,3 @@
-import { installAttentionTracking } from "./attention"
 import { installClickTracking } from "./clicks"
 import { installErrorTracking } from "./errors"
 import { installFormTracking } from "./forms"
@@ -50,9 +49,6 @@ export function installAutoTracking(
     )
   }
   if (flags.performance) stoppers.push(installPerformanceTracking(track))
-  if (flags.scroll || flags.clicks) {
-    stoppers.push(installAttentionTracking(track))
-  }
 
   return () => {
     for (const stop of stoppers) stop()

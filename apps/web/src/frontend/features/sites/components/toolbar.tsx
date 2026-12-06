@@ -4,12 +4,13 @@ import { XIcon } from "lucide-react"
 import { Button } from "@components/ui/button"
 
 import type { StatsRange } from "../api"
+import { ActorPicker } from "./actor-picker"
 import { ComparePicker } from "./compare-picker"
+import { dimensionLabel } from "../lib/dimension-labels"
 import { FilterMenu } from "./filter-menu"
 import { RangePicker } from "./range-picker"
 import {
   activeFilterChips,
-  actorFilterLabels,
   clearFilterPatch,
   filterKeys,
   filterLabels,
@@ -17,7 +18,6 @@ import {
   parseFilterValues,
   rangeLabels,
   zonedParts,
-  type ActorFilterValue,
   type FilterKey,
   type SiteSearch,
 } from "../lib/search"
@@ -44,15 +44,25 @@ function customRangeLabel(from: string, to: string) {
 function clearFiltersPatch(): Partial<SiteSearch> {
   const patch: Partial<SiteSearch> = { goal: undefined, goal_op: undefined }
   for (const key of filterKeys) {
+    if (key === "actor") continue
     Object.assign(patch, clearFilterPatch(key))
   }
   return patch
 }
 
-function chipLabel(value: string) {
+function chipLabel(key: string, value: string) {
   const values = parseFilterValues(value)
-  if (values.length <= 1) return values[0] || "(none)"
-  return `${values[0]} +${values.length - 1}`
+  const [first] = values
+  if (!first) return "(none)"
+  const formatted =
+    key === "actor_provider" ||
+    key === "actor_purpose" ||
+    key === "http_status" ||
+    key === "source"
+      ? dimensionLabel(key, first)
+      : first
+  if (values.length <= 1) return formatted
+  return `${formatted} +${values.length - 1}`
 }
 
 function rangeTriggerLabel(search: SiteSearch) {
@@ -65,9 +75,7 @@ function rangeTriggerLabel(search: SiteSearch) {
 type ToolbarSurface =
   | "traffic"
   | "activity"
-  | "actors"
   | "replay"
-  | "heatmaps"
   | "other"
 
 function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
@@ -85,16 +93,6 @@ function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
   }
   if (
     matchRoute({
-      to: "/$slug/$siteId/actors",
-      params,
-      fuzzy: false,
-      includeSearch: false,
-    })
-  ) {
-    return "actors"
-  }
-  if (
-    matchRoute({
       to: "/$slug/$siteId/replay",
       params,
       fuzzy: false,
@@ -102,16 +100,6 @@ function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
     })
   ) {
     return "replay"
-  }
-  if (
-    matchRoute({
-      to: "/$slug/$siteId/heatmaps",
-      params,
-      fuzzy: false,
-      includeSearch: false,
-    })
-  ) {
-    return "heatmaps"
   }
   if (
     matchRoute({
@@ -144,11 +132,9 @@ export function Toolbar({
   const surface = useToolbarSurface(slug, siteId)
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
   const showFilter = surface === "traffic" || surface === "activity"
-  const showRange =
-    surface === "traffic" ||
-    surface === "activity" ||
-    surface === "actors" ||
-    surface === "heatmaps"
+  const showActor =
+    surface === "traffic" || surface === "activity" || surface === "replay"
+  const showRange = surface === "traffic" || surface === "activity"
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {search.live && surface === "traffic" ? (
@@ -173,6 +159,17 @@ export function Toolbar({
 
       {!search.live && showFilter ? (
         <FilterMenu search={search} range={range} patchSearch={patchSearch} />
+      ) : null}
+
+      {showActor && !search.live ? (
+        <ActorPicker
+          value={search.actor ?? "human"}
+          onChange={(next) =>
+            patchSearch({
+              actor: next === "human" ? undefined : next,
+            })
+          }
+        />
       ) : null}
 
       {!search.live && showRange ? (
@@ -287,16 +284,11 @@ export function FilterChipRow({
           }
         >
           <span className="text-muted-foreground">
-            {filterLabels[chip.key]}
-            {chip.key === "actor"
-              ? ""
-              : ` ${filterOperatorLabels[chip.operator]}`}
+            {filterLabels[chip.key]} {filterOperatorLabels[chip.operator]}
           </span>
           {chip.key === "goal"
             ? (goalLabel ?? "Goal")
-            : chip.key === "actor" && chip.value in actorFilterLabels
-              ? actorFilterLabels[chip.value as ActorFilterValue]
-              : chipLabel(chip.value)}
+            : chipLabel(chip.key, chip.value)}
           <XIcon data-icon="inline-end" />
         </Button>
       ))}

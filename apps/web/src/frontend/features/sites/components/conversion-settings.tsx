@@ -36,9 +36,6 @@ export function ConversionSettings({
         queryKey: ["site-conversions", slug, siteId],
       })
       await queryClient.invalidateQueries({
-        queryKey: ["site-actors", slug, siteId],
-      })
-      await queryClient.invalidateQueries({
         queryKey: ["site-stats", slug, siteId],
       })
       await queryClient.invalidateQueries({
@@ -56,7 +53,7 @@ export function ConversionSettings({
     <SettingsSection
       id="goals"
       title="Goals"
-      description="A signup, a purchase, or a thank-you page. They show on Traffic and Actors."
+      description="A signup, a purchase, or a thank-you page. They show on Traffic."
       action={
         canManage ? <AddGoalDialog slug={slug} siteId={siteId} /> : null
       }

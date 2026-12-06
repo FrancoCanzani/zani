@@ -1,5 +1,5 @@
 import type { AnyColumn, SQL } from "drizzle-orm"
-import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, lt, ne, notLike, or, sql } from "drizzle-orm"
 
 import { analyticsSession, event, eventProp } from "../../../../db/schema"
 import {
@@ -17,6 +17,7 @@ import {
   operatorForKey,
   parseFilterValues,
   propFilterConditions,
+  propFilterExistsCondition,
   stringFilterConditions,
   type FilterQuery,
 } from "./filters"
@@ -42,10 +43,22 @@ export type StatsRange = {
 }
 
 const dimensionColumns: Record<
-  | Exclude<Breakdown, "entry" | "exit" | "source" | "prop_key" | "prop_value">
-  | Exclude<FilterKey, "source" | "actor">,
+  | Exclude<
+      Breakdown,
+      | "entry"
+      | "exit"
+      | "source"
+      | "prop_key"
+      | "prop_value"
+      | "actor_purpose"
+      | "http_status"
+      | "ai_funnel"
+    >
+  | Exclude<FilterKey, "source" | "actor" | "actor_purpose" | "http_status">,
   AnyColumn
 > = {
+  actor_type: event.actorType,
+  actor_provider: event.actorProvider,
   path: event.path,
   referrer: event.referrerHost,
   referrer_path: event.referrerPath,
@@ -109,7 +122,10 @@ function seriesColumn(breakdown: Breakdown | undefined): AnyColumn | null {
     breakdown === "exit" ||
     breakdown === "source" ||
     breakdown === "prop_key" ||
-    breakdown === "prop_value"
+    breakdown === "prop_value" ||
+    breakdown === "actor_purpose" ||
+    breakdown === "http_status" ||
+    breakdown === "ai_funnel"
   ) {
     return null
   }
@@ -141,21 +157,55 @@ function parseActorFilter(
   return actorFilterValues.find((item) => item === value)
 }
 
-export { propFilterConditions } from "./filters"
+export { propFilterConditions, propFilterExistsCondition } from "./filters"
+
+export function actorCondition(input: {
+  actor?: string
+  breakdown?: Breakdown
+  hasAutomatedFilter?: boolean
+}): SQL | undefined {
+  const actor = parseActorFilter(input.actor)
+  if (
+    input.breakdown === "ai_funnel"
+  ) {
+    return undefined
+  }
+  if (actor && actor !== "all") {
+    return actorTrafficCondition(actor as ActorType)
+  }
+  if (
+    actor === "all" ||
+    input.breakdown === "actor_type" ||
+    input.breakdown === "actor_provider" ||
+    input.breakdown === "actor_purpose" ||
+    input.breakdown === "http_status" ||
+    input.hasAutomatedFilter
+  ) {
+    return undefined
+  }
+  return humanTrafficCondition()
+}
+
+export function hasAutomatedActorFilter(query: FilterQuery): boolean {
+  return (
+    parseFilterValues(query.actor_provider).length > 0 ||
+    parseFilterValues(query.actor_purpose).length > 0 ||
+    parseFilterValues(query.http_status).length > 0
+  )
+}
 
 export function trafficConditions(input: {
   breakdown: Breakdown | undefined
   eventFilter: string | undefined
-  includeBots: boolean
   actor?: string
+  hasAutomatedFilter?: boolean
   allEvents?: boolean
 }): SQL[] {
   const conditions: SQL[] = [liveEventCondition()]
-  const actor = parseActorFilter(input.actor)
-  if (actor && actor !== "all") {
-    conditions.push(actorTrafficCondition(actor as ActorType))
-  } else if (!input.includeBots && actor !== "all") {
-    conditions.push(humanTrafficCondition())
+  const actorClause = actorCondition(input)
+  if (actorClause) conditions.push(actorClause)
+  if (input.breakdown === "actor_provider") {
+    conditions.push(ne(event.actorProvider, ""))
   }
   if (input.allEvents || input.eventFilter !== undefined) return conditions
   conditions.push(
@@ -210,7 +260,6 @@ export function siteWhere(
   range: StatsRange,
   query: FilterQuery & {
     breakdown?: Breakdown
-    bots?: string
   },
   extra: SQL[] = [],
   options?: { allEvents?: boolean }
@@ -226,8 +275,8 @@ export function siteWhere(
     ...trafficConditions({
       breakdown: query.breakdown,
       eventFilter: eventValues[0],
-      includeBots: query.bots === "1" || actor === "all",
       actor,
+      hasAutomatedFilter: hasAutomatedActorFilter(query),
       allEvents: options?.allEvents,
     })
   )
@@ -349,42 +398,51 @@ export async function averageVisitDurationMs(
   return Number.isFinite(value) ? value : null
 }
 
+function sourceSql() {
+  const host = event.referrerHost
+  return sql<string>`case
+    when ${event.utmSource} != '' then lower(${event.utmSource})
+    when ${host} = '' then 'direct'
+    when ${host} = 'chatgpt.com' or ${host} like '%.chatgpt.com' or ${host} = 'openai.com' or ${host} like '%.openai.com' then 'chatgpt'
+    when ${host} = 'gemini.google.com' or ${host} = 'bard.google.com' then 'gemini'
+    when ${host} = 'claude.ai' or ${host} like '%.claude.ai' then 'claude'
+    when ${host} = 'perplexity.ai' or ${host} like '%.perplexity.ai' then 'perplexity'
+    when ${host} = 'copilot.microsoft.com' or ${host} like '%.copilot.microsoft.com' then 'copilot'
+    when ${host} = 'meta.ai' then 'meta ai'
+    when ${host} like 'google.%' or ${host} like '%.google.%' then 'google'
+    when ${host} = 'bing.com' or ${host} like '%.bing.com' then 'bing'
+    when ${host} = 'duckduckgo.com' or ${host} like '%.duckduckgo.com' then 'duckduckgo'
+    when ${host} = 't.co' or ${host} like '%.t.co' or ${host} = 'twitter.com' or ${host} like '%.twitter.com' or ${host} = 'x.com' or ${host} like '%.x.com' then 'twitter'
+    when ${host} = 'reddit.com' or ${host} like '%.reddit.com' then 'reddit'
+    when ${host} = 'news.ycombinator.com' then 'hacker news'
+    when ${host} = 'producthunt.com' or ${host} like '%.producthunt.com' then 'product hunt'
+    when ${host} = 'linkedin.com' or ${host} like '%.linkedin.com' or ${host} = 'lnkd.in' or ${host} like '%.lnkd.in' then 'linkedin'
+    when ${host} = 'facebook.com' or ${host} like '%.facebook.com' or ${host} = 'fb.com' or ${host} like '%.fb.com' then 'facebook'
+    when ${host} = 'github.com' or ${host} like '%.github.com' then 'github'
+    when ${host} = 'youtube.com' or ${host} like '%.youtube.com' then 'youtube'
+    else ${host}
+  end`
+}
+
 async function loadSourceBreakdown(
   db: Database,
-  where: ReturnType<typeof and>
+  where: ReturnType<typeof and>,
+  filters: FilterQuery
 ) {
-  const rows = await db
-    .select({
-      utmSource: event.utmSource,
-      referrerHost: event.referrerHost,
-      views: sql<number>`count(*)`,
-      visitors: sql<number>`count(distinct ${event.visitorId})`,
-      sessions: sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`,
-    })
-    .from(event)
-    .where(where)
-    .groupBy(event.utmSource, event.referrerHost)
+  const propExists = propFilterExistsCondition(filters)
+  const scopedWhere = propExists ? and(where, propExists) : where
+  const series = sourceSql()
+  const views = sql<number>`count(*)`
+  const visitors = sql<number>`count(distinct ${event.visitorId})`
+  const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
 
-  const merged = new Map<
-    string,
-    { series: string; views: number; visitors: number; sessions: number }
-  >()
-  for (const row of rows) {
-    const series = sourceFor(row.utmSource, row.referrerHost)
-    const current = merged.get(series) ?? {
-      series,
-      views: 0,
-      visitors: 0,
-      sessions: 0,
-    }
-    current.views += asNumber(row.views)
-    current.visitors += asNumber(row.visitors)
-    current.sessions += asNumber(row.sessions)
-    merged.set(series, current)
-  }
-  return [...merged.values()]
-    .sort((a, b) => b.visitors - a.visitors)
-    .slice(0, pointLimit)
+  return db
+    .select({ series, views, visitors, sessions })
+    .from(event)
+    .where(scopedWhere)
+    .groupBy(series)
+    .orderBy(desc(visitors))
+    .limit(pointLimit)
 }
 
 function needsPropJoin(
@@ -410,10 +468,20 @@ export async function loadBreakdownRows(
   const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
 
   if (breakdown === "entry" || breakdown === "exit") {
-    return loadEdgeBreakdown(db, { breakdown, where })
+    return loadEdgeBreakdown(db, { breakdown, where, filters })
   }
   if (breakdown === "source") {
-    return loadSourceBreakdown(db, where)
+    return loadSourceBreakdown(db, where, filters)
+  }
+  if (breakdown === "actor_purpose" || breakdown === "http_status") {
+    return loadSystemPropBreakdown(db, {
+      propKey: breakdown === "actor_purpose" ? "$actor_purpose" : "$http_status",
+      where,
+      filters,
+    })
+  }
+  if (breakdown === "ai_funnel") {
+    return loadAiFunnelBreakdown(db, where, filters)
   }
 
   if (isPropBreakdown(breakdown)) {
@@ -427,27 +495,94 @@ export async function loadBreakdownRows(
   const column = seriesColumn(breakdown)
   const series = column ? sql<string>`${column}` : sql<string>`''`
   const bucket = bucketSql(grain, timeZone)
-  const joinProps = needsPropJoin(breakdown, filters)
+  const propExists = propFilterExistsCondition(filters)
+  const scopedWhere = propExists ? and(where, propExists) : where
 
-  if (breakdown) {
-    const query = db.select({ series, views, visitors, sessions }).from(event)
-    const scoped = joinProps
-      ? query
-          .innerJoin(eventProp, eq(eventProp.eventId, event.id))
-          .where(and(where, ...propFilterConditions(filters)))
-      : query.where(where)
-    return scoped.groupBy(series).orderBy(desc(visitors)).limit(pointLimit)
+  if (breakdown === "actor_type" || breakdown === "actor_provider") {
+    const verified = sql<number>`count(distinct case when ${event.actorVerified} = 1 then ${event.visitorId} end)`
+    return db
+      .select({ series, views, visitors, sessions, verified })
+      .from(event)
+      .where(scopedWhere)
+      .groupBy(series)
+      .orderBy(desc(visitors))
+      .limit(pointLimit)
   }
 
+  if (breakdown) {
+    return db
+      .select({ series, views, visitors, sessions })
+      .from(event)
+      .where(scopedWhere)
+      .groupBy(series)
+      .orderBy(desc(visitors))
+      .limit(pointLimit)
+  }
+
+  const joinProps = needsPropJoin(breakdown, filters)
   const query = db
     .select({ bucket, series, views, visitors, sessions })
     .from(event)
   const scoped = joinProps
-    ? query
-        .innerJoin(eventProp, eq(eventProp.eventId, event.id))
-        .where(and(where, ...propFilterConditions(filters)))
+    ? query.where(scopedWhere)
     : query.where(where)
   return scoped.groupBy(bucket, series).orderBy(asc(bucket)).limit(pointLimit)
+}
+
+async function loadSystemPropBreakdown(
+  db: Database,
+  input: {
+    propKey: "$actor_purpose" | "$http_status"
+    where: ReturnType<typeof and>
+    filters: FilterQuery
+  }
+) {
+  const series = sql<string>`${eventProp.value}`
+  const views = sql<number>`count(*)`
+  const visitors = sql<number>`count(distinct ${event.visitorId})`
+  const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
+  const propExists = propFilterExistsCondition(input.filters)
+  const scopedWhere = propExists ? and(input.where, propExists) : input.where
+
+  return db
+    .select({ series, views, visitors, sessions })
+    .from(event)
+    .innerJoin(eventProp, eq(eventProp.eventId, event.id))
+    .where(and(scopedWhere, eq(eventProp.key, input.propKey)))
+    .groupBy(series)
+    .orderBy(desc(views))
+    .limit(pointLimit)
+}
+
+async function loadAiFunnelBreakdown(
+  db: Database,
+  where: ReturnType<typeof and>,
+  filters: FilterQuery
+) {
+  const propExists = propFilterExistsCondition(filters)
+  const scopedWhere = propExists ? and(where, propExists) : where
+  const source = sourceSql()
+  const aiFetches = sql<number>`coalesce(sum(case when ${event.actorType} in ('agent', 'crawler') then 1 else 0 end), 0)`
+  const aiReferrals = sql<number>`count(distinct case when ${event.actorType} = 'human' and ${source} in ('chatgpt', 'claude', 'perplexity', 'gemini', 'copilot', 'meta ai') then ${event.visitorId} end)`
+  const humanVisitors = sql<number>`count(distinct case when ${event.actorType} = 'human' then ${event.visitorId} end)`
+  const totalSessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
+
+  return db
+    .select({
+      series: event.path,
+      views: aiFetches,
+      visitors: aiReferrals,
+      sessions: totalSessions,
+      aiFetches,
+      aiReferrals,
+      humanVisitors,
+    })
+    .from(event)
+    .where(scopedWhere)
+    .groupBy(event.path)
+    .having(sql`${aiFetches} > 0 or ${aiReferrals} > 0`)
+    .orderBy(desc(sql`${aiFetches} + (${aiReferrals} * 5)`))
+    .limit(pointLimit)
 }
 
 async function loadPropBreakdown(
@@ -470,7 +605,13 @@ async function loadPropBreakdown(
     .select({ series, views, visitors, sessions })
     .from(event)
     .innerJoin(eventProp, eq(eventProp.eventId, event.id))
-    .where(and(input.where, ...propFilterConditions(input.filters)))
+    .where(
+      and(
+        input.where,
+        notLike(eventProp.key, "$%"),
+        ...propFilterConditions(input.filters)
+      )
+    )
     .groupBy(series)
     .orderBy(desc(views))
     .limit(pointLimit)
@@ -481,63 +622,48 @@ async function loadEdgeBreakdown(
   input: {
     breakdown: "entry" | "exit"
     where: ReturnType<typeof and>
+    filters: FilterQuery
   }
 ) {
-  const edgeExpr =
+  const propExists = propFilterExistsCondition(input.filters)
+  const scopedWhere = propExists ? and(input.where, propExists) : input.where
+  const rn =
     input.breakdown === "entry"
-      ? sql<number>`min(${event.timestamp})`
-      : sql<number>`max(${event.timestamp})`
-  const edges = await db
-    .select({
-      sessionId: event.sessionId,
-      edgeAt: edgeExpr.as("edge_at"),
-    })
-    .from(event)
-    .where(input.where)
-    .groupBy(event.sessionId)
+      ? sql<number>`row_number() over (partition by ${event.sessionId} order by ${event.timestamp} asc, ${event.id} asc)`.as(
+          "rn"
+        )
+      : sql<number>`row_number() over (partition by ${event.sessionId} order by ${event.timestamp} desc, ${event.id} desc)`.as(
+          "rn"
+        )
 
-  if (edges.length === 0) return []
-
-  const bySession = new Map(
-    edges.map((row) => [row.sessionId, asNumber(row.edgeAt)])
-  )
-  const pageviews = await db
+  const ranked = db
     .select({
-      sessionId: event.sessionId,
       path: event.path,
-      timestamp: event.timestamp,
       visitorId: event.visitorId,
+      sessionId: event.sessionId,
+      sessionKind: event.sessionKind,
+      rn,
     })
     .from(event)
-    .where(input.where)
+    .where(scopedWhere)
+    .as("edge_ranked")
 
-  const counts = new Map<
-    string,
-    { views: number; visitors: Set<string>; sessions: Set<string> }
-  >()
-  for (const row of pageviews) {
-    const edgeAt = bySession.get(row.sessionId)
-    if (edgeAt === undefined || row.timestamp !== edgeAt) continue
-    const current = counts.get(row.path) ?? {
-      views: 0,
-      visitors: new Set<string>(),
-      sessions: new Set<string>(),
-    }
-    current.views += 1
-    current.visitors.add(row.visitorId)
-    current.sessions.add(row.sessionId)
-    counts.set(row.path, current)
-  }
+  const views = sql<number>`count(*)`
+  const visitors = sql<number>`count(distinct ${ranked.visitorId})`
+  const sessions = sql<number>`count(distinct ${ranked.sessionKind} || ':' || ${ranked.sessionId})`
 
-  return [...counts.entries()]
-    .map(([series, value]) => ({
-      series,
-      views: value.views,
-      visitors: value.visitors.size,
-      sessions: value.sessions.size,
-    }))
-    .sort((a, b) => b.visitors - a.visitors)
-    .slice(0, pointLimit)
+  return db
+    .select({
+      series: ranked.path,
+      views,
+      visitors,
+      sessions,
+    })
+    .from(ranked)
+    .where(eq(ranked.rn, 1))
+    .groupBy(ranked.path)
+    .orderBy(desc(visitors))
+    .limit(pointLimit)
 }
 
 function bucketNumber(value: SQL, grain: Grain, timeZone?: string) {

@@ -73,7 +73,16 @@ export function createAuth(env: Env, ctx?: WaitUntilCtx) {
         },
       }),
       // The route is absent outside development, so production still requires a code.
-      ...(env.ENVIRONMENT === "development" ? [devSignInPlugin()] : []),
+      ...(env.ENVIRONMENT === "development"
+        ? [
+            devSignInPlugin(
+              "DEV_SIGN_IN_EMAIL" in env &&
+                typeof env.DEV_SIGN_IN_EMAIL === "string"
+                ? env.DEV_SIGN_IN_EMAIL
+                : undefined
+            ),
+          ]
+        : []),
     ],
   })
 }

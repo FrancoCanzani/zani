@@ -170,10 +170,17 @@ export async function ingestServerEvent(
       value: session.taskId.slice(0, 255),
     })
   }
-  if (matchProviderSignature(userAgent) || selfReported || verification) {
+  const signature = matchProviderSignature(userAgent)
+  if (signature?.purpose) {
     identityProps.push({
-      key: "actor_verified",
-      value: actor.verified ? "true" : "false",
+      key: "$actor_purpose",
+      value: signature.purpose,
+    })
+  }
+  if (body.status !== undefined) {
+    identityProps.push({
+      key: "$http_status",
+      value: String(body.status),
     })
   }
   identityProps.push({ key: "ingest", value: "server" })
@@ -205,6 +212,7 @@ export async function ingestServerEvent(
     session,
     actorType: actorFields.actorType,
     actorProvider: actorFields.actorProvider,
+    actorVerified: actorFields.actorVerified,
     ingestChannel: "server",
     timestamp,
     path: dims.path,

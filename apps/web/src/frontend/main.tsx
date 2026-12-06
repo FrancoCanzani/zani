@@ -20,9 +20,10 @@ const router = createRouter({
     session: null,
   },
   defaultPreload: "intent",
+  defaultPreloadDelay: 50,
   defaultPreloadStaleTime: 0,
-  defaultPendingMs: 200,
-  defaultPendingMinMs: 0,
+  defaultPendingMs: 150,
+  defaultPendingMinMs: 300,
   scrollRestoration: true,
 })
 

@@ -2,9 +2,9 @@ import { APIError, createAuthEndpoint } from "better-auth/api"
 import { setSessionCookie } from "better-auth/cookies"
 import { z } from "zod"
 
-const DEV_SIGN_IN_EMAIL = "francocanzani@gmail.com"
+export function devSignInPlugin(allowedEmail?: string) {
+  const restricted = allowedEmail?.trim().toLowerCase() || null
 
-export function devSignInPlugin() {
   return {
     id: "dev-sign-in",
     endpoints: {
@@ -13,12 +13,12 @@ export function devSignInPlugin() {
         {
           method: "POST",
           body: z.object({
-            email: z.string(),
+            email: z.email(),
           }),
         },
         async (ctx) => {
           const email = ctx.body.email.trim().toLowerCase()
-          if (email !== DEV_SIGN_IN_EMAIL) {
+          if (restricted && email !== restricted) {
             throw APIError.from("FORBIDDEN", {
               code: "DEV_SIGN_IN_FORBIDDEN",
               message: "This sign-in is not available.",

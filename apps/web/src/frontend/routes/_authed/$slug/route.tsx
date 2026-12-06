@@ -1,6 +1,6 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router"
 
-import { pendingScreen } from "@components/pending-screen"
+import { WorkspacePendingSkeleton } from "@components/route-skeletons"
 
 import { isUuid, pathWithSegment } from "@features/workspaces/lib/workspace-path"
 import {
@@ -10,16 +10,33 @@ import {
 import { writeLastWorkspaceSlug } from "@features/workspaces/lib/last-workspace"
 
 export const Route = createFileRoute("/_authed/$slug")({
-  pendingComponent: pendingScreen("Loading…"),
+  pendingComponent: WorkspacePendingSkeleton,
   loader: async ({ context, params, location }) => {
     const opaque = isUuid(params.slug)
+    const wsListOptions = workspacesQueryOptions()
+    const wsOptions = workspaceQueryOptions(params.slug)
+
+    if (!opaque && context.queryClient.getQueryData(wsOptions.queryKey) === undefined) {
+      const listState = context.queryClient.getQueryState(wsListOptions.queryKey)
+      const listData = context.queryClient.getQueryData(wsListOptions.queryKey)
+      const cached =
+        listState?.isInvalidated !== true
+          ? listData?.workspaces.find((item) => item.slug === params.slug)
+          : undefined
+      if (cached) {
+        context.queryClient.setQueryData(wsOptions.queryKey, {
+          workspace: cached,
+        })
+      }
+    }
+
     const [workspaceData] = await Promise.all([
       context.queryClient.query({
-        ...workspaceQueryOptions(params.slug),
+        ...wsOptions,
         staleTime: opaque ? 0 : "static",
       }),
       context.queryClient.query({
-        ...workspacesQueryOptions(),
+        ...wsListOptions,
         staleTime: opaque ? 0 : "static",
       }),
     ])

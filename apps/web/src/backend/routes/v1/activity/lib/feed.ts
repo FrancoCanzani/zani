@@ -1,20 +1,19 @@
-import { and, desc, eq, gte, lt, ne, type SQL } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, lt, ne, type SQL } from "drizzle-orm"
 
 import {
   analyticsSession,
   event,
-  eventProp,
+  sessionRecording,
   visitor,
 } from "../../../../db/schema"
-import {
-  humanTrafficCondition,
-  liveEventCondition,
-} from "../../../../lib/actor"
+import { liveEventCondition } from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 import { sourceFor } from "../../../../lib/source"
 import {
+  actorCondition,
   filterConditions,
-  propFilterConditions,
+  hasAutomatedActorFilter,
+  propFilterExistsCondition,
   sourceCondition,
   type StatsRange,
 } from "../../sites/lib/stats"
@@ -27,6 +26,8 @@ export type ActivityItem =
   | {
       kind: "pageview" | "event"
       id: string
+      sessionId: string
+      recordingId: string | null
       at: number
       name: string
       path: string
@@ -36,16 +37,24 @@ export type ActivityItem =
       city: string
       browser: string
       device: string
+      actorType: string
+      actorProvider: string
+      actorVerified: boolean
     }
   | {
       kind: "signup"
       id: string
+      sessionId: string
+      recordingId: string | null
       at: number
       firstSource: string
       lastSource: string
       landing: string
       country: string
       firstSeenAt: number
+      actorType: string
+      actorProvider: string
+      actorVerified: boolean
     }
 
 async function loadTraffic(
@@ -60,18 +69,25 @@ async function loadTraffic(
     lt(event.timestamp, range.end),
     ...filterConditions(query),
   ]
-  if (query.bots !== "1") conditions.push(humanTrafficCondition())
+  const actorClause = actorCondition({
+    actor: query.actor,
+    hasAutomatedFilter: hasAutomatedActorFilter(query),
+  })
+  if (actorClause) conditions.push(actorClause)
   conditions.push(liveEventCondition())
   if (query.event === undefined) conditions.push(ne(event.name, "identify"))
   if (query.source) {
     conditions.push(
-      await sourceCondition(db, siteId, range, query.source)
+      await sourceCondition(db, siteId, range, query.source, query.source_op ?? "is")
     )
   }
-  const propFilters = propFilterConditions(query)
-  const select = db
-    .selectDistinct({
+  const propExists = propFilterExistsCondition(query)
+  if (propExists) conditions.push(propExists)
+
+  const rows = await db
+    .select({
       id: event.id,
+      sessionId: event.sessionId,
       at: event.timestamp,
       name: event.name,
       path: event.path,
@@ -81,19 +97,20 @@ async function loadTraffic(
       city: event.city,
       browser: event.browser,
       device: event.device,
+      actorType: event.actorType,
+      actorProvider: event.actorProvider,
+      actorVerified: event.actorVerified,
     })
     .from(event)
-  const scoped =
-    propFilters.length > 0
-      ? select
-          .innerJoin(eventProp, eq(eventProp.eventId, event.id))
-          .where(and(...conditions, ...propFilters))
-      : select.where(and(...conditions))
-  const rows = await scoped.orderBy(desc(event.timestamp)).limit(activityLimit)
+    .where(and(...conditions))
+    .orderBy(desc(event.timestamp))
+    .limit(activityLimit)
 
   return rows.map((row) => ({
     kind: row.name === "pageview" ? ("pageview" as const) : ("event" as const),
     id: row.id,
+    sessionId: row.sessionId,
+    recordingId: null,
     at: row.at,
     name: row.name,
     path: row.path,
@@ -103,6 +120,9 @@ async function loadTraffic(
     city: row.city,
     browser: row.browser,
     device: row.device,
+    actorType: row.actorType,
+    actorProvider: row.actorProvider,
+    actorVerified: row.actorVerified === 1,
   }))
 }
 
@@ -119,21 +139,31 @@ async function loadSignups(
     lt(event.timestamp, range.end),
     ...filterConditions(query),
   ]
-  if (query.bots !== "1") conditions.push(humanTrafficCondition())
+  const actorClause = actorCondition({
+    actor: query.actor,
+    hasAutomatedFilter: hasAutomatedActorFilter(query),
+  })
+  if (actorClause) conditions.push(actorClause)
   conditions.push(liveEventCondition())
   if (query.source) {
     conditions.push(
-      await sourceCondition(db, siteId, range, query.source)
+      await sourceCondition(db, siteId, range, query.source, query.source_op ?? "is")
     )
   }
-  const propFilters = propFilterConditions(query)
-  const select = db
+  const propExists = propFilterExistsCondition(query)
+  if (propExists) conditions.push(propExists)
+
+  const rows = await db
     .select({
       id: event.id,
+      sessionId: event.sessionId,
       at: event.timestamp,
       utmSource: event.utmSource,
       referrerHost: event.referrerHost,
       country: event.country,
+      actorType: event.actorType,
+      actorProvider: event.actorProvider,
+      actorVerified: event.actorVerified,
       landingPath: analyticsSession.landingPath,
       sessionStartedAt: analyticsSession.startedAt,
       firstUtmSource: visitor.firstUtmSource,
@@ -152,17 +182,15 @@ async function loadSignups(
       visitor,
       and(eq(visitor.siteId, event.siteId), eq(visitor.anonymousId, event.visitorId))
     )
-  const scoped =
-    propFilters.length > 0
-      ? select
-          .innerJoin(eventProp, eq(eventProp.eventId, event.id))
-          .where(and(...conditions, ...propFilters))
-      : select.where(and(...conditions))
-  const rows = await scoped.orderBy(desc(event.timestamp)).limit(activityLimit)
+    .where(and(...conditions))
+    .orderBy(desc(event.timestamp))
+    .limit(activityLimit)
 
   return rows.map((row) => ({
     kind: "signup" as const,
     id: row.id,
+    sessionId: row.sessionId,
+    recordingId: null,
     at: row.at,
     firstSource: sourceFor(
       row.firstUtmSource || row.utmSource,
@@ -172,6 +200,9 @@ async function loadSignups(
     landing: row.landingPath || "/",
     country: row.country,
     firstSeenAt: row.firstSeenAt ?? row.sessionStartedAt ?? row.at,
+    actorType: row.actorType,
+    actorProvider: row.actorProvider,
+    actorVerified: row.actorVerified === 1,
   }))
 }
 
@@ -200,6 +231,35 @@ export async function loadActivity(
     .flat()
     .sort((a, b) => b.at - a.at)
     .slice(0, activityLimit)
+
+  const sessionIds = [
+    ...new Set(items.map((item) => item.sessionId).filter(Boolean)),
+  ]
+  if (sessionIds.length > 0) {
+    const recordings = await db
+      .select({
+        id: sessionRecording.id,
+        sessionId: sessionRecording.sessionId,
+      })
+      .from(sessionRecording)
+      .where(
+        and(
+          eq(sessionRecording.siteId, siteId),
+          inArray(sessionRecording.sessionId, sessionIds)
+        )
+      )
+      .orderBy(desc(sessionRecording.startedAt))
+    const bySession = new Map<string, string>()
+    for (const row of recordings) {
+      if (!bySession.has(row.sessionId)) {
+        bySession.set(row.sessionId, row.id)
+      }
+    }
+    for (const item of items) {
+      item.recordingId = bySession.get(item.sessionId) ?? null
+    }
+  }
+
   const hasMore = groups.some((group) => group.length === activityLimit)
   return {
     items,

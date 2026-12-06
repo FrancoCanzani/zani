@@ -14,8 +14,6 @@ import { safeInternalPath } from "@lib/safe-internal-path"
 
 const routeApi = getRouteApi("/sign-in")
 
-const DEV_SIGN_IN_EMAIL = "francocanzani@gmail.com"
-
 type Step = "email" | "otp"
 
 export function SignInPage() {
@@ -37,7 +35,7 @@ export function SignInPage() {
     event.preventDefault()
     setPending(true)
     const normalized = email.trim().toLowerCase()
-    if (normalized === DEV_SIGN_IN_EMAIL) {
+    if (import.meta.env.DEV) {
       const response = await fetch("/api/v1/auth/dev-sign-in", {
         method: "POST",
         credentials: "include",
@@ -48,7 +46,7 @@ export function SignInPage() {
         await finishSignIn()
         return
       }
-      if (response.status !== 404) {
+      if (response.status !== 403 && response.status !== 404) {
         setPending(false)
         toast.error("Could not sign in.")
         return
@@ -141,24 +139,6 @@ export function SignInPage() {
             />
           )}
         </div>
-
-        <p className="mt-10 text-center text-xs leading-relaxed text-muted-foreground">
-          By continuing, you agree to our{" "}
-          <a
-            href="#terms"
-            className="underline underline-offset-2 transition-colors hover:text-foreground"
-          >
-            Terms of Service
-          </a>{" "}
-          and{" "}
-          <a
-            href="#privacy"
-            className="underline underline-offset-2 transition-colors hover:text-foreground"
-          >
-            Privacy Policy
-          </a>
-          .
-        </p>
       </main>
     </div>
   )
@@ -193,7 +173,7 @@ function EmailStep({
       </label>
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending
-          ? email.trim().toLowerCase() === DEV_SIGN_IN_EMAIL
+          ? import.meta.env.DEV
             ? "Signing in…"
             : "Sending…"
           : "Continue"}

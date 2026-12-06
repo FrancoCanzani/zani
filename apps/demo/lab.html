@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QA lab — Kite</title>
+  </head>
+  <body data-page="lab">
+    <header class="header">
+      <div class="wrap nav">
+        <a class="brand" href="/" data-testid="brand-home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          Kite
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
+          <a href="/docs" data-nav data-testid="nav-docs">Docs</a>
+          <a class="btn btn-sm" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap section-tight">
+      <p class="eyebrow">Diagnostics</p>
+      <h1>QA lab</h1>
+      <p class="lede">Deterministic fixtures for verifying interaction tracking, errors, and edge cases locally.</p>
+
+      <div class="lab-grid">
+        <div class="lab-item">
+          <h3>Dead click</h3>
+          <p>Looks clickable, intentionally triggers no DOM change or navigation.</p>
+          <span class="dead-badge" data-testid="lab-dead-click">Export CSV</span>
+        </div>
+
+        <div class="lab-item">
+          <h3>Rage click</h3>
+          <p>Ignores the first four rapid clicks before responding.</p>
+          <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start" data-rage-trigger data-testid="lab-rage-click">Sync workspace</button>
+          <p class="mono" data-rage-status></p>
+        </div>
+
+        <div class="lab-item">
+          <h3>Error click</h3>
+          <p>Throws an uncaught JS error immediately after click.</p>
+          <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start" data-error-trigger data-testid="lab-error-click">Trigger JS error</button>
+        </div>
+
+        <div class="lab-item">
+          <h3>Failed API request (503)</h3>
+          <p>Calls <code>/lab/api-fail</code> and tracks the HTTP 503 response.</p>
+          <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start" data-trigger-api-fail data-testid="lab-api-fail">Send failing request</button>
+          <p class="mono" data-api-fail-status></p>
+        </div>
+
+        <div class="lab-item">
+          <h3>HTTP 404</h3>
+          <p>Navigates to a missing route served with status 404.</p>
+          <a class="btn btn-ghost btn-sm" style="align-self:flex-start" href="/does-not-exist" data-testid="lab-404">Open /does-not-exist</a>
+        </div>
+
+        <div class="lab-item">
+          <h3>Slow response (~2.2s)</h3>
+          <p>Delays document delivery via dev middleware.</p>
+          <a class="btn btn-ghost btn-sm" style="align-self:flex-start" href="/lab/slow" data-testid="lab-slow">Open /lab/slow</a>
+        </div>
+
+        <div class="lab-item">
+          <h3>Unavailable external request</h3>
+          <p>Fires a network request to an unreachable endpoint.</p>
+          <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start" data-external-unavailable data-testid="lab-external">Fetch unreachable host</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span>Kite</span>
+        <div class="footer-links">
+          <a href="/pricing">Pricing</a>
+          <a href="/docs">Docs</a>
+          <a href="/lab" data-testid="footer-lab">QA lab</a>
+          <a href="/signup">Start free</a>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -14,6 +14,7 @@ export const serverCollectBodySchema = z.object({
   type: z.enum(serverCollectTypes),
   name: z.string().trim().max(32).optional(),
   timestamp: z.number().int().positive().optional(),
+  status: z.number().int().min(100).max(599).optional(),
   actor: z
     .object({
       type: z.enum(actorTypes).optional(),

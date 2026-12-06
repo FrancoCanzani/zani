@@ -36,6 +36,9 @@ export const actorFilterValues = [
 
 export const filterKeys = [
   "actor",
+  "actor_provider",
+  "actor_purpose",
+  "http_status",
   "source",
   "path",
   "referrer",
@@ -79,6 +82,9 @@ export type Grain = "minute" | "hour" | "day" | "week"
 export type OperatorFilterKey = Exclude<FilterKey, "actor">
 
 const filterOperatorFields = {
+  actor_provider_op: z.enum(filterOperators).optional(),
+  actor_purpose_op: z.enum(filterOperators).optional(),
+  http_status_op: z.enum(filterOperators).optional(),
   source_op: z.enum(filterOperators).optional(),
   path_op: z.enum(filterOperators).optional(),
   referrer_op: z.enum(filterOperators).optional(),
@@ -126,10 +132,6 @@ export const siteSearchSchema = z.object({
     .transform(parseCompareMode),
   compareFrom: z.string().optional(),
   compareTo: z.string().optional(),
-  bots: z
-    .union([z.literal("true"), z.literal("false"), z.boolean()])
-    .optional()
-    .transform((value) => value === true || value === "true"),
   live: z
     .union([z.literal("true"), z.literal("false"), z.boolean()])
     .optional()
@@ -138,6 +140,9 @@ export const siteSearchSchema = z.object({
   goal_op: z.enum(["is", "is_not"]).optional(),
   funnel: z.string().optional(),
   actor: z.enum(actorFilterValues).optional(),
+  actor_provider: z.string().optional(),
+  actor_purpose: z.string().optional(),
+  http_status: z.string().optional(),
   source: z.string().optional(),
   path: z.string().optional(),
   referrer: z.string().optional(),
@@ -168,7 +173,6 @@ export const siteSearchDefaults = {
   touch: "first",
   tz: "UTC",
   compare: "off",
-  bots: false,
   live: false,
 } satisfies Partial<SiteSearch>
 
@@ -178,7 +182,6 @@ export type StatsSearch = Pick<
   | "from"
   | "to"
   | "tz"
-  | "bots"
   | "goal"
   | "goal_op"
   | FilterKey
@@ -186,8 +189,8 @@ export type StatsSearch = Pick<
 >
 
 export function statsSearch(search: SiteSearch): StatsSearch {
-  const { range, from, to, tz, bots } = search
-  return { range, from, to, tz, bots, ...filtersFromSearch(search) }
+  const { range, from, to, tz } = search
+  return { range, from, to, tz, ...filtersFromSearch(search) }
 }
 
 export const hourMs = 60 * 60 * 1000
@@ -442,7 +445,9 @@ export function dependentFilters(key: FilterKey): Partial<SiteSearch> {
     case "prop":
       return { prop_value: undefined, prop_value_op: undefined }
     case "actor":
-      return { bots: undefined }
+    case "actor_provider":
+    case "actor_purpose":
+    case "http_status":
     case "source":
     case "path":
     case "referrer_path":
@@ -491,11 +496,12 @@ export function activeFilterChips(search: SiteSearch) {
     })
   }
   for (const key of filterKeys) {
+    if (key === "actor") continue
     if (search[key] === undefined) continue
     chips.push({
       key,
-      value: search[key] as string,
-      operator: key === "actor" ? "is" : operatorFromSearch(search, key),
+      value: search[key],
+      operator: operatorFromSearch(search, key),
     })
   }
   return chips
@@ -503,6 +509,9 @@ export function activeFilterChips(search: SiteSearch) {
 
 export const filterLabels: Record<FilterKey | "goal", string> = {
   actor: "Actor",
+  actor_provider: "Provider",
+  actor_purpose: "Purpose",
+  http_status: "Status",
   source: "Channel",
   path: "Page",
   referrer: "Referrer",
@@ -686,7 +695,6 @@ export function comparisonRangeFromSearch(
         from: search.compareFrom,
         to: search.compareTo,
         tz: timeZone,
-        bots: false,
       })
     }
     default: {

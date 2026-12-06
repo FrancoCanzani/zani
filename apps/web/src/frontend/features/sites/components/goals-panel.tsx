@@ -20,7 +20,6 @@ export function GoalsPanel({
   siteId,
   range,
   filters,
-  includeBots,
   activeGoalId,
   onSelect,
 }: {
@@ -28,7 +27,6 @@ export function GoalsPanel({
   siteId: string
   range: StatsRange
   filters: StatsFilters
-  includeBots: boolean
   activeGoalId?: string
   onSelect: (goalId: string) => void
 }) {
@@ -39,8 +37,7 @@ export function GoalsPanel({
       siteId,
       undefined,
       range,
-      filtersWithoutGoal,
-      includeBots
+      filtersWithoutGoal
     )
   )
   const goals = data.goals ?? []
@@ -52,7 +49,7 @@ export function GoalsPanel({
 
   return (
     <section
-      className={`flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4 ${rows.length === 0 ? "md:col-span-2" : ""}`}
+      className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-medium tracking-tight">Goals</h2>

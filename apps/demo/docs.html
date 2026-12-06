@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Docs — Kite</title>
+  </head>
+  <body data-page="docs">
+    <header class="header">
+      <div class="wrap nav">
+        <a class="brand" href="/" data-testid="brand-home">
+          <span class="brand-dot" aria-hidden="true"></span>
+          Kite
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/pricing" data-nav data-testid="nav-pricing">Pricing</a>
+          <a href="/docs" data-nav data-testid="nav-docs">Docs</a>
+          <a class="btn btn-sm" href="/signup" data-testid="nav-signup" data-track="cta_clicked" data-track-source="header">Start free</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap docs-layout">
+      <aside class="docs-aside" aria-label="On this page">
+        <span class="eyebrow" style="margin-bottom:0.4rem">Guide</span>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#briefs">Agent briefs</a>
+        <a href="#api">API</a>
+        <a href="#resources">Resources</a>
+      </aside>
+
+      <div>
+        <p class="eyebrow">Documentation</p>
+        <h1>Getting started with Kite</h1>
+        <p class="lede">Everything you need to structure a quarterly roadmap and connect your tools.</p>
+
+        <form class="search-row" data-docs-search data-testid="docs-search-form">
+          <input name="q" type="text" placeholder="Search documentation…" data-testid="docs-search-input" />
+          <button class="btn btn-ghost" type="submit" data-testid="docs-search-submit">Search</button>
+        </form>
+        <p class="muted" style="font-size:13px; min-height:1.25rem; margin-top:0.5rem" data-docs-search-status></p>
+
+        <section class="doc-section" id="quickstart" data-doc-section>
+          <h2>Quickstart</h2>
+          <p class="muted">Create a workspace, define three quarterly outcomes, and invite your team. Each initiative owns one metric, one owner, and one brief.</p>
+          <pre><code>npx @kite/cli init --quarter Q4
+npx @kite/cli push roadmap.md</code></pre>
+        </section>
+
+        <section class="doc-section" id="briefs" data-doc-section>
+          <h2>Agent briefs</h2>
+          <p class="muted">Every roadmap item can be exported as structured context so browser and coding agents operate within explicit boundaries.</p>
+          <pre><code>GET /v1/initiatives/activation/brief.json
+Accept: application/json</code></pre>
+        </section>
+
+        <section class="doc-section" id="api" data-doc-section>
+          <h2>API</h2>
+          <p class="muted">Authenticate with a scoped workspace token to read milestones, post weekly check-ins, or sync ship events from CI.</p>
+          <pre><code>curl https://api.kite.example/v1/roadmaps \
+  -H "Authorization: Bearer $KITE_TOKEN"</code></pre>
+        </section>
+
+        <section class="doc-section" id="resources" data-doc-section>
+          <h2>Resources</h2>
+          <p class="muted">Download the one-page product summary or inspect the open schema specification.</p>
+          <div class="actions">
+            <a class="btn btn-ghost btn-sm" href="/assets/kite-overview.txt" download data-download data-testid="docs-download">Download overview (.txt)</a>
+            <a class="btn btn-ghost btn-sm" href="https://example.com" rel="noopener" target="_blank" data-testid="outbound-link">Open spec ↗</a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span>Kite</span>
+        <div class="footer-links">
+          <a href="/pricing">Pricing</a>
+          <a href="/docs">Docs</a>
+          <a href="/lab" data-testid="footer-lab">QA lab</a>
+          <a href="/signup">Start free</a>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

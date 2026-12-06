@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { NotFoundScreen } from "@components/not-found-screen"
-import { pendingScreen } from "@components/pending-screen"
+import { WorkspaceSettingsSkeleton } from "@components/route-skeletons"
 
 import {
   workspaceInvitesQueryOptions,
@@ -12,7 +12,7 @@ import { WorkspaceSettingsPage } from "@features/workspaces/components/workspace
 import { canInvite, parseWorkspaceRole } from "@features/workspaces/lib/role"
 
 export const Route = createFileRoute("/_authed/$slug/settings")({
-  pendingComponent: pendingScreen("Loading…"),
+  pendingComponent: WorkspaceSettingsSkeleton,
   notFoundComponent: NotFoundScreen,
   loader: async ({ context, params }) => {
     const workspaceData = await context.queryClient.query({
@@ -20,18 +20,20 @@ export const Route = createFileRoute("/_authed/$slug/settings")({
       staleTime: "static",
     })
     const role = parseWorkspaceRole(workspaceData.workspace.role)
-    await Promise.all([
-      context.queryClient.query({
+    void context.queryClient
+      .query({
         ...workspaceMembersQueryOptions(params.slug),
         staleTime: "static",
-      }),
-      role && canInvite(role)
-        ? context.queryClient.query({
-            ...workspaceInvitesQueryOptions(params.slug),
-            staleTime: "static",
-          })
-        : Promise.resolve(null),
-    ])
+      })
+      .catch(() => undefined)
+    if (role && canInvite(role)) {
+      void context.queryClient
+        .query({
+          ...workspaceInvitesQueryOptions(params.slug),
+          staleTime: "static",
+        })
+        .catch(() => undefined)
+    }
   },
   component: WorkspaceSettingsPage,
 })

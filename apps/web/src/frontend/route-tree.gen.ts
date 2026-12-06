@@ -25,8 +25,6 @@ import { Route as AuthedSlugSiteIdDashboardRouteImport } from './routes/_authed/
 import { Route as AuthedSlugSiteIdSettingsRouteImport } from './routes/_authed/$slug/$siteId.settings'
 import { Route as AuthedSlugSiteIdDashboardIndexRouteImport } from './routes/_authed/$slug/$siteId._dashboard.index'
 import { Route as AuthedSlugSiteIdDashboardActivityRouteImport } from './routes/_authed/$slug/$siteId._dashboard.activity'
-import { Route as AuthedSlugSiteIdDashboardActorsRouteImport } from './routes/_authed/$slug/$siteId._dashboard.actors'
-import { Route as AuthedSlugSiteIdDashboardHeatmapsRouteImport } from './routes/_authed/$slug/$siteId._dashboard.heatmaps'
 import { Route as AuthedSlugSiteIdDashboardReplayRouteImport } from './routes/_authed/$slug/$siteId._dashboard.replay'
 
 const IndexRoute = IndexRouteImport.update({
@@ -111,18 +109,6 @@ const AuthedSlugSiteIdDashboardActivityRoute =
     path: '/activity',
     getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
   } as any)
-const AuthedSlugSiteIdDashboardActorsRoute =
-  AuthedSlugSiteIdDashboardActorsRouteImport.update({
-    id: '/actors',
-    path: '/actors',
-    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
-  } as any)
-const AuthedSlugSiteIdDashboardHeatmapsRoute =
-  AuthedSlugSiteIdDashboardHeatmapsRouteImport.update({
-    id: '/heatmaps',
-    path: '/heatmaps',
-    getParentRoute: () => AuthedSlugSiteIdDashboardRoute,
-  } as any)
 const AuthedSlugSiteIdDashboardReplayRoute =
   AuthedSlugSiteIdDashboardReplayRouteImport.update({
     id: '/replay',
@@ -144,8 +130,6 @@ export interface FileRoutesByFullPath {
   '/$slug/': typeof AuthedSlugIndexRoute
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
-  '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
-  '/$slug/$siteId/heatmaps': typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   '/$slug/$siteId/replay': typeof AuthedSlugSiteIdDashboardReplayRoute
   '/$slug/$siteId/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
@@ -162,8 +146,6 @@ export interface FileRoutesByTo {
   '/$slug': typeof AuthedSlugIndexRoute
   '/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/$slug/$siteId/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
-  '/$slug/$siteId/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
-  '/$slug/$siteId/heatmaps': typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   '/$slug/$siteId/replay': typeof AuthedSlugSiteIdDashboardReplayRoute
 }
 export interface FileRoutesById {
@@ -183,8 +165,6 @@ export interface FileRoutesById {
   '/_authed/$slug/$siteId/_dashboard': typeof AuthedSlugSiteIdDashboardRouteWithChildren
   '/_authed/$slug/$siteId/settings': typeof AuthedSlugSiteIdSettingsRoute
   '/_authed/$slug/$siteId/_dashboard/activity': typeof AuthedSlugSiteIdDashboardActivityRoute
-  '/_authed/$slug/$siteId/_dashboard/actors': typeof AuthedSlugSiteIdDashboardActorsRoute
-  '/_authed/$slug/$siteId/_dashboard/heatmaps': typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   '/_authed/$slug/$siteId/_dashboard/replay': typeof AuthedSlugSiteIdDashboardReplayRoute
   '/_authed/$slug/$siteId/_dashboard/': typeof AuthedSlugSiteIdDashboardIndexRoute
 }
@@ -204,8 +184,6 @@ export interface FileRouteTypes {
     | '/$slug/'
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
-    | '/$slug/$siteId/actors'
-    | '/$slug/$siteId/heatmaps'
     | '/$slug/$siteId/replay'
     | '/$slug/$siteId/'
   fileRoutesByTo: FileRoutesByTo
@@ -222,8 +200,6 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/$slug/$siteId/settings'
     | '/$slug/$siteId/activity'
-    | '/$slug/$siteId/actors'
-    | '/$slug/$siteId/heatmaps'
     | '/$slug/$siteId/replay'
   id:
     | '__root__'
@@ -242,8 +218,6 @@ export interface FileRouteTypes {
     | '/_authed/$slug/$siteId/_dashboard'
     | '/_authed/$slug/$siteId/settings'
     | '/_authed/$slug/$siteId/_dashboard/activity'
-    | '/_authed/$slug/$siteId/_dashboard/actors'
-    | '/_authed/$slug/$siteId/_dashboard/heatmaps'
     | '/_authed/$slug/$siteId/_dashboard/replay'
     | '/_authed/$slug/$siteId/_dashboard/'
   fileRoutesById: FileRoutesById
@@ -368,20 +342,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSlugSiteIdDashboardActivityRouteImport
       parentRoute: typeof AuthedSlugSiteIdDashboardRoute
     }
-    '/_authed/$slug/$siteId/_dashboard/actors': {
-      id: '/_authed/$slug/$siteId/_dashboard/actors'
-      path: '/actors'
-      fullPath: '/$slug/$siteId/actors'
-      preLoaderRoute: typeof AuthedSlugSiteIdDashboardActorsRouteImport
-      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
-    }
-    '/_authed/$slug/$siteId/_dashboard/heatmaps': {
-      id: '/_authed/$slug/$siteId/_dashboard/heatmaps'
-      path: '/heatmaps'
-      fullPath: '/$slug/$siteId/heatmaps'
-      preLoaderRoute: typeof AuthedSlugSiteIdDashboardHeatmapsRouteImport
-      parentRoute: typeof AuthedSlugSiteIdDashboardRoute
-    }
     '/_authed/$slug/$siteId/_dashboard/replay': {
       id: '/_authed/$slug/$siteId/_dashboard/replay'
       path: '/replay'
@@ -394,8 +354,6 @@ declare module '@tanstack/react-router' {
 
 interface AuthedSlugSiteIdDashboardRouteChildren {
   AuthedSlugSiteIdDashboardActivityRoute: typeof AuthedSlugSiteIdDashboardActivityRoute
-  AuthedSlugSiteIdDashboardActorsRoute: typeof AuthedSlugSiteIdDashboardActorsRoute
-  AuthedSlugSiteIdDashboardHeatmapsRoute: typeof AuthedSlugSiteIdDashboardHeatmapsRoute
   AuthedSlugSiteIdDashboardReplayRoute: typeof AuthedSlugSiteIdDashboardReplayRoute
   AuthedSlugSiteIdDashboardIndexRoute: typeof AuthedSlugSiteIdDashboardIndexRoute
 }
@@ -404,9 +362,6 @@ const AuthedSlugSiteIdDashboardRouteChildren: AuthedSlugSiteIdDashboardRouteChil
   {
     AuthedSlugSiteIdDashboardActivityRoute:
       AuthedSlugSiteIdDashboardActivityRoute,
-    AuthedSlugSiteIdDashboardActorsRoute: AuthedSlugSiteIdDashboardActorsRoute,
-    AuthedSlugSiteIdDashboardHeatmapsRoute:
-      AuthedSlugSiteIdDashboardHeatmapsRoute,
     AuthedSlugSiteIdDashboardReplayRoute: AuthedSlugSiteIdDashboardReplayRoute,
     AuthedSlugSiteIdDashboardIndexRoute: AuthedSlugSiteIdDashboardIndexRoute,
   }

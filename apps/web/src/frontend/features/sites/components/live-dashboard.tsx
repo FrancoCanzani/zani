@@ -1,11 +1,12 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
-import { startTransition, useEffect, useState } from "react"
+import { Suspense, startTransition, useEffect, useState } from "react"
 
 import { siteOnlineQueryOptions, siteStatsQueryOptions } from "../api"
 import { ActivityFeed } from "./activity-feed"
 import { BreakdownPanel } from "./breakdown-panel"
 import { DashboardChart } from "./dashboard-chart"
 import { GoalsPanel } from "./goals-panel"
+import { GoalsPanelSkeleton } from "./skeletons"
 import { breakdownPanels } from "../lib/panels"
 import { goalNarrowsToConversions, liveRange, liveTickMs } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
@@ -77,7 +78,6 @@ export function LiveDashboard() {
     siteId,
     search,
     filters,
-    includeBots,
     timeZone,
     patchSearch,
     toggleFilter,
@@ -92,14 +92,7 @@ export function LiveDashboard() {
 
   const range = { ...liveRange(now), tz: search.tz }
   const totals = useSuspenseQuery(
-    siteStatsQueryOptions(
-      slug,
-      siteId,
-      undefined,
-      range,
-      filters,
-      includeBots
-    )
+    siteStatsQueryOptions(slug, siteId, undefined, range, filters)
   )
   const online = useQuery(siteOnlineQueryOptions(slug, siteId))
 
@@ -127,7 +120,7 @@ export function LiveDashboard() {
         timeZone={timeZone}
       />
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 pb-24 md:grid-cols-2">
         {livePanels.map((panel) => (
           <BreakdownPanel
             key={panel.id}
@@ -136,7 +129,6 @@ export function LiveDashboard() {
             siteId={siteId}
             range={range}
             filters={filters}
-            includeBots={includeBots}
             search={search}
             onSelect={toggleFilter}
           />
@@ -146,29 +138,29 @@ export function LiveDashboard() {
           siteId={siteId}
           range={range}
           filters={filters}
-          includeBots={includeBots}
           live
           framed
           now={now}
           onSelect={toggleFilter}
         />
-        <GoalsPanel
-          slug={slug}
-          siteId={siteId}
-          range={range}
-          filters={filters}
-          includeBots={includeBots}
-          activeGoalId={
-            goalNarrowsToConversions(search) ? search.goal : undefined
-          }
-          onSelect={(goalId) =>
-            patchSearch(
-              search.goal === goalId && search.goal_op !== "is_not"
-                ? { goal: undefined, goal_op: undefined }
-                : { goal: goalId, goal_op: undefined }
-            )
-          }
-        />
+        <Suspense fallback={<GoalsPanelSkeleton />}>
+          <GoalsPanel
+            slug={slug}
+            siteId={siteId}
+            range={range}
+            filters={filters}
+            activeGoalId={
+              goalNarrowsToConversions(search) ? search.goal : undefined
+            }
+            onSelect={(goalId) =>
+              patchSearch(
+                search.goal === goalId && search.goal_op !== "is_not"
+                  ? { goal: undefined, goal_op: undefined }
+                  : { goal: goalId, goal_op: undefined }
+              )
+            }
+          />
+        </Suspense>
       </div>
     </>
   )

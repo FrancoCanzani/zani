@@ -1,6 +1,5 @@
 import {
   infiniteQueryOptions,
-  keepPreviousData,
   queryOptions,
   type QueryClient,
 } from "@tanstack/react-query"
@@ -9,10 +8,12 @@ import { api, requireJson } from "@lib/api"
 
 import { defaultPanelBreakdowns, type Breakdown } from "./lib/panels"
 import {
+  comparisonRangeFromSearch,
   filtersFromSearch,
   liveTickMs,
   rangeFromSearch,
   type Grain,
+  type SiteSearch,
   type StatsFilters,
   type StatsSearch,
 } from "./lib/search"
@@ -41,6 +42,10 @@ export type StatsPoint = {
   views: number
   visitors: number
   sessions: number
+  verified?: number
+  aiFetches?: number
+  aiReferrals?: number
+  humanVisitors?: number
   bounceRate?: number
   durationMs?: number
 }
@@ -82,120 +87,6 @@ export type StatsRange = {
   tz?: string
 }
 
-export type ActorsAnalytics = {
-  site: {
-    id: string
-    name: string
-    domain: string
-    revokedAt: number | null
-  }
-  range: {
-    start: number
-    end: number
-    grain: Grain
-  }
-  overview: Array<{
-    actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
-    events: number
-    pageviews: number
-    visitors: number | null
-    journeys: number
-    share: number
-    previous: {
-      events: number
-      pageviews: number
-      visitors: number | null
-      journeys: number
-    }
-  }>
-  providers: Array<{
-    provider: string
-    events: number
-    pageviews: number
-    journeys: number
-    visitors: number | null
-    share: number
-    actorTypes: Array<"human" | "agent" | "crawler" | "bot" | "unknown">
-    previous: {
-      events: number
-      pageviews: number
-      journeys: number
-    }
-  }>
-  pages: Array<{
-    path: string
-    humanPageviews: number
-    agentPageviews: number
-    crawlerPageviews: number
-    botPageviews: number
-    unknownPageviews: number
-    journeys: number
-    providers: Array<{ provider: string; pageviews: number }>
-  }>
-  journeys: {
-    landings: Array<{
-      path: string
-      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
-      journeys: number
-    }>
-    exits: Array<{
-      path: string
-      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
-      journeys: number
-    }>
-    paths: Array<{
-      entryPath: string
-      exitPath: string
-      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
-      sessionKind: string
-      journeys: number
-    }>
-    summaries: Array<{
-      actorType: "human" | "agent" | "crawler" | "bot" | "unknown"
-      sessionKind: string
-      journeys: number
-      pagesPerJourney: number | null
-      averageDurationMs: number | null
-      completed: number | null
-      abandoned: number | null
-    }>
-  }
-  comparison: {
-    human: {
-      pageviews: number
-      journeys: number
-      pagesPerJourney: number | null
-      averageDurationMs: number | null
-      customEvents: number
-      conversions: number | null
-      revenueAttributed: null
-    }
-    agent: {
-      pageviews: number
-      journeys: number
-      pagesPerJourney: number | null
-      averageDurationMs: number | null
-      customEvents: number
-      conversions: number | null
-      revenueAttributed: null
-    }
-    crawler: {
-      pageviews: number
-      journeys: number
-      pagesPerJourney: number | null
-      averageDurationMs: number | null
-      customEvents: number
-      conversions: number | null
-      revenueAttributed: null
-    }
-  }
-  totals: {
-    events: number
-    pageviews: number
-  }
-  conversions: ConversionsAnalytics
-}
-
 export type ConversionDefinition = {
   id: string
   kind: "event" | "page"
@@ -205,54 +96,9 @@ export type ConversionDefinition = {
   createdAt: number
 }
 
-export type ConversionsAnalytics = {
-  configured: boolean
-  definitions: ConversionDefinition[]
-  overview: {
-    conversions: number
-    previousConversions: number
-    eligibleJourneys: number
-    previousEligibleJourneys: number
-    conversionRate: number | null
-    previousConversionRate: number | null
-  } | null
-  byActor: Array<{
-    actorType: string
-    conversions: number
-    eligibleJourneys: number | null
-    conversionRate: number | null
-  }>
-  byProvider: Array<{
-    provider: string
-    conversions: number
-    share: number
-  }>
-  byLanding: Array<{
-    path: string
-    conversions: number
-    actorType: string
-  }>
-  journeys: Array<{
-    journeyId: string
-    sessionKind: string
-    actorType: string
-    actorProvider: string
-    landingPath: string
-    eventName: string
-    confidence: string
-    conversions: number
-  }>
-  trends: Array<{
-    bucket: number
-    conversions: number
-  }>
-  revenueAttributed: null
-}
-
 type StatsQuery = {
   range: StatsRange
   filters: StatsFilters
-  includeBots: boolean
 }
 
 const statsStaleMs = 30_000
@@ -261,7 +107,6 @@ export type SiteSummary = {
   siteId: string
   visitors: number
   previousVisitors: number
-  mrr: { currency: string; value: number; previous: number } | null
 }
 
 export function sitesSummaryQueryOptions(slug: string) {
@@ -307,8 +152,7 @@ export function siteStatsQueryOptions(
   siteId: string,
   breakdown: Breakdown | undefined,
   range: StatsRange,
-  filters: StatsFilters = {},
-  includeBots = false
+  filters: StatsFilters = {}
 ) {
   return queryOptions({
     queryKey: [
@@ -318,7 +162,6 @@ export function siteStatsQueryOptions(
       breakdown ?? "total",
       range,
       filters,
-      includeBots,
     ] as const,
     queryFn: async () =>
       requireJson<SiteStats>(
@@ -328,39 +171,11 @@ export function siteStatsQueryOptions(
             ...rangeQuery(range, filters),
             grain: range.grain,
             ...(breakdown ? { breakdown } : {}),
-            ...(includeBots && !filters.actor ? { bots: "1" as const } : {}),
           },
         }),
         "views"
       ),
     staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
-  })
-}
-
-export function actorsAnalyticsQueryOptions(
-  slug: string,
-  siteId: string,
-  range: StatsRange,
-  filters: StatsFilters = {}
-) {
-  return queryOptions({
-    queryKey: ["site-actors", slug, siteId, range, filters] as const,
-    queryFn: async () =>
-      requireJson<ActorsAnalytics>(
-        await api.workspaces[":slug"].sites[":siteId"].actors.$get({
-          param: { slug, siteId },
-          query: {
-            start: range.start,
-            end: range.end,
-            grain: range.grain,
-            ...(range.tz ? { tz: range.tz } : {}),
-          },
-        }),
-        "overview"
-      ),
-    staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -460,8 +275,7 @@ export function funnelStatsQueryOptions(
   siteId: string,
   funnelId: string,
   range: StatsRange,
-  filters: StatsFilters = {},
-  includeBots = false
+  filters: StatsFilters = {}
 ) {
   return queryOptions({
     queryKey: [
@@ -471,17 +285,13 @@ export function funnelStatsQueryOptions(
       funnelId,
       range,
       filters,
-      includeBots,
     ] as const,
     queryFn: async () => {
       const response = await api.workspaces[":slug"].sites[":siteId"].funnels[
         ":funnelId"
       ].stats.$get({
         param: { slug, siteId, funnelId },
-        query: {
-          ...rangeQuery(range, filters),
-          ...(includeBots && !filters.actor ? { bots: "1" as const } : {}),
-        },
+        query: rangeQuery(range, filters),
       })
       if (response.status === 404) {
         throw new Error("Funnel not found.")
@@ -489,7 +299,6 @@ export function funnelStatsQueryOptions(
       return requireJson<FunnelReport>(response, "steps")
     },
     staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -788,15 +597,9 @@ export async function simulateSiteViews(slug: string, siteId: string) {
 
 export function statsQueryFromSearch(search: StatsSearch): StatsQuery {
   const range = rangeFromSearch(search)
-  const actor = search.actor
-  const includeBots =
-    Boolean(search.bots) ||
-    actor === "all" ||
-    (actor !== undefined && actor !== "human")
   return {
     range: { ...range, tz: search.tz },
     filters: filtersFromSearch(search),
-    includeBots,
   }
 }
 
@@ -823,48 +626,39 @@ export function changePercent(
   return Math.round(((current - previous) / previous) * 100)
 }
 
-export async function preloadSiteStats(
+export type PreloadStatsSearch = StatsSearch &
+  Pick<SiteSearch, "compare" | "compareFrom" | "compareTo">
+
+export function prefetchSiteStats(
   queryClient: QueryClient,
   slug: string,
   siteId: string,
-  search: StatsSearch
+  search: PreloadStatsSearch,
+  options?: { includeBreakdowns?: boolean }
 ) {
-  const { range, filters, includeBots } = statsQueryFromSearch(search)
-  const previous = previousStatsRange(range)
-  await Promise.all([
-    queryClient.query(
-      siteStatsQueryOptions(
-        slug,
-        siteId,
-        undefined,
-        range,
-        filters,
-        includeBots
-      )
-    ),
-    queryClient.query(
-      siteStatsQueryOptions(
-        slug,
-        siteId,
-        undefined,
-        previous,
-        filters,
-        includeBots
-      )
-    ),
-    ...defaultPanelBreakdowns.map((breakdown) =>
-      queryClient.query(
-        siteStatsQueryOptions(
-          slug,
-          siteId,
-          breakdown,
-          range,
-          filters,
-          includeBots
-        )
-      )
-    ),
-  ])
+  const { range, filters } = statsQueryFromSearch(search)
+  const comparison = comparisonRangeFromSearch(search as SiteSearch, range)
+  const previous = {
+    ...(comparison ?? previousStatsRange(range)),
+    tz: range.tz,
+  }
+  const swallow = () => undefined
+
+  void queryClient
+    .query(siteStatsQueryOptions(slug, siteId, undefined, range, filters))
+    .catch(swallow)
+
+  void queryClient
+    .query(siteStatsQueryOptions(slug, siteId, undefined, previous, filters))
+    .catch(swallow)
+
+  if (!options?.includeBreakdowns) return
+
+  for (const breakdown of defaultPanelBreakdowns) {
+    void queryClient
+      .query(siteStatsQueryOptions(slug, siteId, breakdown, range, filters))
+      .catch(swallow)
+  }
 }
 
 export function siteOnlineQueryOptions(slug: string, siteId: string) {
@@ -890,6 +684,8 @@ export type ActivityItem =
   | {
       kind: "pageview" | "event"
       id: string
+      sessionId: string
+      recordingId: string | null
       at: number
       name: string
       path: string
@@ -899,16 +695,24 @@ export type ActivityItem =
       city: string
       browser: string
       device: string
+      actorType: string
+      actorProvider: string
+      actorVerified: boolean
     }
   | {
       kind: "signup"
       id: string
+      sessionId: string
+      recordingId: string | null
       at: number
       firstSource: string
       lastSource: string
       landing: string
       country: string
       firstSeenAt: number
+      actorType: string
+      actorProvider: string
+      actorVerified: boolean
     }
 
 type ActivityPage = { items: ActivityItem[]; nextBefore: number | null }
@@ -918,19 +722,10 @@ export function activityQueryOptions(
   siteId: string,
   type: ActivityType,
   range: StatsRange,
-  filters: StatsFilters,
-  includeBots: boolean
+  filters: StatsFilters
 ) {
   return infiniteQueryOptions({
-    queryKey: [
-      "activity",
-      slug,
-      siteId,
-      type,
-      range,
-      filters,
-      includeBots,
-    ] as const,
+    queryKey: ["activity", slug, siteId, type, range, filters] as const,
     queryFn: async ({ pageParam }) =>
       (
         await requireJson<{ activity: ActivityPage }>(
@@ -939,9 +734,6 @@ export function activityQueryOptions(
             query: {
               ...rangeQuery(range, filters),
               type,
-              ...(includeBots && !filters.actor
-                ? { bots: "1" as const }
-                : {}),
               ...(pageParam === null ? {} : { before: String(pageParam) }),
             },
           }),
@@ -950,6 +742,63 @@ export function activityQueryOptions(
       ).activity,
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextBefore,
+    staleTime: statsStaleMs,
+  })
+}
+
+export type SessionDetail = {
+  session: {
+    id: string
+    visitorId: string
+    startedAt: number
+    endedAt: number
+    durationMs: number
+    entryPath: string
+    exitPath: string
+    actorType: string
+    actorProvider: string
+    actorVerified: boolean
+    country: string
+    city: string
+    browser: string
+    device: string
+    os: string
+    source: string
+    recordingId: string | null
+  }
+  visitor: {
+    userId: string | null
+    email: string | null
+    firstPath: string | null
+    firstSource: string
+    firstSeenAt: number
+  } | null
+  events: Array<{
+    id: string
+    at: number
+    name: string
+    path: string
+    source: string
+  }>
+}
+
+export function sessionDetailQueryOptions(
+  slug: string,
+  siteId: string,
+  sessionId: string
+) {
+  return queryOptions({
+    queryKey: ["session-detail", slug, siteId, sessionId] as const,
+    queryFn: async () =>
+      requireJson<SessionDetail>(
+        await api.workspaces[":slug"].sites[":siteId"].sessions[
+          ":sessionId"
+        ].$get({
+          param: { slug, siteId, sessionId },
+        }),
+        "session"
+      ),
+    enabled: Boolean(sessionId),
     staleTime: statsStaleMs,
   })
 }
@@ -984,7 +833,8 @@ export function recordingsQueryOptions(
   filters?: {
     sessionId?: string
     journeyId?: string
-    actorType?: "human" | "agent" | "crawler"
+    path?: string
+    actorType?: "human" | "agent" | "crawler" | "bot" | "unknown"
   }
 ) {
   return infiniteQueryOptions({
@@ -996,6 +846,7 @@ export function recordingsQueryOptions(
           query: {
             ...(filters?.sessionId ? { sessionId: filters.sessionId } : {}),
             ...(filters?.journeyId ? { journeyId: filters.journeyId } : {}),
+            ...(filters?.path ? { path: filters.path } : {}),
             ...(filters?.actorType ? { actorType: filters.actorType } : {}),
             ...(pageParam ? { cursor: pageParam } : {}),
             limit: "20",
@@ -1066,6 +917,19 @@ export async function fetchRecordingEvents(
   return events
 }
 
+export function recordingEventsQueryOptions(
+  slug: string,
+  siteId: string,
+  recordingId: string,
+  completed = false
+) {
+  return queryOptions({
+    queryKey: ["recording-events", slug, siteId, recordingId] as const,
+    queryFn: () => fetchRecordingEvents(slug, siteId, recordingId),
+    staleTime: completed ? Infinity : statsStaleMs,
+  })
+}
+
 export async function deleteRecording(
   slug: string,
   siteId: string,
@@ -1078,228 +942,4 @@ export async function deleteRecording(
   })
   if (!response.ok) throw new Error("Could not delete recording.")
   return requireJson<{ ok: true }>(response, "ok")
-}
-
-export type HeatmapPageRow = {
-  path: string
-  clicks: number
-  scrollEvents: number
-  sessions: number
-  lastAt: number
-}
-
-export type ClickKind = "all" | "dead" | "rage" | "error" | "first" | "last"
-
-export type HeatmapPageSize = {
-  docWidth: number | null
-  docHeight: number | null
-  viewportWidth: number | null
-  viewportHeight: number | null
-}
-
-export type ClickHeatmap = {
-  path: string
-  clicks: number
-  sessions: number
-  plotted: number
-  plottedSessions: number
-  excluded: number
-  truncated: boolean
-  counts: Record<ClickKind, number>
-  grid: {
-    width: number
-    height: number
-    cells: Array<{
-      x: number
-      y: number
-      count: number
-      weight: number
-      dead?: number
-      rage?: number
-      error?: number
-      first?: number
-      last?: number
-    }>
-  }
-  page: HeatmapPageSize
-  elements: Array<{
-    tag: string
-    id?: string
-    cls?: string
-    label?: string
-    count: number
-    sessions: number
-    sources: Record<string, number>
-    x?: number
-    y?: number
-    dead?: number
-    rage?: number
-    error?: number
-    first?: number
-    last?: number
-  }>
-  byActor: Array<{
-    actorType: string
-    clicks: number
-    plotted: number
-    sessions: number
-  }>
-  byProvider: Array<{
-    provider: string
-    clicks: number
-    plotted: number
-    sessions: number
-  }>
-}
-
-export type ScrollHeatmap = {
-  path: string
-  sessions: number
-  events: number
-  truncated: boolean
-  averageDepth: number | null
-  medianDepth: number | null
-  fold: number | null
-  page: HeatmapPageSize
-  milestones: Array<{ depth: number; sessions: number; rate: number }>
-  distribution: Array<{ depth: number; sessions: number; rate: number }>
-  byActor: Array<{
-    actorType: string
-    sessions: number
-    averageDepth: number | null
-    medianDepth: number | null
-    milestones: Array<{ depth: number; sessions: number; rate: number }>
-  }>
-}
-
-export type AttentionHeatmap = {
-  path: string
-  sessions: number
-  events: number
-  truncated: boolean
-  averageSessionMs: number | null
-  bands: Array<{ depth: number; averageMs: number; share: number }>
-  page: HeatmapPageSize
-}
-
-export type HeatmapActorType =
-  | "human"
-  | "agent"
-  | "bot"
-  | "crawler"
-  | "unknown"
-
-export type HeatmapFilters = StatsFilters & {
-  actor_type?: HeatmapActorType
-  actor_provider?: string
-}
-
-function heatmapQuery(
-  range: StatsRange,
-  filters: HeatmapFilters,
-  path?: string
-) {
-  return {
-    start: range.start,
-    end: range.end,
-    ...(range.tz ? { tz: range.tz } : {}),
-    ...(path ? { path } : {}),
-    ...(filters.device ? { device: filters.device } : {}),
-    ...(filters.actor_type ? { actor_type: filters.actor_type } : {}),
-    ...(filters.actor_provider
-      ? { actor_provider: filters.actor_provider }
-      : {}),
-  }
-}
-
-export function heatmapPagesQueryOptions(
-  slug: string,
-  siteId: string,
-  range: StatsRange,
-  filters: HeatmapFilters = {}
-) {
-  return queryOptions({
-    queryKey: ["heatmap-pages", slug, siteId, range, filters] as const,
-    queryFn: async () =>
-      requireJson<{ pages: HeatmapPageRow[] }>(
-        await api.workspaces[":slug"].sites[":siteId"].heatmaps.pages.$get({
-          param: { slug, siteId },
-          query: heatmapQuery(range, filters),
-        }),
-        "pages"
-      ),
-    staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
-  })
-}
-
-export function clickHeatmapQueryOptions(
-  slug: string,
-  siteId: string,
-  range: StatsRange,
-  path: string,
-  filters: HeatmapFilters = {}
-) {
-  return queryOptions({
-    queryKey: ["heatmap-clicks", slug, siteId, range, path, filters] as const,
-    queryFn: async () =>
-      requireJson<{ heatmap: ClickHeatmap }>(
-        await api.workspaces[":slug"].sites[":siteId"].heatmaps.clicks.$get({
-          param: { slug, siteId },
-          query: heatmapQuery(range, filters, path),
-        }),
-        "heatmap"
-      ),
-    enabled: Boolean(path),
-    staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
-  })
-}
-
-export function scrollHeatmapQueryOptions(
-  slug: string,
-  siteId: string,
-  range: StatsRange,
-  path: string,
-  filters: HeatmapFilters = {}
-) {
-  return queryOptions({
-    queryKey: ["heatmap-scroll", slug, siteId, range, path, filters] as const,
-    queryFn: async () =>
-      requireJson<{ heatmap: ScrollHeatmap }>(
-        await api.workspaces[":slug"].sites[":siteId"].heatmaps.scroll.$get({
-          param: { slug, siteId },
-          query: heatmapQuery(range, filters, path),
-        }),
-        "heatmap"
-      ),
-    enabled: Boolean(path),
-    staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
-  })
-}
-
-export function attentionHeatmapQueryOptions(
-  slug: string,
-  siteId: string,
-  range: StatsRange,
-  path: string,
-  filters: HeatmapFilters = {}
-) {
-  return queryOptions({
-    queryKey: ["heatmap-attention", slug, siteId, range, path, filters] as const,
-    queryFn: async () =>
-      requireJson<{ heatmap: AttentionHeatmap }>(
-        await api.workspaces[":slug"].sites[":siteId"].heatmaps.attention.$get(
-          {
-            param: { slug, siteId },
-            query: heatmapQuery(range, filters, path),
-          }
-        ),
-        "heatmap"
-      ),
-    enabled: Boolean(path),
-    staleTime: statsStaleMs,
-    placeholderData: keepPreviousData,
-  })
 }

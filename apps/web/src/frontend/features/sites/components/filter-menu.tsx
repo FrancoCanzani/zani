@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Command as CommandPrimitive } from "cmdk"
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { ChevronDownIcon, ChevronLeftIcon } from "lucide-react"
 import { useState } from "react"
 import { cn } from "cn"
 
@@ -25,17 +25,15 @@ import {
   siteStatsQueryOptions,
   type StatsRange,
 } from "../api"
-import { DimensionIcon, dimensionLabel } from "./dimension-icon"
+import { dimensionLabel } from "../lib/dimension-labels"
+import { DimensionIcon } from "./dimension-icon"
 import type { Breakdown } from "../lib/panels"
 import {
   activeFilterChips,
-  actorFilterLabels,
-  actorFilterValues,
   filterOperatorLabels,
   filterOperators,
   operatorFromSearch,
   parseFilterValues,
-  type ActorFilterValue,
   type FilterOperator,
   type OperatorFilterKey,
   type SiteSearch,
@@ -56,6 +54,27 @@ type FilterCategory = {
 }
 
 const filterCategories: FilterCategory[] = [
+  {
+    id: "actor",
+    label: "Actor",
+    options: [
+      {
+        filterKey: "actor_provider",
+        breakdown: "actor_provider",
+        label: "Provider",
+      },
+      {
+        filterKey: "actor_purpose",
+        breakdown: "actor_purpose",
+        label: "Purpose",
+      },
+      {
+        filterKey: "http_status",
+        breakdown: "http_status",
+        label: "HTTP status",
+      },
+    ],
+  },
   {
     id: "page",
     label: "Page",
@@ -146,10 +165,11 @@ type FilterPanel =
   | { view: "groups" }
   | { view: "dimensions"; category: FilterCategory }
   | { view: "values"; category: FilterCategory; option: FilterOption }
-  | { view: "actor" }
   | { view: "goal" }
 
 const goalOperators = ["is", "is_not"] as const satisfies ReadonlyArray<FilterOperator>
+
+const menuItemClass = "rounded-md py-1 pr-2 pl-1.5 text-xs"
 
 export function FilterMenu({
   search,
@@ -160,15 +180,12 @@ export function FilterMenu({
   range: StatsRange
   patchSearch: (patch: Partial<SiteSearch>) => void
 }) {
-  const { slug, siteId, filters, includeBots, setFilter } = useSiteSearch()
+  const { slug, siteId, filters, setFilter } = useSiteSearch()
   const [open, setOpen] = useState(false)
   const [panel, setPanel] = useState<FilterPanel>({ view: "groups" })
   const activeCount = activeFilterChips(search).length
   const wide = panel.view === "values" || panel.view === "goal"
-  const flush =
-    panel.view === "values" ||
-    panel.view === "goal" ||
-    panel.view === "actor"
+  const flush = panel.view === "values" || panel.view === "goal"
 
   function close() {
     setOpen(false)
@@ -182,14 +199,6 @@ export function FilterMenu({
       return
     }
     setPanel({ view: "dimensions", category })
-  }
-
-  function applyActor(value: ActorFilterValue) {
-    patchSearch({
-      actor: value,
-      bots: undefined,
-    })
-    close()
   }
 
   return (
@@ -223,7 +232,8 @@ export function FilterMenu({
       <DropdownMenuContent
         align="end"
         className={cn(
-          wide ? "w-72" : panel.view === "actor" ? "w-56" : "min-w-44",
+          "text-xs",
+          wide ? "w-60" : "w-auto min-w-36",
           flush && "p-0"
         )}
       >
@@ -232,32 +242,23 @@ export function FilterMenu({
             {filterCategories.map((category) => (
               <DropdownMenuItem
                 key={category.id}
+                className={menuItemClass}
                 onSelect={(event) => {
                   event.preventDefault()
                   openCategory(category)
                 }}
               >
-                <span className="flex-1">{category.label}</span>
-                <ChevronRightIcon className="opacity-60" />
+                {category.label}
               </DropdownMenuItem>
             ))}
             <DropdownMenuItem
-              onSelect={(event) => {
-                event.preventDefault()
-                setPanel({ view: "actor" })
-              }}
-            >
-              <span className="flex-1">Actor</span>
-              <ChevronRightIcon className="opacity-60" />
-            </DropdownMenuItem>
-            <DropdownMenuItem
+              className={menuItemClass}
               onSelect={(event) => {
                 event.preventDefault()
                 setPanel({ view: "goal" })
               }}
             >
-              <span className="flex-1">Goal</span>
-              <ChevronRightIcon className="opacity-60" />
+              Goal
             </DropdownMenuItem>
           </>
         ) : null}
@@ -270,6 +271,7 @@ export function FilterMenu({
             {panel.category.options.map((option) => (
               <DropdownMenuItem
                 key={option.filterKey}
+                className={menuItemClass}
                 onSelect={(event) => {
                   event.preventDefault()
                   setPanel({
@@ -279,8 +281,7 @@ export function FilterMenu({
                   })
                 }}
               >
-                <span className="flex-1">{option.label}</span>
-                <ChevronRightIcon className="opacity-60" />
+                {option.label}
               </DropdownMenuItem>
             ))}
           </>
@@ -306,7 +307,6 @@ export function FilterMenu({
               siteId={siteId}
               range={range}
               filters={filters}
-              includeBots={includeBots}
               option={panel.option}
               selected={parseFilterValues(search[panel.option.filterKey])}
               operator={operatorFromSearch(search, panel.option.filterKey)}
@@ -314,18 +314,6 @@ export function FilterMenu({
                 setFilter(panel.option.filterKey, values, operator)
                 close()
               }}
-            />
-          </>
-        ) : null}
-        {panel.view === "actor" ? (
-          <>
-            <PanelBack
-              label="Actor"
-              onBack={() => setPanel({ view: "groups" })}
-            />
-            <ActorFilterCommand
-              selected={search.actor}
-              onSelect={applyActor}
             />
           </>
         ) : null}
@@ -373,46 +361,11 @@ function PanelBack({ label, onBack }: { label: string; onBack: () => void }) {
   )
 }
 
-function ActorFilterCommand({
-  selected,
-  onSelect,
-}: {
-  selected: ActorFilterValue | undefined
-  onSelect: (value: ActorFilterValue) => void
-}) {
-  return (
-    <Command shouldFilter>
-      <CommandList>
-        <CommandGroup>
-          {actorFilterValues.map((value) => (
-            <CommandItem
-              key={value}
-              value={`${actorFilterLabels[value]} ${value}`}
-              data-checked={selected === value ? true : undefined}
-              onSelect={() => onSelect(value)}
-            >
-              <span className="min-w-0 flex-1 truncate">
-                {actorFilterLabels[value]}
-              </span>
-              {value === "all" ? (
-                <span className="text-xs text-muted-foreground">
-                  humans + agents + bots
-                </span>
-              ) : null}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
-  )
-}
-
 function FilterValueCommand({
   slug,
   siteId,
   range,
   filters,
-  includeBots,
   option,
   selected,
   operator,
@@ -423,7 +376,6 @@ function FilterValueCommand({
   siteId: string
   range: StatsRange
   filters: StatsFilters
-  includeBots: boolean
   option: FilterOption
   selected: string[]
   operator: FilterOperator
@@ -439,8 +391,7 @@ function FilterValueCommand({
       siteId,
       option.breakdown,
       range,
-      filters,
-      includeBots
+      filters
     )
   )
   const rows = (data?.points ?? []).map((point) => ({
@@ -452,7 +403,8 @@ function FilterValueCommand({
   const allowCustom =
     trimmed.length > 0 &&
     !hasExact &&
-    (option.filterKey === "path" ||
+    (option.filterKey === "actor_provider" ||
+      option.filterKey === "path" ||
       option.filterKey === "referrer" ||
       option.filterKey === "referrer_path" ||
       option.filterKey === "event" ||
@@ -494,29 +446,35 @@ function FilterValueCommand({
           </button>
         ))}
       </div>
-      <Command shouldFilter>
+      <Command
+        shouldFilter
+        className="rounded-none bg-transparent p-0 text-xs"
+      >
         <div className="p-1 pb-0">
           <CommandPrimitive.Input
             value={query}
             onValueChange={setQuery}
             autoFocus
             placeholder={`Filter ${option.label.toLowerCase()}…`}
-            className="h-7 w-full rounded-md border border-input/30 bg-input/30 px-2 text-xs outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-6 w-full rounded-md border border-input/30 bg-input/30 px-2 text-xs outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
-        <CommandList>
+        <CommandList className="max-h-56">
           {isPending ? (
-            <div className="space-y-1.5 p-2">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
+            <div className="space-y-1 p-1.5">
+              <Skeleton className="h-6 w-full" />
+              <Skeleton className="h-6 w-full" />
+              <Skeleton className="h-6 w-full" />
             </div>
           ) : (
             <>
-              <CommandEmpty>No matching values.</CommandEmpty>
-              <CommandGroup>
+              <CommandEmpty className="py-3 text-xs">
+                No matching values.
+              </CommandEmpty>
+              <CommandGroup className="p-0.5">
                 {allowCustom ? (
                   <CommandItem
+                    className={menuItemClass}
                     value={`custom:${trimmed}`}
                     onSelect={() => toggleValue(trimmed)}
                   >
@@ -528,6 +486,7 @@ function FilterValueCommand({
                   return (
                     <CommandItem
                       key={row.value || "(none)"}
+                      className={menuItemClass}
                       value={`${label} ${row.value}`}
                       data-checked={
                         draftSelected.includes(row.value) ? true : undefined
@@ -628,12 +587,16 @@ function GoalFilterCommand({
           No goals yet.
         </p>
       ) : (
-        <Command shouldFilter>
-          <CommandList>
-            <CommandGroup>
+        <Command
+          shouldFilter
+          className="rounded-none bg-transparent p-0 text-xs"
+        >
+          <CommandList className="max-h-56">
+            <CommandGroup className="p-0.5">
               {rows.map((row) => (
                 <CommandItem
                   key={row.id}
+                  className={menuItemClass}
                   value={`${row.label} ${row.kind === "page" ? row.pathPattern : row.eventName}`}
                   data-checked={draftId === row.id ? true : undefined}
                   onSelect={() => setDraftId(row.id)}

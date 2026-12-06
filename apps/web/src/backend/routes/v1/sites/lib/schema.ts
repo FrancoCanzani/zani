@@ -32,6 +32,11 @@ export const breakdowns = [
   "utm_term",
   "entry",
   "exit",
+  "actor_type",
+  "actor_provider",
+  "actor_purpose",
+  "http_status",
+  "ai_funnel",
 ] as const
 
 export const grains = ["minute", "hour", "day", "week"] as const
@@ -47,6 +52,9 @@ export const actorFilterValues = [
 
 export const filterKeys = [
   "actor",
+  "actor_provider",
+  "actor_purpose",
+  "http_status",
   "source",
   "path",
   "referrer",
@@ -99,6 +107,9 @@ const filterValue = z.string().max(8192)
 const filterOperatorValue = z.enum(filterOperators)
 
 const operatorFields = {
+  actor_provider_op: filterOperatorValue.optional(),
+  actor_purpose_op: filterOperatorValue.optional(),
+  http_status_op: filterOperatorValue.optional(),
   source_op: filterOperatorValue.optional(),
   path_op: filterOperatorValue.optional(),
   referrer_op: filterOperatorValue.optional(),
@@ -125,8 +136,10 @@ export const statsQuerySchema = z.object({
   grain: z.enum(grains).optional(),
   breakdown: z.enum(breakdowns).optional(),
   tz: z.string().trim().min(1).max(64).optional(),
-  bots: z.enum(["0", "1"]).optional(),
   actor: z.enum(actorFilterValues).optional(),
+  actor_provider: filterValue.optional(),
+  actor_purpose: filterValue.optional(),
+  http_status: filterValue.optional(),
   goal: z.string().trim().min(1).max(64).optional(),
   goal_op: z.enum(["is", "is_not"]).optional(),
   source: filterValue.optional(),
@@ -148,14 +161,6 @@ export const statsQuerySchema = z.object({
   utm_content: filterValue.optional(),
   utm_term: filterValue.optional(),
   ...operatorFields,
-})
-
-export const actorsQuerySchema = z.object({
-  start: z.string().trim().min(1),
-  end: z.string().trim().min(1),
-  grain: z.enum(grains).optional(),
-  tz: z.string().trim().min(1).max(64).optional(),
-  bots: z.enum(["0", "1"]).optional(),
 })
 
 const conversionEventNameSchema = z

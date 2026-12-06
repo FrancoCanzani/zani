@@ -4,18 +4,16 @@ import { ActivityFeed } from "./activity-feed"
 import { useSiteSearch } from "../lib/use-site-search"
 
 export function ActivityPage() {
-  const { slug, siteId, range, filters, includeBots, toggleFilter } =
-    useSiteSearch()
+  const { slug, siteId, range, filters, toggleFilter } = useSiteSearch()
   const [now] = useState(Date.now)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-24">
       <ActivityFeed
         slug={slug}
         siteId={siteId}
         range={range}
         filters={filters}
-        includeBots={includeBots}
         live={false}
         framed={false}
         now={now}

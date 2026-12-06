@@ -10,6 +10,7 @@ import { requireSession } from "../../../../middleware/session"
 import { requireWorkspaceMember } from "../../../../middleware/workspace"
 import type { AppEnv } from "../../../../types"
 import { workspaceFromContext } from "../../workspaces/lib/context"
+import { canManageBusiness, parseWorkspaceRole } from "../../workspaces/lib/schema"
 import { loadSite } from "../lib/load"
 
 export const remove = new Hono<AppEnv>().delete(
@@ -18,6 +19,11 @@ export const remove = new Hono<AppEnv>().delete(
   requireWorkspaceMember,
   async (c) => {
     const current = workspaceFromContext(c.var)
+    const role = parseWorkspaceRole(current.membership.role)
+    if (!role || !canManageBusiness(role)) {
+      return c.json({ error: "forbidden" as const }, 403)
+    }
+
     const db = createDb(c.env)
     const matched = await loadSite(
       db,

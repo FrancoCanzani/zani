@@ -1,0 +1,5 @@
+Kite — Product Overview
+
+1. Outcome maps: link quarterly initiatives to measurable customer outcomes.
+2. Agent briefs: structured, versioned context for browser and coding agents.
+3. Weekly cadence: one page for product, engineering, and ops.

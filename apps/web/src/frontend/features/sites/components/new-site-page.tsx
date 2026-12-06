@@ -11,7 +11,10 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
 
 import { createSite, sitesQueryOptions } from "@features/sites/api"
-import { rememberWriteKey } from "@features/sites/lib/write-key"
+import {
+  rememberServerKey,
+  rememberWriteKey,
+} from "@features/sites/lib/write-key"
 import { writeLastWorkspaceSlug } from "@features/workspaces/lib/last-workspace"
 import { fieldErrors } from "@lib/utils"
 
@@ -26,6 +29,7 @@ type CreatedSite = {
   name: string
   domain: string
   writeKey: string
+  serverKey: string
 }
 
 function agentPrompt(site: CreatedSite) {
@@ -33,11 +37,13 @@ function agentPrompt(site: CreatedSite) {
   return [
     `Install zani on ${site.name} (${site.domain}).`,
     "",
-    `<script defer data-key="${site.writeKey}" src="${origin}/script.js"></script>`,
+    `<script defer data-key="${site.writeKey}" data-track-outbound="true" src="${origin}/script.js"></script>`,
     "",
-    `Add that once before </body>. On Next.js, put it in the root layout. Otherwise put it in the main HTML file. It records pageviews for ${site.domain} only.`,
+    `Add that once before </body>. On Next.js, put it in the root layout. Otherwise put it in the main HTML file. It records pageviews and outbound links for ${site.domain} only. Add data-replay="true" to also enable session replay.`,
     "",
     'After signup, call zani.track("signup", { plan: "free" }) or define a conversion in site settings.',
+    "",
+    `To also capture non-JS AI crawlers and agents from your server or Cloudflare Worker, POST to ${origin}/api/v1/collect/server with header x-server-key: ${site.serverKey}.`,
   ].join("\n")
 }
 
@@ -53,6 +59,7 @@ export function NewSitePage() {
       const result = await createSite(slug, value)
       writeLastWorkspaceSlug(slug)
       rememberWriteKey(result.site.id, result.writeKey)
+      rememberServerKey(result.site.id, result.serverKey)
       queryClient.setQueryData(sitesQueryOptions(slug).queryKey, (current) => {
         const sites = current?.sites ?? []
         if (sites.some((item) => item.id === result.site.id)) {
@@ -66,6 +73,7 @@ export function NewSitePage() {
         name: result.site.name,
         domain: value.domain.trim(),
         writeKey: result.writeKey,
+        serverKey: result.serverKey,
       }
     },
     onSuccess: async (result) => {
@@ -160,7 +168,7 @@ export function NewSitePage() {
                 <div className="flex w-full gap-2">
                   <Button
                     asChild
-                    variant="destructive"
+                    variant="outline"
                     className="min-w-0 flex-1 shrink"
                   >
                     <Link to="/$slug" params={{ slug }}>

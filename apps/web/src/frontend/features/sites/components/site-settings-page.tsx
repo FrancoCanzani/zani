@@ -5,13 +5,16 @@ import {
   useSuspenseQuery,
   type QueryClient,
 } from "@tanstack/react-query"
-import { Link, getRouteApi, notFound } from "@tanstack/react-router"
+import { getRouteApi, notFound } from "@tanstack/react-router"
 import { Suspense, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import { InstallSnippet } from "@components/install-snippet"
-import { Skeleton } from "@components/ui/skeleton"
+import {
+  InstallSnippet,
+  ServerInstallSnippet,
+} from "@components/install-snippet"
+import { Separator } from "@components/ui/separator"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -33,8 +36,11 @@ import {
 import { fieldErrors } from "@lib/utils"
 
 import {
+  deleteSite,
   matchSite,
+  replaceServerKey,
   replaceWriteKey,
+  revokeServerKey,
   revokeSite,
   sitesQueryOptions,
   updateSite,
@@ -44,7 +50,12 @@ import { FunnelSettings } from "./funnel-settings"
 import { InstallStatus } from "./install-status"
 import { PropertySettings } from "./property-settings"
 import { SettingsSection } from "./settings-section"
-import { useRememberedWriteKey } from "../lib/write-key"
+import { SiteNav } from "./site-nav"
+import { SettingsSectionSkeleton } from "./skeletons"
+import {
+  useRememberedServerKey,
+  useRememberedWriteKey,
+} from "../lib/write-key"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/settings")
 
@@ -91,10 +102,16 @@ export function SiteSettingsPage() {
   const role = parseWorkspaceRole(workspaceData.workspace.role)
   const canManage = role ? canManageBusiness(role) : false
   const { writeKey, setWriteKey } = useRememberedWriteKey(site.id)
+  const { serverKey, setServerKey } = useRememberedServerKey(site.id)
   const [writeKeyNote, setWriteKeyNote] = useState("Shown once.")
+  const [serverKeyNote, setServerKeyNote] = useState("Shown once.")
   const [rotateOpen, setRotateOpen] = useState(false)
+  const [rotateServerOpen, setRotateServerOpen] = useState(false)
+  const [revokeServerOpen, setRevokeServerOpen] = useState(false)
   const [revokeOpen, setRevokeOpen] = useState(false)
   const [revokeConfirm, setRevokeConfirm] = useState("")
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState("")
 
   const save = useMutation({
     mutationFn: (body: { name?: string; domain?: string }) =>
@@ -120,12 +137,52 @@ export function SiteSettingsPage() {
     },
   })
 
+  const rotateServer = useMutation({
+    mutationFn: () => replaceServerKey(slug, siteId),
+    onSuccess: async (result) => {
+      setServerKey(result.serverKey)
+      setServerKeyNote("Shown once. The previous server key no longer works.")
+      setRotateServerOpen(false)
+      await refreshSite(queryClient, slug, siteId)
+    },
+    onError: (error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const removeServer = useMutation({
+    mutationFn: () => revokeServerKey(slug, siteId),
+    onSuccess: async () => {
+      setServerKey(null)
+      setRevokeServerOpen(false)
+      await refreshSite(queryClient, slug, siteId)
+      toast.success("Server key removed.")
+    },
+    onError: (error) => {
+      toast.error(error.message)
+    },
+  })
+
   const revoke = useMutation({
     mutationFn: () => revokeSite(slug, siteId),
     onSuccess: async () => {
       setRevokeOpen(false)
       await refreshSite(queryClient, slug, siteId)
       toast.success("Site revoked.")
+    },
+    onError: (error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: () => deleteSite(slug, siteId),
+    onSuccess: async () => {
+      setDeleteOpen(false)
+      await queryClient.invalidateQueries({ queryKey: ["sites", slug] })
+      await queryClient.invalidateQueries({ queryKey: ["sites-summary", slug] })
+      toast.success("Site deleted.")
+      await navigate({ to: "/$slug", params: { slug }, replace: true })
     },
     onError: (error) => {
       toast.error(error.message)
@@ -179,19 +236,10 @@ export function SiteSettingsPage() {
   ]
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="space-y-3">
-        <Link
-          to="/$slug/$siteId"
-          params={{ slug, siteId }}
-          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Back
-        </Link>
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight">Settings</h1>
-          <p className="truncate text-sm text-muted-foreground">{site.name}</p>
-        </div>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-24">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-medium tracking-tight">Settings</h1>
+        <p className="truncate text-sm text-muted-foreground">{site.name}</p>
       </div>
 
       <div className="grid items-start gap-6 md:grid-cols-[10.5rem_minmax(0,1fr)]">
@@ -298,7 +346,7 @@ export function SiteSettingsPage() {
         )}
       </SettingsSection>
 
-      <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+      <Suspense fallback={<SettingsSectionSkeleton title="Goals" rows={3} />}>
         <ConversionSettings
           slug={slug}
           siteId={siteId}
@@ -306,11 +354,11 @@ export function SiteSettingsPage() {
         />
       </Suspense>
 
-      <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+      <Suspense fallback={<SettingsSectionSkeleton title="Funnels" rows={2} />}>
         <FunnelSettings slug={slug} siteId={siteId} canManage={canManage} />
       </Suspense>
 
-      <Suspense fallback={<Skeleton className="h-32 w-full rounded-xl" />}>
+      <Suspense fallback={<SettingsSectionSkeleton title="Properties" rows={3} />}>
         <PropertySettings slug={slug} siteId={siteId} />
       </Suspense>
 
@@ -318,38 +366,99 @@ export function SiteSettingsPage() {
         <SettingsSection
           id="install"
           title="Install"
-          description="Paste the script on the site. The write key is shown once."
+          description="Browser script for humans and browser agents, plus a server key for crawlers and non-JS agents."
         >
           {site.revokedAt !== null ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Collection is stopped, so the script no longer records pageviews.
+              Collection is stopped, so the script and server key no longer
+              record events.
             </p>
           ) : (
-            <div className="space-y-3">
-              <InstallStatus slug={slug} siteId={siteId} domain={site.domain} />
-              {writeKey ? (
-                <InstallSnippet
-                  label="Write key"
-                  writeKey={writeKey}
-                  note={writeKeyNote}
-                />
-              ) : (
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  The write key is shown once, when you add the site or rotate
-                  it.
-                </p>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                disabled={rotate.isPending}
-                onClick={() => {
-                  rotate.reset()
-                  setRotateOpen(true)
-                }}
-              >
-                Rotate key
-              </Button>
+            <div className="space-y-5">
+              <div className="space-y-3">
+                <InstallStatus slug={slug} siteId={siteId} domain={site.domain} />
+                {writeKey ? (
+                  <InstallSnippet
+                    label="Write key"
+                    writeKey={writeKey}
+                    note={writeKeyNote}
+                  />
+                ) : (
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    The write key is shown once, when you add the site or rotate
+                    it.
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={rotate.isPending}
+                  onClick={() => {
+                    rotate.reset()
+                    setRotateOpen(true)
+                  }}
+                >
+                  Rotate write key
+                </Button>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-medium">Server ingestion</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    Capture AI crawlers and agents that don&apos;t run
+                    JavaScript (GPTBot, ClaudeBot, ChatGPT-User, PerplexityBot).
+                  </p>
+                </div>
+                {serverKey ? (
+                  <ServerInstallSnippet
+                    serverKey={serverKey}
+                    note={serverKeyNote}
+                  />
+                ) : (
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {site.hasServerKey
+                      ? "A server key is active. Shown once when created or rotated."
+                      : "No server key configured."}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={rotateServer.isPending}
+                    onClick={() => {
+                      rotateServer.reset()
+                      if (site.hasServerKey) {
+                        setRotateServerOpen(true)
+                      } else {
+                        rotateServer.mutate()
+                      }
+                    }}
+                  >
+                    {rotateServer.isPending
+                      ? "Generating…"
+                      : site.hasServerKey
+                        ? "Rotate server key"
+                        : "Generate server key"}
+                  </Button>
+                  {site.hasServerKey ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={removeServer.isPending}
+                      onClick={() => {
+                        removeServer.reset()
+                        setRevokeServerOpen(true)
+                      }}
+                    >
+                      Remove server key
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
             </div>
           )}
         </SettingsSection>
@@ -359,25 +468,38 @@ export function SiteSettingsPage() {
         <SettingsSection
           id="danger"
           title="Danger"
-          description="Stop recording pageviews for this domain. Existing stats stay available."
+          description="Revoke collection while keeping historical stats, or permanently delete this site and all of its data."
         >
-          {site.revokedAt !== null ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Collection is stopped. New pageviews are not recorded.
-            </p>
-          ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {site.revokedAt !== null ? (
+              <p className="w-full text-sm leading-relaxed text-muted-foreground">
+                Collection is stopped. New pageviews are not recorded.
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  revoke.reset()
+                  setRevokeConfirm("")
+                  setRevokeOpen(true)
+                }}
+              >
+                Revoke site
+              </Button>
+            )}
             <Button
               type="button"
               variant="destructive"
               onClick={() => {
-                revoke.reset()
-                setRevokeConfirm("")
-                setRevokeOpen(true)
+                remove.reset()
+                setDeleteConfirm("")
+                setDeleteOpen(true)
               }}
             >
-              Revoke site
+              Delete site
             </Button>
-          )}
+          </div>
         </SettingsSection>
       ) : null}
         </div>
@@ -404,6 +526,60 @@ export function SiteSettingsPage() {
               }}
             >
               {rotate.isPending ? "Rotating…" : "Rotate key"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={rotateServerOpen} onOpenChange={setRotateServerOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Rotate the server key?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The current server key stops working immediately. Update your
+              Worker or server middleware with the new key.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rotateServer.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={rotateServer.isPending}
+              onClick={() => {
+                void rotateServer.mutate()
+              }}
+            >
+              {rotateServer.isPending ? "Rotating…" : "Rotate server key"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={revokeServerOpen} onOpenChange={setRevokeServerOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove the server key?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Requests sent to /api/v1/collect/server with the current key will
+              be rejected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removeServer.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={removeServer.isPending}
+              onClick={() => {
+                void removeServer.mutate()
+              }}
+            >
+              {removeServer.isPending ? "Removing…" : "Remove server key"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -455,6 +631,54 @@ export function SiteSettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          setDeleteOpen(open)
+          if (!open) setDeleteConfirm("")
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this site?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the site, all recorded events, goals,
+              funnels, and sessions. Type {site.domain} to confirm.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={deleteConfirm}
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            disabled={remove.isPending}
+            aria-label={`Type ${site.domain} to delete`}
+            placeholder={site.domain}
+            onChange={(event) => setDeleteConfirm(event.target.value)}
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={
+                remove.isPending ||
+                deleteConfirm.trim().toLowerCase() !==
+                  site.domain.trim().toLowerCase()
+              }
+              onClick={() => {
+                void remove.mutate()
+              }}
+            >
+              {remove.isPending ? "Deleting…" : "Delete site"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <SiteNav slug={slug} siteId={siteId} />
     </div>
   )
 }

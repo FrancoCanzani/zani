@@ -116,8 +116,10 @@ export function DashboardChart({
   points,
   previousPoints,
   range,
+  previousRange,
   metric,
   compare,
+  compareLabel = "Previous period",
   timeZone,
   framed = true,
   label,
@@ -125,8 +127,10 @@ export function DashboardChart({
   points: StatsPoint[]
   previousPoints: StatsPoint[]
   range: StatsRange
+  previousRange?: StatsRange
   metric: ChartTrafficMetric
   compare: boolean
+  compareLabel?: string
   timeZone: string
   framed?: boolean
   label?: string
@@ -136,8 +140,8 @@ export function DashboardChart({
   const rows = useMemo<ChartRow[]>(() => {
     const size = bucketSize(grain)
     const offset = zonedOffsetMs(now, timeZone)
-    const bucketOf = (ms: number) =>
-      Math.floor((ms + offset) / size) * size - offset
+    const bucketOf = (ms: number, step = size) =>
+      Math.floor((ms + offset) / step) * step - offset
     const startMs = Date.parse(range.start)
     const endMs = Date.parse(range.end)
     const traffic = new Map(
@@ -150,18 +154,26 @@ export function DashboardChart({
         .filter((point) => point.bucket !== null)
         .map((point) => [point.bucket as number, pointValue(point, metric)])
     )
-    const firstPrevious = bucketOf(startMs - (endMs - startMs))
+    const prevSize = bucketSize(previousRange?.grain ?? grain)
+    const prevStartMs = previousRange
+      ? Date.parse(previousRange.start)
+      : startMs - (endMs - startMs)
+    const prevEndMs = previousRange ? Date.parse(previousRange.end) : startMs
+    const firstPrevious = bucketOf(prevStartMs, prevSize)
     const result: ChartRow[] = []
     for (
       let bucket = bucketOf(startMs), index = 0;
       bucket < endMs;
       bucket += size, index += 1
     ) {
+      const prevBucket = firstPrevious + index * prevSize
       result.push({
         bucket,
         value: bucket > now ? null : (traffic.get(bucket) ?? 0),
         previous: compare
-          ? (previousByBucket.get(firstPrevious + index * size) ?? 0)
+          ? prevBucket < prevEndMs
+            ? (previousByBucket.get(prevBucket) ?? 0)
+            : null
           : null,
         partial: bucket + size > now,
       })
@@ -172,6 +184,7 @@ export function DashboardChart({
     previousPoints,
     range.start,
     range.end,
+    previousRange,
     grain,
     metric,
     compare,
@@ -210,7 +223,7 @@ export function DashboardChart({
               aria-hidden
               className="h-0 w-3 border-t border-dashed border-muted-foreground"
             />
-            Previous period
+            {compareLabel}
           </span>
         </div>
       ) : null}

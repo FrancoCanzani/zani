@@ -1,8 +1,8 @@
-# Lumenboard demo (`apps/demo`)
+# Kite demo (`apps/demo`)
 
-Instrumented fictional SaaS used as Zani’s local testing website.
+Minimal instrumented site used as Zani’s local testing environment.
 
-This is **not** the Zani dashboard. It loads the real `@zani-analytics/sdk` browser script and exercises the normal collect pipeline.
+It loads the real `@zani-analytics/sdk` browser script with automatic interaction tracking and session replay enabled.
 
 ## Local startup
 
@@ -14,45 +14,28 @@ bun run db:migrate:dev
 bun run dev
 ```
 
-Terminal 2 — demo site + write key:
+Terminal 2 — demo site + write key + default goals & funnel:
 
 ```bash
-# Creates/rotates a site with domain `localhost` and writes apps/demo/.env
 bun run --cwd apps/demo setup
-
 bun run demo
 # → http://localhost:5180
 ```
 
-Open the `localhost` site in Zani to inspect collected traffic.
-
-## SDK configuration
-
-`apps/demo/.env` (from `setup`):
-
-```bash
-VITE_ZANI_WRITE_KEY=...
-VITE_ZANI_SCRIPT_URL=http://localhost:5173/script.js
-VITE_ZANI_HOST=http://localhost:5173
-VITE_ZANI_SITE_ID=...
-```
-
-Collect origin checks require the Zani site domain to be exactly `localhost` when browsing `http://localhost:5180`.
-
-The demo loads the SDK with `data-interactions="all"` and `data-replay="true"` so automatic interactions and session recordings are captured alongside custom events.
+Open the `localhost` site in Zani to inspect traffic, goals, funnels, actors, activity, and replay.
 
 ## Pages
 
 | Path | Purpose |
 | --- | --- |
-| `/` | Homepage, CTAs, tabs, scroll region |
-| `/pricing` | Plans + comparison |
-| `/docs`, `/docs/*` | Docs hub + articles + search |
-| `/signup` | Registration form + validation / failure |
-| `/about`, `/contact` | Secondary pages + outbound link |
-| `/lab/*` | Deterministic failure fixtures |
-| `/does-not-exist`, `/missing` | Real HTTP 404 |
+| `/` | Tall minimal landing page, tabs, FAQ, CTAs |
+| `/pricing` | Monthly/yearly billing toggle + plans (`pricing_plan_selected`) |
+| `/signup` | Validated signup form (`signup_started`, `signup_completed`, `signup_failed`) |
+| `/welcome` | Conversion destination page (page goal + funnel end step) |
+| `/docs` | Scrollable docs + live search + download + outbound link |
+| `/lab` | Dead click, rage click, error click, 503, 404, slow response fixtures |
+| `/does-not-exist` | Real HTTP 404 |
 
-## Custom events
+## Demo controls
 
-`cta_clicked`, `pricing_plan_selected`, `documentation_search`, `signup_started`, `signup_completed`, `signup_failed`, `file_downloaded`
+A small bottom-right `Demo` pill (excluded via `data-zani-ignore` and `data-replay-block`) lets you reset sessions with UTM presets, switch between human and browser-agent identity (`window.zani.agent.identify`), and jump straight to Zani.

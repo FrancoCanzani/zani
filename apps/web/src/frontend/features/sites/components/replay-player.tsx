@@ -1,11 +1,13 @@
 import { Replayer } from "@rrweb/replay"
+import { useQuery } from "@tanstack/react-query"
 import { PauseIcon, PlayIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react"
 
 import { Segmented } from "@components/segmented"
 import { Button } from "@components/ui/button"
 
-import { fetchRecordingEvents, type SessionRecording } from "../api"
+import { recordingEventsQueryOptions, type SessionRecording } from "../api"
+import { ReplayStageSkeleton } from "./skeletons"
 
 import "@rrweb/replay/dist/style.css"
 
@@ -44,15 +46,24 @@ export function ReplayPlayer({
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Replayer | null>(null)
-  const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error">(
-    "loading"
-  )
+  const [ready, setReady] = useState(false)
+  const [playerError, setPlayerError] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState<Speed>("1")
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState(0)
   const [markers, setMarkers] = useState<Array<{ time: number; label: string }>>(
     []
+  )
+  const still = ready && duration < 500
+
+  const eventsQuery = useQuery(
+    recordingEventsQueryOptions(
+      slug,
+      siteId,
+      recording.id,
+      recording.status === "completed"
+    )
   )
 
   const teardown = useEffectEvent(() => {
@@ -88,67 +99,61 @@ export function ReplayPlayer({
   })
 
   useEffect(() => {
-    let cancelled = false
+    const events = eventsQuery.data
+    if (!events || events.length === 0 || !frameRef.current) return
     teardown()
+    setPlayerError(false)
 
-    void (async () => {
-      try {
-        const events = await fetchRecordingEvents(slug, siteId, recording.id)
-        if (cancelled) return
-        if (!Array.isArray(events) || events.length === 0) {
-          setStatus("empty")
-          return
+    try {
+      const player = new Replayer(events as never, {
+        root: frameRef.current,
+        skipInactive: true,
+        showWarning: false,
+        showDebug: false,
+        mouseTail: false,
+        UNSAFE_replayCanvas: false,
+      })
+      playerRef.current = player
+      const meta = player.getMetaData()
+      setDuration(Math.max(0, meta.totalTime || 0))
+      const nextMarkers: Array<{ time: number; label: string }> = []
+      const firstTimestamp = (events[0] as { timestamp: number }).timestamp
+      for (const event of events as Array<{
+        type?: number
+        timestamp?: number
+        data?: { href?: string }
+      }>) {
+        if (event.type !== 4 || !event.data?.href) continue
+        try {
+          const path = new URL(event.data.href).pathname || "/"
+          const time = (event.timestamp || 0) - firstTimestamp
+          const previous = nextMarkers[nextMarkers.length - 1]
+          if (previous?.label === path) continue
+          nextMarkers.push({ time, label: path })
+        } catch {
+          // ignore bad navigation payloads
         }
-        if (!frameRef.current) return
-        const player = new Replayer(events as never, {
-          root: frameRef.current,
-          skipInactive: true,
-          showWarning: false,
-          showDebug: false,
-          mouseTail: false,
-          UNSAFE_replayCanvas: false,
-        })
-        playerRef.current = player
-        const meta = player.getMetaData()
-        setDuration(Math.max(0, meta.totalTime || 0))
-        const nextMarkers: Array<{ time: number; label: string }> = []
-        const firstTimestamp = (events[0] as { timestamp: number }).timestamp
-        for (const event of events as Array<{
-          type?: number
-          timestamp?: number
-          data?: { href?: string }
-        }>) {
-          if (event.type !== 4 || !event.data?.href) continue
-          try {
-            const path = new URL(event.data.href).pathname || "/"
-            const time = (event.timestamp || 0) - firstTimestamp
-            const previous = nextMarkers[nextMarkers.length - 1]
-            if (previous?.label === path) continue
-            nextMarkers.push({ time, label: path })
-          } catch {
-            // ignore bad navigation payloads
-          }
-        }
-        setMarkers(nextMarkers.slice(0, 40))
-        player.on("finish", () => setPlaying(false))
-        player.on("resize", () => fitPlayer())
-        setStatus("ready")
-        setCurrent(0)
-        setPlaying(false)
-        requestAnimationFrame(() => fitPlayer())
-      } catch {
-        if (!cancelled) setStatus("error")
       }
-    })()
+      setMarkers(nextMarkers.slice(0, 40))
+      player.on("finish", () => setPlaying(false))
+      player.on("resize", () => fitPlayer())
+      setReady(true)
+      setCurrent(0)
+      setPlaying(false)
+      requestAnimationFrame(() => fitPlayer())
+    } catch {
+      setReady(false)
+      setPlayerError(true)
+    }
 
     return () => {
-      cancelled = true
+      setReady(false)
       teardown()
     }
-  }, [recording.id, siteId, slug])
+  }, [eventsQuery.data])
 
   useEffect(() => {
-    if (status !== "ready") return
+    if (!ready) return
     const timer = setInterval(() => {
       const player = playerRef.current
       if (!player) return
@@ -156,20 +161,18 @@ export function ReplayPlayer({
       setPlaying(player.isPlaying())
     }, 200)
     return () => clearInterval(timer)
-  }, [status])
+  }, [ready])
 
   useEffect(() => {
-    if (status !== "ready") return
+    if (!ready) return
     const stage = stageRef.current
     if (!stage) return
     const observer = new ResizeObserver(() => fitPlayer())
     observer.observe(stage)
     return () => observer.disconnect()
-  }, [status])
+  }, [ready])
 
-  const still = status === "ready" && duration < 500
-
-  const togglePlay = () => {
+  function togglePlay() {
     const player = playerRef.current
     if (!player || still) return
     if (player.isPlaying()) {
@@ -185,13 +188,53 @@ export function ReplayPlayer({
     setPlaying(true)
   }
 
-  const seek = (value: number) => {
+  function seek(value: number) {
     const player = playerRef.current
     if (!player || still) return
-    player.pause(value)
+    const clamped = Math.max(0, Math.min(duration, value))
+    player.pause(clamped)
     setPlaying(false)
-    setCurrent(value)
+    setCurrent(clamped)
   }
+
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const target = event.target as HTMLElement | null
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.tagName === "BUTTON" ||
+        target.tagName === "A" ||
+        target.isContentEditable)
+    ) {
+      return
+    }
+    if (event.code === "Space") {
+      event.preventDefault()
+      togglePlay()
+    } else if (event.code === "ArrowLeft") {
+      event.preventDefault()
+      seek(current - 10_000)
+    } else if (event.code === "ArrowRight") {
+      event.preventDefault()
+      seek(current + 10_000)
+    }
+  })
+
+  useEffect(() => {
+    if (!ready || still) return
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [ready, still])
+
+  if (eventsQuery.isPending) {
+    return <ReplayStageSkeleton />
+  }
+
+  const empty = Array.isArray(eventsQuery.data) && eventsQuery.data.length === 0
+  const failed = eventsQuery.isError || playerError
 
   return (
     <section className="overflow-hidden rounded-xl border border-border/70 bg-card">
@@ -202,21 +245,18 @@ export function ReplayPlayer({
         <div ref={frameRef} className="absolute top-0 left-0" />
       </div>
 
-      {status === "loading" ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">Loading…</p>
-      ) : null}
-      {status === "empty" ? (
+      {empty ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">
           No replay events were stored for this visit.
         </p>
       ) : null}
-      {status === "error" ? (
+      {failed ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">
           Could not load this recording.
         </p>
       ) : null}
 
-      {status === "ready" ? (
+      {ready ? (
         <>
           <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2">
             <Button

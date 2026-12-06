@@ -21,9 +21,10 @@
   },
   "files": ["dist", "README.md"],
   "scripts": {
-    "build": "bun run build:esm && bun run build:iife && bun run build:browser-script && bun run build:types",
+    "build": "bun run build:esm && bun run build:iife && bun run build:replay && bun run build:browser-script && bun run build:types",
     "build:esm": "bun build ./src/index.ts --outdir=dist --format=esm --target=browser --sourcemap=external",
     "build:iife": "bun build ./src/auto.ts --outfile=dist/zani.js --format=iife --target=browser --minify",
+    "build:replay": "bun build ./src/replay-auto.ts --outfile=dist/zani-replay.js --format=iife --target=browser --minify",
     "build:browser-script": "bun run ./scripts/emit-browser-script.ts",
     "build:types": "tsc -p tsconfig.json --emitDeclarationOnly",
     "check-types": "tsc -p tsconfig.json --noEmit"

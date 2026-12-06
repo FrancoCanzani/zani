@@ -21,12 +21,17 @@ export type Breakdown =
   | "utm_term"
   | "entry"
   | "exit"
+  | "actor_type"
+  | "actor_provider"
+  | "actor_purpose"
+  | "http_status"
+  | "ai_funnel"
 
 export type BreakdownTab = {
   key: Breakdown | "map"
   label: string
   filterKey: FilterKey
-  view?: "list" | "map"
+  view?: "list" | "map" | "ai_funnel"
 }
 
 export type BreakdownPanelConfig = {
@@ -42,6 +47,8 @@ export const breakdownPanels: BreakdownPanelConfig[] = [
     tabs: [
       { key: "source", label: "Channel", filterKey: "source" },
       { key: "referrer", label: "Referrer", filterKey: "referrer" },
+      { key: "utm_source", label: "UTM", filterKey: "utm_source" },
+      { key: "utm_campaign", label: "Campaign", filterKey: "utm_campaign" },
     ],
   },
   {
@@ -51,6 +58,22 @@ export const breakdownPanels: BreakdownPanelConfig[] = [
       { key: "entry", label: "Entry", filterKey: "path" },
       { key: "path", label: "All", filterKey: "path" },
       { key: "exit", label: "Exit", filterKey: "path" },
+      {
+        key: "ai_funnel",
+        label: "AI funnel",
+        filterKey: "path",
+        view: "ai_funnel",
+      },
+    ],
+  },
+  {
+    id: "actors",
+    title: "Actors",
+    tabs: [
+      { key: "actor_type", label: "Type", filterKey: "actor" },
+      { key: "actor_provider", label: "Provider", filterKey: "actor_provider" },
+      { key: "actor_purpose", label: "Purpose", filterKey: "actor_purpose" },
+      { key: "http_status", label: "Status", filterKey: "http_status" },
     ],
   },
   {
@@ -73,25 +96,12 @@ export const breakdownPanels: BreakdownPanelConfig[] = [
     ],
   },
   {
-    id: "utm",
-    title: "UTM",
-    tabs: [
-      { key: "utm_source", label: "Source", filterKey: "utm_source" },
-      { key: "utm_medium", label: "Medium", filterKey: "utm_medium" },
-      { key: "utm_campaign", label: "Campaign", filterKey: "utm_campaign" },
-      { key: "utm_content", label: "Content", filterKey: "utm_content" },
-      { key: "utm_term", label: "Term", filterKey: "utm_term" },
-    ],
-  },
-  {
     id: "events",
     title: "Events",
-    tabs: [{ key: "event", label: "Name", filterKey: "event" }],
-  },
-  {
-    id: "properties",
-    title: "Properties",
-    tabs: [{ key: "prop_key", label: "Key", filterKey: "prop" }],
+    tabs: [
+      { key: "event", label: "Events", filterKey: "event" },
+      { key: "prop_key", label: "Properties", filterKey: "prop" },
+    ],
   },
 ]
 
@@ -116,7 +126,7 @@ export function panelTabsForSearch(
       }
       return panel.tabs
     case "events":
-      if (search.event !== undefined && search.prop !== undefined) {
+      if (search.prop !== undefined) {
         return [
           {
             key: "prop_value",
@@ -131,17 +141,6 @@ export function panelTabsForSearch(
             key: "prop_key",
             label: "Property",
             filterKey: "prop",
-          },
-        ]
-      }
-      return panel.tabs
-    case "properties":
-      if (search.prop !== undefined) {
-        return [
-          {
-            key: "prop_value",
-            label: "Value",
-            filterKey: "prop_value",
           },
         ]
       }

@@ -76,6 +76,42 @@ describe("classifyActor", () => {
     expect(result.provider).toBe("perplexity")
   })
 
+  test("classifies Perplexity-User as perplexity agent", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 (compatible; Perplexity-User/1.0)",
+    })
+    expect(result.type).toBe("agent")
+    expect(result.provider).toBe("perplexity")
+    expect(result.evidence).toContain("purpose:user_retrieval")
+  })
+
+  test("classifies OAI-Operator as openai agent", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 (compatible; OAI-Operator/1.0)",
+    })
+    expect(result.type).toBe("agent")
+    expect(result.provider).toBe("openai")
+    expect(result.evidence).toContain("purpose:user_retrieval")
+  })
+
+  test("classifies Google-Extended as google training crawler", () => {
+    const result = classifyActor({
+      userAgent: "Mozilla/5.0 (compatible; Google-Extended/1.0)",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("google")
+    expect(result.evidence).toContain("purpose:training_crawl")
+  })
+
+  test("classifies Meta-ExternalAgent as meta training crawler", () => {
+    const result = classifyActor({
+      userAgent: "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+    })
+    expect(result.type).toBe("crawler")
+    expect(result.provider).toBe("meta")
+    expect(result.evidence).toContain("purpose:training_crawl")
+  })
+
   test("classifies curl as generic bot", () => {
     const result = classifyActor({ userAgent: "curl/8.4.0" })
     expect(result.type).toBe("bot")

@@ -7,12 +7,23 @@ const apiBase = (process.env.ZANI_API || "http://localhost:5173").replace(
   /\/$/,
   ""
 )
-const email = process.env.ZANI_DEV_EMAIL || "francocanzani@gmail.com"
+const email = process.env.ZANI_DEV_EMAIL || "dev@localhost.test"
 const workspaceSlug = process.env.ZANI_WORKSPACE_SLUG || "phase2"
 const domain = "localhost"
-const siteName = "Lumenboard Demo"
+const siteName = "Kite Demo"
 const root = resolve(import.meta.dirname, "..")
 const envPath = resolve(root, ".env")
+
+type ConversionSpec =
+  | { kind: "event"; eventName: string; label: string }
+  | { kind: "page"; pathPattern: string; label: string }
+
+const demoGoals: ConversionSpec[] = [
+  { kind: "page", pathPattern: "/pricing", label: "Viewed pricing" },
+  { kind: "event", eventName: "pricing_plan_selected", label: "Selected plan" },
+  { kind: "event", eventName: "signup_started", label: "Started signup" },
+  { kind: "page", pathPattern: "/welcome", label: "Completed signup" },
+]
 
 async function main() {
   const jar = new Map<string, string>()
@@ -90,6 +101,7 @@ async function main() {
     sites?: Array<{ id: string; domain: string; name: string }>
   }
   let site = (sitesBody.sites || []).find((row) => row.domain === domain)
+  let writeKey = ""
 
   if (!site) {
     const created = await api(`/api/v1/workspaces/${workspaceSlug}/sites`, {
@@ -107,47 +119,108 @@ async function main() {
       )
     }
     site = createdBody.site
-    const writeKey = createdBody.writeKey || createdBody.site.writeKey
+    writeKey = createdBody.writeKey || createdBody.site.writeKey || ""
     if (!writeKey) {
       throw new Error("create site succeeded without writeKey")
     }
-    writeEnv(writeKey, site.id)
     console.log(`Created site ${site.id} (${site.domain})`)
-    console.log(`Wrote ${envPath}`)
-    return
+  } else {
+    const rotated = await api(
+      `/api/v1/workspaces/${workspaceSlug}/sites/${site.id}/write-key`,
+      { method: "POST", body: "{}" }
+    )
+    const rotatedBody = (await rotated.json()) as { writeKey?: string }
+    if (!rotated.ok || !rotatedBody.writeKey) {
+      throw new Error(
+        `rotate write key failed (${rotated.status}): ${JSON.stringify(rotatedBody)}`
+      )
+    }
+    writeKey = rotatedBody.writeKey
+    console.log(`Updated write key for existing site ${site.id} (${site.domain})`)
   }
 
-  const rotated = await api(
-    `/api/v1/workspaces/${workspaceSlug}/sites/${site.id}/write-key`,
-    { method: "POST", body: "{}" }
-  )
-  const rotatedBody = (await rotated.json()) as { writeKey?: string }
-  if (!rotated.ok || !rotatedBody.writeKey) {
-    throw new Error(
-      `rotate write key failed (${rotated.status}): ${JSON.stringify(rotatedBody)}`
-    )
-  }
-  writeEnv(rotatedBody.writeKey, site.id)
-  console.log(`Updated write key for existing site ${site.id} (${site.domain})`)
+  writeEnv(writeKey, site.id)
   console.log(`Wrote ${envPath}`)
+
+  await ensureDemoGoalsAndFunnel(api, site.id)
+}
+
+async function ensureDemoGoalsAndFunnel(
+  api: (path: string, init?: RequestInit) => Promise<Response>,
+  siteId: string
+) {
+  const base = `/api/v1/workspaces/${workspaceSlug}/sites/${siteId}`
+
+  const existingConversionsRes = await api(`${base}/conversions`)
+  if (!existingConversionsRes.ok) return
+  const existingConversionsBody = (await existingConversionsRes.json()) as {
+    definitions?: Array<{
+      id: string
+      kind: "event" | "page"
+      eventName: string
+      pathPattern: string
+    }>
+  }
+  const existing = existingConversionsBody.definitions || []
+
+  const stepIds: string[] = []
+  for (const goal of demoGoals) {
+    const match = existing.find((row) =>
+      goal.kind === "event"
+        ? row.kind === "event" && row.eventName === goal.eventName
+        : row.kind === "page" && row.pathPattern === goal.pathPattern
+    )
+    if (match) {
+      stepIds.push(match.id)
+      continue
+    }
+    const created = await api(`${base}/conversions`, {
+      method: "POST",
+      body: JSON.stringify(goal),
+    })
+    if (!created.ok) continue
+    const body = (await created.json()) as { definition?: { id: string } }
+    if (body.definition?.id) stepIds.push(body.definition.id)
+  }
+
+  if (stepIds.length < 2) return
+
+  const funnelsRes = await api(`${base}/funnels`)
+  if (!funnelsRes.ok) return
+  const funnelsBody = (await funnelsRes.json()) as {
+    funnels?: Array<{ name: string }>
+  }
+  const hasFunnel = (funnelsBody.funnels || []).some(
+    (row) => row.name === "Signup funnel"
+  )
+  if (!hasFunnel) {
+    const created = await api(`${base}/funnels`, {
+      method: "POST",
+      body: JSON.stringify({ name: "Signup funnel", steps: stepIds }),
+    })
+    if (created.ok) {
+      console.log("Created default goals and Signup funnel")
+    }
+  }
 }
 
 function writeEnv(writeKey: string, siteId: string) {
   const existing = existsSync(envPath) ? readFileSync(envPath, "utf8") : ""
+  const managed = [
+    "VITE_ZANI_WRITE_KEY=",
+    "VITE_ZANI_SCRIPT_URL=",
+    "VITE_ZANI_HOST=",
+    "VITE_ZANI_SITE_ID=",
+    "VITE_ZANI_WORKSPACE_SLUG=",
+  ]
   const lines = existing
     .split("\n")
-    .filter(
-      (line) =>
-        line &&
-        !line.startsWith("VITE_ZANI_WRITE_KEY=") &&
-        !line.startsWith("VITE_ZANI_SCRIPT_URL=") &&
-        !line.startsWith("VITE_ZANI_HOST=") &&
-        !line.startsWith("VITE_ZANI_SITE_ID=")
-    )
+    .filter((line) => line && !managed.some((prefix) => line.startsWith(prefix)))
   lines.push(`VITE_ZANI_WRITE_KEY=${writeKey}`)
-  lines.push("VITE_ZANI_SCRIPT_URL=http://localhost:5173/script.js")
-  lines.push("VITE_ZANI_HOST=http://localhost:5173")
+  lines.push(`VITE_ZANI_SCRIPT_URL=${apiBase}/script.js`)
+  lines.push(`VITE_ZANI_HOST=${apiBase}`)
   lines.push(`VITE_ZANI_SITE_ID=${siteId}`)
+  lines.push(`VITE_ZANI_WORKSPACE_SLUG=${workspaceSlug}`)
   writeFileSync(envPath, `${lines.join("\n")}\n`)
 }
 

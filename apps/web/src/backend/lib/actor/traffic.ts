@@ -45,9 +45,11 @@ export function actorFieldsFromClassification(
 ): {
   actorType: ActorType
   actorProvider: string
+  actorVerified: number
 } {
   return {
     actorType: classification.type,
     actorProvider: classification.provider ?? "",
+    actorVerified: classification.verified ? 1 : 0,
   }
 }

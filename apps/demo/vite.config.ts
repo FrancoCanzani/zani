@@ -7,32 +7,25 @@ const root = resolve(import.meta.dirname)
 const cleanPages: Record<string, string> = {
   "/pricing": "/pricing.html",
   "/signup": "/signup.html",
-  "/about": "/about.html",
-  "/contact": "/contact.html",
-  "/docs": "/docs/index.html",
-  "/docs/": "/docs/index.html",
-  "/docs/getting-started": "/docs/getting-started.html",
-  "/docs/api": "/docs/api.html",
-  "/docs/sdk": "/docs/sdk.html",
-  "/lab": "/lab/index.html",
-  "/lab/": "/lab/index.html",
-  "/lab/broken-link": "/lab/broken-link.html",
-  "/lab/js-error": "/lab/js-error.html",
-  "/lab/slow": "/lab/slow.html",
+  "/welcome": "/welcome.html",
+  "/docs": "/docs.html",
+  "/docs/": "/docs.html",
+  "/lab": "/lab.html",
+  "/lab/": "/lab.html",
 }
 
-function demoFailures(): Plugin {
+function demoMiddleware(): Plugin {
   return {
-    name: "lumenboard-demo-failures",
+    name: "kite-demo-middleware",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url || "/"
         const path = url.split("?")[0] || "/"
         const query = url.includes("?") ? url.slice(url.indexOf("?")) : ""
 
-        if (path === "/lab/slow" || path.startsWith("/lab/slow/")) {
+        if (path === "/lab/slow") {
           setTimeout(() => {
-            req.url = `/lab/slow.html${query}`
+            req.url = `/lab.html${query}`
             next()
           }, 2200)
           return
@@ -66,7 +59,7 @@ function demoFailures(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [demoFailures()],
+  plugins: [demoMiddleware()],
   server: {
     port: 5180,
     strictPort: true,
@@ -82,17 +75,10 @@ export default defineConfig({
       input: {
         main: resolve(root, "index.html"),
         pricing: resolve(root, "pricing.html"),
-        docs: resolve(root, "docs/index.html"),
-        docsGettingStarted: resolve(root, "docs/getting-started.html"),
-        docsApi: resolve(root, "docs/api.html"),
-        docsSdk: resolve(root, "docs/sdk.html"),
+        docs: resolve(root, "docs.html"),
         signup: resolve(root, "signup.html"),
-        about: resolve(root, "about.html"),
-        contact: resolve(root, "contact.html"),
-        lab: resolve(root, "lab/index.html"),
-        labBroken: resolve(root, "lab/broken-link.html"),
-        labJsError: resolve(root, "lab/js-error.html"),
-        labSlow: resolve(root, "lab/slow.html"),
+        welcome: resolve(root, "welcome.html"),
+        lab: resolve(root, "lab.html"),
         notFound: resolve(root, "404.html"),
       },
     },

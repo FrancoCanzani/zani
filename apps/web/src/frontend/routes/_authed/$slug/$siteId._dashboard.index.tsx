@@ -1,21 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { preloadSiteStats } from "@features/sites/api"
-import { statsSearch } from "@features/sites/lib/search"
+import { prefetchSiteStats } from "@features/sites/api"
 import { SitePage } from "@features/sites/components/site-page"
+import { statsSearch } from "@features/sites/lib/search"
 
 export const Route = createFileRoute(
   "/_authed/$slug/$siteId/_dashboard/"
 )({
-  loaderDeps: ({ search }) => ({ ...statsSearch(search), live: search.live }),
-  loader: async ({ context, params, deps: { live, ...search } }) => {
+  loaderDeps: ({ search }) => ({
+    ...statsSearch(search),
+    compare: search.compare,
+    compareFrom: search.compareFrom,
+    compareTo: search.compareTo,
+    live: search.live,
+  }),
+  loader: ({ context, params, deps: { live, ...search }, cause }) => {
     if (live) return
-    await preloadSiteStats(
-      context.queryClient,
-      params.slug,
-      params.siteId,
-      search
-    )
+    prefetchSiteStats(context.queryClient, params.slug, params.siteId, search, {
+      includeBreakdowns: cause !== "preload",
+    })
   },
   component: SitePage,
 })

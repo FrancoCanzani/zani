@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { Suspense, useMemo, useState, type ReactNode } from "react"
 import {
   useMutation,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
@@ -33,6 +34,7 @@ import {
   EmptyTitle,
 } from "@components/ui/empty"
 import { Input } from "@components/ui/input"
+import { Skeleton } from "@components/ui/skeleton"
 
 import {
   changePercent,
@@ -43,6 +45,7 @@ import {
   type Site,
   type SiteSummary,
 } from "@features/sites/api"
+import { SitesPageSkeleton } from "@features/sites/components/skeletons"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 import {
   canManageBusiness,
@@ -104,7 +107,16 @@ function changeLabel(change: number, label: string) {
   return <Delta value={change} label={label} />
 }
 
-function SiteVisitors({ summary }: { summary: SiteSummary | undefined }) {
+function SiteVisitors({
+  summary,
+  loading,
+}: {
+  summary: SiteSummary | undefined
+  loading: boolean
+}) {
+  if (loading) {
+    return <Skeleton className="ml-auto h-4 w-16" />
+  }
   if (!summary || !hasCount(summary.visitors, summary.previousVisitors)) {
     return null
   }
@@ -148,7 +160,13 @@ function SortHeader({
   )
 }
 
-function TotalsRow({ summaries }: { summaries: SiteSummary[] }) {
+function TotalsRow({
+  summaries,
+  loading,
+}: {
+  summaries: SiteSummary[]
+  loading: boolean
+}) {
   const visitors = summaries.reduce((sum, row) => sum + row.visitors, 0)
   const previousVisitors = summaries.reduce(
     (sum, row) => sum + row.previousVisitors,
@@ -161,7 +179,9 @@ function TotalsRow({ summaries }: { summaries: SiteSummary[] }) {
     <tr className="border-t border-foreground/15">
       <td className="py-3 font-medium">Total</td>
       <td className="py-3 text-right font-mono text-xs text-muted-foreground">
-        {showVisitors ? (
+        {loading ? (
+          <Skeleton className="ml-auto h-4 w-20" />
+        ) : showVisitors ? (
           <MetricPair
             total={visitors.toLocaleString()}
             variation={changeLabel(
@@ -216,10 +236,18 @@ function metricValue(summary: SiteSummary | undefined, key: SortKey) {
 }
 
 export function SitesPage() {
+  return (
+    <Suspense fallback={<SitesPageSkeleton />}>
+      <SitesContent />
+    </Suspense>
+  )
+}
+
+function SitesContent() {
   const { slug } = routeApi.useParams()
   const queryClient = useQueryClient()
   const { data } = useSuspenseQuery(sitesQueryOptions(slug))
-  const { data: summaryRows } = useSuspenseQuery(sitesSummaryQueryOptions(slug))
+  const summaryQuery = useQuery(sitesSummaryQueryOptions(slug))
   const { data: workspaceData } = useSuspenseQuery(workspaceQueryOptions(slug))
   const role = parseWorkspaceRole(workspaceData.workspace.role)
   const canManage = role ? canManageBusiness(role) : false
@@ -231,8 +259,8 @@ export function SitesPage() {
   const [mode, setMode] = useState<"pause" | "delete">("pause")
   const [deleteConfirm, setDeleteConfirm] = useState("")
   const summaries = useMemo(
-    () => new Map(summaryRows.map((row) => [row.siteId, row])),
-    [summaryRows]
+    () => new Map((summaryQuery.data ?? []).map((row) => [row.siteId, row])),
+    [summaryQuery.data]
   )
 
   const sortedSites = useMemo(() => {
@@ -384,7 +412,10 @@ export function SitesPage() {
                       </Link>
                     </td>
                     <td className="py-3 text-right font-mono text-xs text-muted-foreground">
-                      <SiteVisitors summary={summary} />
+                      <SiteVisitors
+                        summary={summary}
+                        loading={summaryQuery.isPending}
+                      />
                     </td>
                     <td className="py-2 text-right">
                       {canManage ? (
@@ -401,7 +432,10 @@ export function SitesPage() {
             </tbody>
             {sortedSites.length > 1 ? (
               <tfoot>
-                <TotalsRow summaries={activeSummaries} />
+                <TotalsRow
+                  summaries={activeSummaries}
+                  loading={summaryQuery.isPending}
+                />
               </tfoot>
             ) : null}
           </table>

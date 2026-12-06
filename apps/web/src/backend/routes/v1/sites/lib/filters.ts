@@ -93,6 +93,7 @@ export function operatorForKey(
 }
 
 const stringFilterKeys = [
+  "actor_provider",
   "path",
   "referrer",
   "referrer_path",
@@ -108,10 +109,16 @@ const stringFilterKeys = [
   "utm_campaign",
   "utm_content",
   "utm_term",
-] as const satisfies ReadonlyArray<Exclude<FilterKey, "actor" | "source" | "prop" | "prop_value">>
+] as const satisfies ReadonlyArray<
+  Exclude<
+    FilterKey,
+    "actor" | "actor_purpose" | "http_status" | "source" | "prop" | "prop_value"
+  >
+>
 
 const dimensionColumns: Record<(typeof stringFilterKeys)[number], AnyColumn> =
   {
+    actor_provider: event.actorProvider,
     path: event.path,
     referrer: event.referrerHost,
     referrer_path: event.referrerPath,
@@ -170,8 +177,59 @@ export function propFilterConditions(query: FilterQuery): SQL[] {
 export function hasPropFilters(query: FilterQuery) {
   return (
     parseFilterValues(query.prop).length > 0 ||
-    parseFilterValues(query.prop_value).length > 0
+    parseFilterValues(query.prop_value).length > 0 ||
+    parseFilterValues(query.actor_purpose).length > 0 ||
+    parseFilterValues(query.http_status).length > 0
   )
+}
+
+export function propFilterExistsCondition(query: FilterQuery): SQL | undefined {
+  const parts: SQL[] = []
+  const userConditions = propFilterConditions(query)
+  if (userConditions.length > 0) {
+    parts.push(
+      sql`exists (select 1 from ${eventProp} where ${and(
+        eq(eventProp.eventId, event.id),
+        ...userConditions
+      )})`
+    )
+  }
+  const purposeValues = parseFilterValues(query.actor_purpose)
+  if (purposeValues.length > 0) {
+    const match = columnMatch(
+      eventProp.value,
+      operatorForKey(query, "actor_purpose"),
+      purposeValues
+    )
+    if (match) {
+      parts.push(
+        sql`exists (select 1 from ${eventProp} where ${and(
+          eq(eventProp.eventId, event.id),
+          eq(eventProp.key, "$actor_purpose"),
+          match
+        )})`
+      )
+    }
+  }
+  const statusValues = parseFilterValues(query.http_status)
+  if (statusValues.length > 0) {
+    const match = columnMatch(
+      eventProp.value,
+      operatorForKey(query, "http_status"),
+      statusValues
+    )
+    if (match) {
+      parts.push(
+        sql`exists (select 1 from ${eventProp} where ${and(
+          eq(eventProp.eventId, event.id),
+          eq(eventProp.key, "$http_status"),
+          match
+        )})`
+      )
+    }
+  }
+  if (parts.length === 0) return undefined
+  return parts.length === 1 ? parts[0] : and(...parts)
 }
 
 void filterKeys

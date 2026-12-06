@@ -13,6 +13,7 @@ export async function touchAnalyticsSession(
     session: SessionizeResult
     actorType: string
     actorProvider: string
+    actorVerified?: number
     ingestChannel: string
     timestamp: number
     path: string
@@ -22,6 +23,7 @@ export async function touchAnalyticsSession(
 ) {
   const isPageview = input.eventName === "pageview"
   const simulationId = input.simulationId?.trim() || ""
+  const actorVerified = input.actorVerified ? 1 : 0
   await db
     .insert(analyticsSession)
     .values({
@@ -32,6 +34,7 @@ export async function touchAnalyticsSession(
       sessionKind: input.session.sessionKind,
       actorType: input.actorType,
       actorProvider: input.actorProvider,
+      actorVerified,
       ingestChannel: input.ingestChannel,
       taskId: input.session.taskId,
       simulationId,
@@ -57,6 +60,7 @@ export async function touchAnalyticsSession(
           : sql`${analyticsSession.landingPath}`,
         actorType: input.actorType,
         actorProvider: input.actorProvider,
+        actorVerified: sql`max(${analyticsSession.actorVerified}, ${actorVerified})`,
         journeyId: input.session.journeyId,
         sessionKind: input.session.sessionKind,
         taskId: input.session.taskId,

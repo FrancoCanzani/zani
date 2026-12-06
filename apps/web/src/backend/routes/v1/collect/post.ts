@@ -198,10 +198,11 @@ export const post = new Hono<AppEnv>().post(
         value: session.taskId.slice(0, 255),
       })
     }
-    if (matchProviderSignature(userAgent) || selfReported || verification) {
+    const signature = matchProviderSignature(userAgent)
+    if (signature?.purpose) {
       identityProps.push({
-        key: "actor_verified",
-        value: actor.verified ? "true" : "false",
+        key: "$actor_purpose",
+        value: signature.purpose,
       })
     }
 
@@ -232,6 +233,7 @@ export const post = new Hono<AppEnv>().post(
       session,
       actorType: actorFields.actorType,
       actorProvider: actorFields.actorProvider,
+      actorVerified: actorFields.actorVerified,
       ingestChannel: "browser",
       timestamp: now,
       path: dims.path,
