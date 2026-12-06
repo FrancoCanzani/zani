@@ -23,6 +23,8 @@ describe("sourceFor", () => {
 
   test("utm source wins over referrer host", () => {
     expect(sourceFor("Newsletter", "claude.ai")).toBe("newsletter")
+    expect(sourceFor("chatgpt.com", "")).toBe("chatgpt")
+    expect(sourceFor("perplexity.ai", "")).toBe("perplexity")
   })
 
   test("empty referrer is direct", () => {

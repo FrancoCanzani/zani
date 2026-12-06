@@ -361,9 +361,17 @@ export function buildSimulation(siteId: string, now = Date.now()) {
       if (visitStart > now - 60_000) continue
       let at = visitStart
 
-      const landing = pick(channel.landings, random())
+      const aiDiscoveryPages = ["/llms.txt", "/robots.txt", "/sitemap.xml"]
+      const landing =
+        automated && random() < 0.14
+          ? pick(aiDiscoveryPages, random())
+          : pick(channel.landings, random())
       const pages = [landing]
-      const depth = random() < 0.42 ? 1 : 1 + Math.ceil(random() * 4)
+      const depth = automated
+        ? 1
+        : random() < 0.42
+          ? 1
+          : 1 + Math.ceil(random() * 4)
       for (let page = 1; page < depth; page += 1) {
         pages.push(weighted(nextPages, random()).path)
       }
@@ -388,7 +396,7 @@ export function buildSimulation(siteId: string, now = Date.now()) {
         actorType,
         actorProvider,
         actorVerified,
-        ingestChannel: "browser",
+        ingestChannel: automated ? "server" : "browser",
         utmSource: channel.utmSource,
         utmMedium: channel.utmMedium,
         utmCampaign: channel.utmCampaign,

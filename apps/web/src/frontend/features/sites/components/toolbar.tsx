@@ -74,6 +74,7 @@ function rangeTriggerLabel(search: SiteSearch) {
 
 type ToolbarSurface =
   | "traffic"
+  | "ai"
   | "activity"
   | "replay"
   | "other"
@@ -81,6 +82,16 @@ type ToolbarSurface =
 function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
   const matchRoute = useMatchRoute()
   const params = { slug, siteId }
+  if (
+    matchRoute({
+      to: "/$slug/$siteId/ai",
+      params,
+      fuzzy: false,
+      includeSearch: false,
+    })
+  ) {
+    return "ai"
+  }
   if (
     matchRoute({
       to: "/$slug/$siteId/activity",
@@ -134,7 +145,8 @@ export function Toolbar({
   const showFilter = surface === "traffic" || surface === "activity"
   const showActor =
     surface === "traffic" || surface === "activity" || surface === "replay"
-  const showRange = surface === "traffic" || surface === "activity"
+  const showRange =
+    surface === "traffic" || surface === "ai" || surface === "activity"
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {search.live && surface === "traffic" ? (

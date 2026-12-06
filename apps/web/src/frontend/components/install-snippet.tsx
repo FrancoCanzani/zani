@@ -128,14 +128,23 @@ const serverRuntimeLabels: Record<ServerRuntime, string> = {
   fetch: "Fetch",
 }
 
-function workerServerSource(serverKey: string) {
+const botUserAgentPattern =
+  "/gptbot|oai-searchbot|chatgpt-user|oai-operator|claudebot|claude-searchbot|claude-user|anthropic-ai|perplexitybot|perplexity-user|google-extended|googlebot|bingbot|applebot|bytespider|meta-external/i"
+
+function workerServerSource(serverKey: string, botsOnly: boolean) {
   const endpoint = `${window.location.origin}/api/v1/collect/server`
   return [
+    ...(botsOnly ? [`const AI_BOT = ${botUserAgentPattern}`, ""] : []),
     "export default {",
     "  async fetch(request: Request, env: unknown, ctx: ExecutionContext) {",
     "    const response = await fetch(request)",
-    "    const accept = request.headers.get('accept') ?? ''",
-    "    if (request.method === 'GET' && !accept.includes('text/css')) {",
+    '    const ua = request.headers.get("user-agent") ?? ""',
+    ...(botsOnly
+      ? ["    if (request.method === 'GET' && AI_BOT.test(ua)) {"]
+      : [
+          "    const accept = request.headers.get('accept') ?? ''",
+          "    if (request.method === 'GET' && !accept.includes('text/css')) {",
+        ]),
     "      ctx.waitUntil(",
     `        fetch("${endpoint}", {`,
     '          method: "POST",',
@@ -144,14 +153,14 @@ function workerServerSource(serverKey: string) {
     `            "x-server-key": "${serverKey}",`,
     "          },",
     "          body: JSON.stringify({",
-    '            type: "page_view",',
+    `            type: "${botsOnly ? "crawler" : "page_view"}",`,
     "            status: response.status,",
     "            page: {",
     "              path: new URL(request.url).pathname,",
     '              referrer: request.headers.get("referer") ?? undefined,',
     "            },",
     "            request: {",
-    '              userAgent: request.headers.get("user-agent") ?? "",',
+    "              userAgent: ua,",
     '              ip: request.headers.get("cf-connecting-ip") ?? undefined,',
     "            },",
     "          }),",
@@ -164,14 +173,17 @@ function workerServerSource(serverKey: string) {
   ].join("\n")
 }
 
-function nextMiddlewareServerSource(serverKey: string) {
+function nextMiddlewareServerSource(serverKey: string, botsOnly: boolean) {
   const endpoint = `${window.location.origin}/api/v1/collect/server`
   return [
     "// middleware.ts",
     'import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server"',
+    ...(botsOnly ? ["", `const AI_BOT = ${botUserAgentPattern}`] : []),
     "",
     "export function middleware(request: NextRequest, event: NextFetchEvent) {",
     "  const response = NextResponse.next()",
+    '  const ua = request.headers.get("user-agent") ?? ""',
+    ...(botsOnly ? ["  if (!AI_BOT.test(ua)) return response"] : []),
     "  event.waitUntil(",
     `    fetch("${endpoint}", {`,
     '      method: "POST",',
@@ -180,20 +192,24 @@ function nextMiddlewareServerSource(serverKey: string) {
     `        "x-server-key": "${serverKey}",`,
     "      },",
     "      body: JSON.stringify({",
-    '        type: "page_view",',
+    `        type: "${botsOnly ? "crawler" : "page_view"}",`,
     "        status: response.status,",
     "        page: {",
     "          path: request.nextUrl.pathname,",
     '          referrer: request.headers.get("referer") ?? undefined,',
     "        },",
     "        request: {",
-    '          userAgent: request.headers.get("user-agent") ?? "",',
+    "          userAgent: ua,",
     '          ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),',
     "        },",
     "      }),",
     "    })",
     "  )",
     "  return response",
+    "}",
+    "",
+    "export const config = {",
+    '  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],',
     "}",
   ].join("\n")
 }
@@ -208,7 +224,7 @@ function fetchServerSource(serverKey: string) {
     `    "x-server-key": "${serverKey}",`,
     "  },",
     "  body: JSON.stringify({",
-    '    type: "page_view",',
+    '    type: "crawler",',
     "    status: res.status,",
     '    page: { path: "/pricing" },',
     "    request: {",
@@ -228,6 +244,7 @@ export function ServerInstallSnippet({
   note: string
 }) {
   const [runtime, setRuntime] = useState<ServerRuntime>("worker")
+  const [botsOnly, setBotsOnly] = useState(true)
 
   return (
     <section className="space-y-3 text-sm">
@@ -235,24 +252,40 @@ export function ServerInstallSnippet({
         <h3 className="text-muted-foreground">Server key</h3>
         <WriteKeyLine value={serverKey} label="Copy server key" />
       </div>
-      <Segmented
-        label="Server runtime"
-        options={serverRuntimes}
-        value={runtime}
-        labels={serverRuntimeLabels}
-        onChange={setRuntime}
-      />
+      <div className="flex flex-wrap items-center gap-4">
+        <Segmented
+          label="Server runtime"
+          options={serverRuntimes}
+          value={runtime}
+          labels={serverRuntimeLabels}
+          onChange={setRuntime}
+        />
+        {runtime !== "fetch" ? (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={botsOnly}
+              onCheckedChange={setBotsOnly}
+            />
+            Bots only (avoid double-counting humans)
+          </label>
+        ) : null}
+      </div>
       <PlainBlock
         language="ts"
         source={
           runtime === "worker"
-            ? workerServerSource(serverKey)
+            ? workerServerSource(serverKey, botsOnly)
             : runtime === "nextjs"
-              ? nextMiddlewareServerSource(serverKey)
+              ? nextMiddlewareServerSource(serverKey, botsOnly)
               : fetchServerSource(serverKey)
         }
       />
-      <p className="text-muted-foreground">{note}</p>
+      <p className="text-muted-foreground">
+        Accepts a single event or a batch via{" "}
+        <code className="font-mono text-xs">{`{ events: [...] }`}</code> (up to
+        50 per request). {note}
+      </p>
     </section>
   )
 }

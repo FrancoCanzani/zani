@@ -4,6 +4,7 @@ import {
   PlayIcon,
   Rows3Icon,
   SettingsIcon,
+  SparklesIcon,
 } from "lucide-react"
 import { MotionConfig, motion } from "motion/react"
 import { cn } from "cn"
@@ -19,6 +20,12 @@ const tabs = [
     to: "/$slug/$siteId",
     label: "Traffic",
     icon: ChartColumnIcon,
+    dashboard: true,
+  },
+  {
+    to: "/$slug/$siteId/ai",
+    label: "AI",
+    icon: SparklesIcon,
     dashboard: true,
   },
   {

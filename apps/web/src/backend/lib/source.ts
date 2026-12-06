@@ -21,7 +21,13 @@ const knownReferrers: Array<[RegExp, string]> = [
 ]
 
 export function sourceFor(utmSource: string, referrerHost: string) {
-  if (utmSource) return utmSource.toLowerCase()
+  if (utmSource) {
+    const normalized = utmSource.toLowerCase()
+    for (const [pattern, name] of knownReferrers) {
+      if (pattern.test(normalized)) return name
+    }
+    return normalized
+  }
   if (!referrerHost) return "direct"
   for (const [pattern, name] of knownReferrers) {
     if (pattern.test(referrerHost)) return name

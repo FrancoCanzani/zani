@@ -943,3 +943,123 @@ export async function deleteRecording(
   if (!response.ok) throw new Error("Could not delete recording.")
   return requireJson<{ ok: true }>(response, "ok")
 }
+
+export type AiReport = {
+  conversionLabel: string
+  summary: {
+    searchIndexCrawls: number
+    liveCitations: number
+    trainingCrawls: number
+    totalCrawls: number
+    verifiedCrawls: number
+    crawlErrors: number
+    aiReferrals: number
+    aiConversions: number
+    aiConversionRate: number | null
+    searchReferrals: number
+    searchConversions: number
+    searchConversionRate: number | null
+  }
+  providers: Array<{
+    provider: string
+    source: string
+    label: string
+    indexCrawls: number
+    liveCitations: number
+    trainingCrawls: number
+    errors: number
+    verified: number
+    referrals: number
+    conversions: number
+    conversionRate: number | null
+  }>
+  pages: Array<{
+    path: string
+    indexCrawls: number
+    liveCitations: number
+    trainingCrawls: number
+    errors: number
+    referrals: number
+    conversions: number
+    humanVisitors: number
+    isDiscoveryFile: boolean
+  }>
+  errors: Array<{
+    path: string
+    provider: string
+    status: string
+    count: number
+    lastSeenAt: number
+  }>
+  recentSessions: Array<{
+    sessionId: string
+    source: string
+    landingPath: string
+    startedAt: number
+    durationMs: number
+    pageviewCount: number
+    converted: boolean
+    recordingId: string | null
+  }>
+}
+
+export type AiReadinessAudit = {
+  domain: string
+  checkedAt: number
+  skippedReason?: string
+  robotsTxt: {
+    found: boolean
+    status: number | null
+  }
+  llmsTxt: {
+    found: boolean
+    status: number | null
+    bytes: number
+  }
+  bots: Array<{
+    bot: string
+    provider: string
+    purpose: "search_index" | "user_retrieval" | "training_crawl"
+    status: "allowed" | "blocked" | "unspecified"
+  }>
+}
+
+export function siteAiQueryOptions(
+  slug: string,
+  siteId: string,
+  range: StatsRange,
+  goal?: string
+) {
+  return queryOptions({
+    queryKey: ["site-ai", slug, siteId, range, goal ?? ""] as const,
+    queryFn: async () =>
+      requireJson<AiReport>(
+        await api.workspaces[":slug"].sites[":siteId"].ai.$get({
+          param: { slug, siteId },
+          query: {
+            start: range.start,
+            end: range.end,
+            grain: range.grain,
+            ...(range.tz ? { tz: range.tz } : {}),
+            ...(goal ? { goal } : {}),
+          },
+        }),
+        "summary"
+      ),
+    staleTime: statsStaleMs,
+  })
+}
+
+export function siteAiAuditQueryOptions(slug: string, siteId: string) {
+  return queryOptions({
+    queryKey: ["site-ai-audit", slug, siteId] as const,
+    queryFn: async () =>
+      requireJson<AiReadinessAudit>(
+        await api.workspaces[":slug"].sites[":siteId"].ai.audit.$get({
+          param: { slug, siteId },
+        }),
+        "bots"
+      ),
+    staleTime: 5 * 60_000,
+  })
+}

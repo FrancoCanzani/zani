@@ -22,6 +22,7 @@ import { requireWorkspaceMember } from "../../../middleware/workspace"
 import type { AppEnv } from "../../../types"
 import { workspaceFromContext } from "../workspaces/lib/context"
 
+import { auditSiteAiReadiness, loadAiReport } from "./lib/ai"
 import {
   conversionMatchCondition,
   getConversionDefinition,
@@ -745,5 +746,69 @@ export const get = new Hono<AppEnv>()
         },
         200
       )
+    }
+  )
+  .get(
+    "/:siteId/ai",
+    requireSession,
+    requireWorkspaceMember,
+    zValidator(
+      "query",
+      z.object({
+        start: z.string().trim().min(1),
+        end: z.string().trim().min(1),
+        grain: statsQuerySchema.shape.grain,
+        tz: statsQuerySchema.shape.tz,
+        goal: statsQuerySchema.shape.goal,
+      })
+    ),
+    async (c) => {
+      const query = c.req.valid("query")
+      const parsed = parseRange(query)
+      if (!parsed.ok) {
+        return c.json(
+          { error: "invalid_range" as const, message: parsed.message },
+          400
+        )
+      }
+
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const report = await loadAiReport(db, {
+        siteId: matched.id,
+        range: parsed.range,
+        goalId: query.goal,
+      })
+
+      return c.json(report, 200)
+    }
+  )
+  .get(
+    "/:siteId/ai/audit",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
+
+      const audit = await auditSiteAiReadiness(matched.domain)
+      return c.json(audit, 200)
     }
   )

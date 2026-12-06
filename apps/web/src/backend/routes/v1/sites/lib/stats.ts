@@ -398,10 +398,17 @@ export async function averageVisitDurationMs(
   return Number.isFinite(value) ? value : null
 }
 
-function sourceSql() {
+export function sourceSql() {
   const host = event.referrerHost
+  const utm = sql`lower(${event.utmSource})`
   return sql<string>`case
-    when ${event.utmSource} != '' then lower(${event.utmSource})
+    when ${utm} in ('chatgpt.com', 'openai.com') then 'chatgpt'
+    when ${utm} in ('perplexity.ai', 'www.perplexity.ai') then 'perplexity'
+    when ${utm} = 'claude.ai' then 'claude'
+    when ${utm} in ('gemini.google.com', 'bard.google.com') then 'gemini'
+    when ${utm} = 'copilot.microsoft.com' then 'copilot'
+    when ${utm} = 'meta.ai' then 'meta ai'
+    when ${event.utmSource} != '' then ${utm}
     when ${host} = '' then 'direct'
     when ${host} = 'chatgpt.com' or ${host} like '%.chatgpt.com' or ${host} = 'openai.com' or ${host} like '%.openai.com' then 'chatgpt'
     when ${host} = 'gemini.google.com' or ${host} = 'bard.google.com' then 'gemini'

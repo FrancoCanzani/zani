@@ -388,6 +388,29 @@ export function SettingsSectionSkeleton({
   )
 }
 
+export function AiPageSkeleton() {
+  return (
+    <div className="space-y-3 pb-24">
+      <section className="rounded-xl border border-border/70 bg-card p-4">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="rounded-lg bg-muted/40 px-3 py-2.5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="mt-2 h-6 w-16" />
+              <Skeleton className="mt-1.5 h-3 w-24" />
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="grid gap-3 md:grid-cols-2">
+        <BreakdownCardSkeleton title="AI platforms" />
+        <BreakdownCardSkeleton title="Crawl health" />
+      </div>
+      <BreakdownCardSkeleton title="Pages" />
+    </div>
+  )
+}
+
 export function SiteSettingsPageSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">

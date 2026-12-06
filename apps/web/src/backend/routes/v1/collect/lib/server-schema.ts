@@ -44,3 +44,12 @@ export const serverCollectBodySchema = z.object({
 })
 
 export type ServerCollectBody = z.infer<typeof serverCollectBodySchema>
+
+export const serverCollectPayloadSchema = z.union([
+  serverCollectBodySchema,
+  z.object({
+    events: z.array(serverCollectBodySchema).min(1).max(50),
+  }),
+])
+
+export type ServerCollectPayload = z.infer<typeof serverCollectPayloadSchema>

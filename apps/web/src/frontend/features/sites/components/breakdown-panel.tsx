@@ -295,7 +295,7 @@ function BreakdownBody({
 
   if (rows.length === 0) {
     return (
-      <p className="py-8 text-center text-xs text-muted-foreground">
+      <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
         No data in this range
       </p>
     )
