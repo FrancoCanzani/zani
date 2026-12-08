@@ -47,6 +47,7 @@ import {
   filterConditions,
   hasAutomatedActorFilter,
   loadBreakdownRows,
+  loadBucketActors,
   loadChartRates,
   parseRange,
   pointLimit,
@@ -77,15 +78,28 @@ export const get = new Hono<AppEnv>()
 
     return c.json({ sites: rows.map(serializeSite) }, 200)
   })
-  .get("/summary", requireSession, requireWorkspaceMember, async (c) => {
-    const current = workspaceFromContext(c.var)
-    const summaries = await loadSiteSummaries(
-      createDb(c.env),
-      current.workspace.id,
-      Date.now()
-    )
-    return c.json({ sites: summaries }, 200)
-  })
+  .get(
+    "/summary",
+    requireSession,
+    requireWorkspaceMember,
+    zValidator(
+      "query",
+      z.object({
+        range: z.enum(["24h", "7d", "30d"]).optional(),
+      })
+    ),
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const { range } = c.req.valid("query")
+      const summaries = await loadSiteSummaries(
+        createDb(c.env),
+        current.workspace.id,
+        Date.now(),
+        range ?? "7d"
+      )
+      return c.json({ sites: summaries }, 200)
+    }
+  )
   .get("/:siteId/setup", requireSession, requireWorkspaceMember, async (c) => {
     const current = workspaceFromContext(c.var)
     const db = createDb(c.env)
@@ -272,42 +286,71 @@ export const get = new Hono<AppEnv>()
         .from(event)
         .where(totalsWhere)
 
-      const [[totals], [seen], averageDurationMs, rows, chartRates, conversionPoints, openVisitors] =
-        await Promise.all([
-          totalsPromise,
-          db
-            .select({ id: event.id })
-            .from(event)
-            .where(and(eq(event.siteId, matched.id), liveEventCondition()))
-            .limit(1),
-          averageVisitDurationMs(db, matched.id, range, totalsWhere),
-          loadBreakdownRows(db, {
-            breakdown: query.breakdown,
-            where:
-              goalMatch &&
-              !goalExcludes &&
-              (query.breakdown === "prop_key" ||
-                query.breakdown === "prop_value")
-                ? and(where, goalMatch)
-                : scopedWhere,
-            grain: range.grain,
-            timeZone: query.tz,
-            filters: query,
-          }),
-          query.breakdown === undefined && (!query.goal || goalExcludes)
-            ? loadChartRates(db, matched.id, range, totalsWhere, query.tz)
-            : Promise.resolve(null),
-          query.breakdown === undefined && goalMatch && !goalExcludes
-            ? loadGoalSeries(db, goalScope, range, goalMatch, query.tz)
-            : Promise.resolve(undefined),
-          query.goal && !goalExcludes
-            ? db
-                .select({ visitors })
-                .from(event)
-                .where(openWhere)
-                .then((result) => asNumber(result[0]?.visitors))
-            : Promise.resolve(undefined),
-        ])
+      const allActorsBaseWhere = siteWhere(
+        matched.id,
+        range,
+        {
+          ...query,
+          actor: "all",
+          actor_provider: undefined,
+          actor_purpose: undefined,
+          http_status: undefined,
+        },
+        extra
+      )
+      const allActorsWhere = propExists
+        ? and(allActorsBaseWhere, propExists)
+        : allActorsBaseWhere
+
+      const [
+        [totals],
+        [seen],
+        averageDurationMs,
+        rows,
+        chartRates,
+        bucketActors,
+        conversionPoints,
+        openVisitors,
+      ] = await Promise.all([
+        totalsPromise,
+        db
+          .select({ id: event.id })
+          .from(event)
+          .where(and(eq(event.siteId, matched.id), liveEventCondition()))
+          .limit(1),
+        averageVisitDurationMs(db, matched.id, range, totalsWhere),
+        loadBreakdownRows(db, {
+          breakdown: query.breakdown,
+          where:
+            goalMatch &&
+            !goalExcludes &&
+            (query.breakdown === "prop_key" ||
+              query.breakdown === "prop_value")
+              ? and(where, goalMatch)
+              : scopedWhere,
+          grain: range.grain,
+          timeZone: query.tz,
+          filters: query,
+        }),
+        query.breakdown === undefined && (!query.goal || goalExcludes)
+          ? loadChartRates(db, matched.id, range, totalsWhere, query.tz)
+          : Promise.resolve(null),
+        query.breakdown === undefined &&
+        (query.actor === undefined || query.actor === "all") &&
+        (!query.goal || goalExcludes)
+          ? loadBucketActors(db, allActorsWhere, range.grain, query.tz)
+          : Promise.resolve(null),
+        query.breakdown === undefined && goalMatch && !goalExcludes
+          ? loadGoalSeries(db, goalScope, range, goalMatch, query.tz)
+          : Promise.resolve(undefined),
+        query.goal && !goalExcludes
+          ? db
+              .select({ visitors })
+              .from(event)
+              .where(openWhere)
+              .then((result) => asNumber(result[0]?.visitors))
+          : Promise.resolve(undefined),
+      ])
 
       const totalViews = asNumber(totals?.views)
       const totalVisitors = asNumber(totals?.visitors)
@@ -347,6 +390,74 @@ export const get = new Hono<AppEnv>()
             )
           : undefined
 
+      const mappedPoints = rows.map((row) => {
+        const bucket = "bucket" in row ? asNumber(row.bucket) : null
+        const actors =
+          bucketActors && bucket !== null ? bucketActors.get(bucket) : undefined
+        return {
+          bucket,
+          series: typeof row.series === "string" ? row.series : "",
+          views: asNumber(row.views),
+          visitors: asNumber(row.visitors),
+          sessions: asNumber(row.sessions),
+          ...("verified" in row ? { verified: asNumber(row.verified) } : {}),
+          ...("aiFetches" in row &&
+          "aiReferrals" in row &&
+          "humanVisitors" in row
+            ? {
+                aiFetches: asNumber(row.aiFetches),
+                aiReferrals: asNumber(row.aiReferrals),
+                humanVisitors: asNumber(row.humanVisitors),
+              }
+            : {}),
+          ...(chartRates && bucket !== null
+            ? {
+                bounceRate: chartRates.bounce.get(bucket) ?? 0,
+                durationMs: chartRates.duration.get(bucket) ?? 0,
+              }
+            : {}),
+          ...(actors
+            ? {
+                actorTotal: actors.total,
+                actorHuman: actors.human,
+                actorAgent: actors.agent,
+                actorCrawler: actors.crawler,
+                actorBot: actors.bot,
+              }
+            : {}),
+        }
+      })
+
+      if (bucketActors && query.breakdown === undefined) {
+        const seenBuckets = new Set(
+          mappedPoints
+            .map((point) => point.bucket)
+            .filter((bucket): bucket is number => bucket !== null)
+        )
+        for (const [bucket, actors] of bucketActors) {
+          if (seenBuckets.has(bucket)) continue
+          mappedPoints.push({
+            bucket,
+            series: "",
+            views: 0,
+            visitors: 0,
+            sessions: 0,
+            ...(chartRates
+              ? {
+                  bounceRate: chartRates.bounce.get(bucket) ?? 0,
+                  durationMs: chartRates.duration.get(bucket) ?? 0,
+                }
+              : {}),
+            actorTotal: actors.total,
+            actorHuman: actors.human,
+            actorAgent: actors.agent,
+            actorCrawler: actors.crawler,
+            actorBot: actors.bot,
+          })
+        }
+        mappedPoints.sort((a, b) => (a.bucket ?? 0) - (b.bucket ?? 0))
+      }
+
       return c.json(
         {
           site: {
@@ -363,34 +474,7 @@ export const get = new Hono<AppEnv>()
           averageDurationMs,
           hasEvents: seen !== undefined,
           truncated: rows.length >= pointLimit,
-          points: rows.map((row) => {
-            const bucket = "bucket" in row ? asNumber(row.bucket) : null
-            return {
-              bucket,
-              series: typeof row.series === "string" ? row.series : "",
-              views: asNumber(row.views),
-              visitors: asNumber(row.visitors),
-              sessions: asNumber(row.sessions),
-              ...("verified" in row
-                ? { verified: asNumber(row.verified) }
-                : {}),
-              ...("aiFetches" in row &&
-              "aiReferrals" in row &&
-              "humanVisitors" in row
-                ? {
-                    aiFetches: asNumber(row.aiFetches),
-                    aiReferrals: asNumber(row.aiReferrals),
-                    humanVisitors: asNumber(row.humanVisitors),
-                  }
-                : {}),
-              ...(chartRates && bucket !== null
-                ? {
-                    bounceRate: chartRates.bounce.get(bucket) ?? 0,
-                    durationMs: chartRates.duration.get(bucket) ?? 0,
-                  }
-                : {}),
-            }
-          }),
+          points: mappedPoints,
           ...(conversionPoints ? { conversionPoints } : {}),
           ...(goals ? { goals } : {}),
         },

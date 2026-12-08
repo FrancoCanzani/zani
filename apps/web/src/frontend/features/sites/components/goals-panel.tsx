@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
+import { cn } from "cn"
 
 import { Button } from "@components/ui/button"
 import {
@@ -45,14 +46,15 @@ export function GoalsPanel({
     id: goal.id,
     label: goal.label,
     visitors: goal.uniques,
+    conversionRate: goal.conversionRate,
   }))
 
   return (
     <section
-      className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4"
+      className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-medium tracking-tight">Goals</h2>
+        <h2 className="text-[15px] font-normal tracking-tight">Goals</h2>
         <AddGoalDialog slug={slug} siteId={siteId} />
       </div>
       {rows.length === 0 ? (
@@ -89,6 +91,7 @@ export function GoalsPanel({
                   <GoalList
                     rows={rows}
                     activeGoalId={activeGoalId}
+                    alwaysShowShare
                     onSelect={onSelect}
                   />
                 </div>
@@ -101,13 +104,28 @@ export function GoalsPanel({
   )
 }
 
+function formatRate(rate: number | null) {
+  if (rate == null || rate <= 0) return "0%"
+  const pct = Math.min(100, rate * 100)
+  if (pct >= 0.1) return `${Math.round(pct * 10) / 10}%`
+  if (pct >= 0.01) return `${Math.round(pct * 100) / 100}%`
+  return "<0.01%"
+}
+
 function GoalList({
   rows,
   activeGoalId,
+  alwaysShowShare = false,
   onSelect,
 }: {
-  rows: Array<{ id: string; label: string; visitors: number }>
+  rows: Array<{
+    id: string
+    label: string
+    visitors: number
+    conversionRate: number | null
+  }>
   activeGoalId?: string
+  alwaysShowShare?: boolean
   onSelect: (goalId: string) => void
 }) {
   const max = Math.max(1, ...rows.map((row) => row.visitors))
@@ -116,7 +134,7 @@ function GoalList({
     <div>
       <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
-        <span className="w-20 text-right">Visitors</span>
+        <span className="text-right">Visitors</span>
       </div>
       <ul className="space-y-0.5">
         {rows.map((row) => {
@@ -136,8 +154,20 @@ function GoalList({
                 <span className="relative min-w-0 flex-1 truncate font-medium">
                   {row.label}
                 </span>
-                <span className="relative w-20 text-right font-mono text-muted-foreground tabular-nums">
-                  {row.visitors.toLocaleString()}
+                <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+                  <span className="text-right text-muted-foreground">
+                    {row.visitors.toLocaleString()}
+                  </span>
+                  <span
+                    className={cn(
+                      "overflow-hidden text-right text-xs text-muted-foreground/75 transition-all duration-150",
+                      alwaysShowShare
+                        ? "ml-2 w-11 opacity-100"
+                        : "ml-0 w-0 opacity-0 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100"
+                    )}
+                  >
+                    {formatRate(row.conversionRate)}
+                  </span>
                 </span>
               </button>
             </li>

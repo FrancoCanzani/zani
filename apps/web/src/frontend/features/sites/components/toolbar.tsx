@@ -175,10 +175,10 @@ export function Toolbar({
 
       {showActor && !search.live ? (
         <ActorPicker
-          value={search.actor ?? "human"}
+          value={search.actor ?? "all"}
           onChange={(next) =>
             patchSearch({
-              actor: next === "human" ? undefined : next,
+              actor: next === "all" ? undefined : next,
             })
           }
         />

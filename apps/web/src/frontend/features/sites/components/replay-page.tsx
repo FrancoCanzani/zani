@@ -75,8 +75,7 @@ export function ReplayPage() {
   const [selectedId, setSelectedId] = useState<string | undefined>(
     search.recordingId
   )
-  const actorType =
-    search.actor === "all" ? undefined : (search.actor ?? "human")
+  const actorType = search.actor === "all" ? undefined : search.actor
 
   const list = useInfiniteQuery(
     recordingsQueryOptions(slug, siteId, {
@@ -142,8 +141,8 @@ export function ReplayPage() {
 
   return (
     <div className="grid gap-3 pb-24 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
-      <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4 lg:sticky lg:top-4 lg:self-start">
-        <h2 className="text-[15px] font-medium tracking-tight">Sessions</h2>
+      <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card lg:sticky lg:top-4 lg:self-start">
+        <h2 className="text-[15px] font-normal tracking-tight">Sessions</h2>
         {search.path ? (
           <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
             {search.path}

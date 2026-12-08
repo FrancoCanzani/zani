@@ -5,34 +5,32 @@ const chartBarHeights = [28, 42, 36, 58, 66, 52, 74, 84, 68, 60, 76, 88, 72, 64]
 
 export function SitesPageSkeleton() {
   return (
-    <div className="flex flex-1 flex-col gap-8">
+    <div className="flex flex-1 flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
-        <Skeleton className="h-10 w-24" />
-        <Skeleton className="h-9 w-24 rounded-md" />
+        <Skeleton className="h-9 w-24" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-[26px] w-28 rounded-[7px]" />
+          <Skeleton className="h-8 w-20 rounded-md" />
+        </div>
       </div>
 
-      <div className="w-full">
-        <div className="flex items-center justify-between border-b border-dashed border-foreground/25 py-2.5 text-sm">
-          <Skeleton className="h-4 w-12" />
-          <Skeleton className="h-4 w-16" />
-        </div>
-        <div className="divide-y divide-border/60">
-          {Array.from({ length: 4 }, (_, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between gap-4 py-3.5"
-            >
-              <div className="flex min-w-0 items-baseline gap-3">
-                <Skeleton className="h-4 w-28 sm:w-36" />
-                <Skeleton className="hidden h-3 w-32 sm:block" />
-              </div>
-              <div className="flex items-center gap-4">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="size-6 rounded-md" />
-              </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div
+            key={index}
+            className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-card"
+          >
+            <div className="min-w-0 space-y-1.5 p-4 pb-0">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-3 w-36" />
             </div>
-          ))}
-        </div>
+            <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-3">
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-3.5 w-16" />
+            </div>
+            <div className="h-12 w-full" />
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -73,7 +71,7 @@ export function ChartAreaSkeleton({ framed = false }: { framed?: boolean }) {
 
   if (!framed) return inner
   return (
-    <section className="rounded-xl border border-border/70 bg-card p-4">
+    <section className="rounded-2xl border border-border bg-card shadow-card p-4">
       {inner}
     </section>
   )
@@ -81,7 +79,7 @@ export function ChartAreaSkeleton({ framed = false }: { framed?: boolean }) {
 
 export function HeroStatsSkeleton() {
   return (
-    <section className="overflow-hidden rounded-xl border border-border/70 bg-card">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <div className="flex flex-wrap gap-1 p-1.5">
         {Array.from({ length: 5 }, (_, index) => (
           <div
@@ -166,10 +164,10 @@ export function BreakdownCardSkeleton({
   map?: boolean
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex items-center justify-between gap-3">
         {title ? (
-          <h2 className="text-[15px] font-medium tracking-tight">{title}</h2>
+          <h2 className="text-[15px] font-normal tracking-tight">{title}</h2>
         ) : (
           <Skeleton className="h-5 w-24" />
         )}
@@ -182,9 +180,9 @@ export function BreakdownCardSkeleton({
 
 export function GoalsPanelSkeleton() {
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-medium tracking-tight">Goals</h2>
+        <h2 className="text-[15px] font-normal tracking-tight">Goals</h2>
         <Skeleton className="h-6 w-16 rounded-md" />
       </div>
       <BreakdownBodySkeleton rows={4} />
@@ -214,7 +212,7 @@ export function LiveDashboardSkeleton() {
         {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}
-            className="min-w-0 rounded-xl border border-border/70 bg-card px-3 py-3"
+            className="min-w-0 rounded-2xl border border-border bg-card shadow-card px-3 py-3"
           >
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="mt-2 h-7 w-16" />
@@ -290,7 +288,7 @@ export function ActivityPageSkeleton() {
     <div className="space-y-4">
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[15px] font-medium tracking-tight">Activity</h2>
+          <h2 className="text-[15px] font-normal tracking-tight">Activity</h2>
           <Skeleton className="h-7 w-44 rounded-md" />
         </div>
         <ActivityFeedSkeleton />
@@ -301,7 +299,7 @@ export function ActivityPageSkeleton() {
 
 export function ReplayStageSkeleton() {
   return (
-    <section className="overflow-hidden rounded-xl border border-border/70 bg-card">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <div className="flex min-h-80 aspect-video w-full items-center justify-center bg-muted/30 p-6">
         <Skeleton className="size-12 rounded-full" />
       </div>
@@ -321,8 +319,8 @@ export function ReplayStageSkeleton() {
 export function ReplayPageSkeleton() {
   return (
     <div className="grid gap-3 pb-24 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
-      <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
-        <h2 className="text-[15px] font-medium tracking-tight">Sessions</h2>
+      <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
+        <h2 className="text-[15px] font-normal tracking-tight">Sessions</h2>
         <div className="mt-3 mb-1 flex h-6 items-center justify-between gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
           <span className="flex-1" />
           <span className="w-16 text-right">Length</span>
@@ -358,11 +356,11 @@ export function SettingsSectionSkeleton({
   rows?: number
 }) {
   return (
-    <section className="rounded-xl border border-border/70 bg-card p-4 sm:p-5">
+    <section className="rounded-2xl border border-border bg-card shadow-card p-4 sm:p-5">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1.5">
           {title ? (
-            <h2 className="text-[15px] font-medium tracking-tight">{title}</h2>
+            <h2 className="text-[15px] font-normal tracking-tight">{title}</h2>
           ) : (
             <Skeleton className="h-5 w-24" />
           )}
@@ -391,7 +389,7 @@ export function SettingsSectionSkeleton({
 export function AiPageSkeleton() {
   return (
     <div className="space-y-3 pb-24">
-      <section className="rounded-xl border border-border/70 bg-card p-4">
+      <section className="rounded-2xl border border-border bg-card shadow-card p-4">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {Array.from({ length: 5 }, (_, index) => (
             <div key={index} className="rounded-lg bg-muted/40 px-3 py-2.5">

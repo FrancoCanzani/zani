@@ -41,3 +41,8 @@ dist-ssr
 # typescript
 *.tsbuildinfo
 apps/demo/.env
+
+# Local agent skills
+.agents/
+.claude/
+skills-lock.json

@@ -465,11 +465,11 @@ export function ActivityFeed(props: {
     <section
       className={cn(
         "flex min-w-0 flex-col gap-3",
-        props.framed && "rounded-xl border border-border/70 bg-card p-4"
+        props.framed && "rounded-2xl border border-border bg-card p-4 shadow-card"
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-medium tracking-tight">Activity</h2>
+        <h2 className="text-[15px] font-normal tracking-tight">Activity</h2>
         <div className="flex items-center gap-2">
           <Segmented
             label="Activity type"

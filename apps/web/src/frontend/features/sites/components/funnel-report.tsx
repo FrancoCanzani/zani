@@ -54,7 +54,7 @@ export function FunnelReport({
   const steps = stats.data?.steps ?? []
 
   return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center justify-between gap-3">
         {list.length > 1 ? (
           <Select value={selected.id} onValueChange={onSelect}>
@@ -70,7 +70,7 @@ export function FunnelReport({
             </SelectContent>
           </Select>
         ) : (
-          <h2 className="text-[15px] font-medium tracking-tight">
+          <h2 className="text-[15px] font-normal tracking-tight">
             {selected.name}
           </h2>
         )}

@@ -16,11 +16,11 @@ export function SettingsSection({
   return (
     <section
       id={id}
-      className="scroll-mt-24 rounded-xl border border-border/70 bg-card"
+      className="scroll-mt-24 rounded-2xl border border-border bg-card shadow-card"
     >
       <div className="flex items-start justify-between gap-4 px-5 py-4">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-[15px] font-medium tracking-tight">{title}</h2>
+          <h2 className="text-[15px] font-normal tracking-tight">{title}</h2>
           <p className="text-[13px] leading-relaxed text-muted-foreground">
             {description}
           </p>

@@ -29,7 +29,7 @@ export function ActorPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={value === "human" ? "outline" : "secondary"}
+          variant={value === "all" ? "outline" : "secondary"}
           size="xs"
           className="gap-1.5"
           aria-label="Actor"

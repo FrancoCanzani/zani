@@ -66,8 +66,7 @@ export function SiteNav({ slug, siteId }: { slug: string; siteId: string }) {
       <MotionConfig reducedMotion="user">
         <div
           className={cn(
-            "pointer-events-auto flex items-center gap-1 rounded-full bg-foreground p-1 text-background shadow-[0_12px_40px_rgb(0_0_0/0.18),0_2px_6px_rgb(0_0_0/0.10)] transition-opacity duration-200",
-            "dark:bg-secondary dark:text-foreground dark:ring-1 dark:ring-white/10",
+            "pointer-events-auto flex items-center gap-1 rounded-full bg-foreground p-1 text-background shadow-[0_8px_24px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.08)] transition-opacity duration-200",
             "can-hover:opacity-80 hover:opacity-100 focus-within:opacity-100"
           )}
         >
@@ -92,14 +91,14 @@ export function SiteNav({ slug, siteId }: { slug: string; siteId: string }) {
                     }
                     activeOptions={{ exact: true, includeSearch: false }}
                     aria-label={label}
-                    className="group/tab relative flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                    className="group/tab relative flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-background/80"
                   >
                     {active ? (
                       <motion.span
                         layoutId="site-nav-pill"
                         aria-hidden
                         initial={false}
-                        className="absolute inset-0 rounded-full bg-white/15"
+                        className="absolute inset-0 rounded-full bg-background/15"
                         transition={pillTransition}
                       />
                     ) : null}

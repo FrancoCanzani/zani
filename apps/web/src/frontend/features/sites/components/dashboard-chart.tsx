@@ -1,5 +1,13 @@
 import { useMemo, useState } from "react"
-import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts"
+import {
+  Area,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  XAxis,
+  YAxis,
+} from "recharts"
 
 import {
   ChartContainer,
@@ -21,6 +29,13 @@ import {
 } from "../lib/search"
 
 const trafficAccent = "#3B82F6"
+
+const actorSeries = [
+  { key: "actorHuman", label: "Human", color: "#3B82F6", opacity: 0.14 },
+  { key: "actorAgent", label: "Agent", color: "#10B981", opacity: 0.65 },
+  { key: "actorCrawler", label: "Crawler", color: "#F59E0B", opacity: 0.65 },
+  { key: "actorBot", label: "Bot", color: "#71717A", opacity: 0.5 },
+] as const
 
 function bucketSize(grain: Grain) {
   switch (grain) {
@@ -78,6 +93,11 @@ type ChartRow = {
   bucket: number
   value: number | null
   previous: number | null
+  actorTotal: number
+  actorHuman: number | null
+  actorAgent: number | null
+  actorCrawler: number | null
+  actorBot: number | null
   partial: boolean
 }
 
@@ -98,6 +118,14 @@ function pointValue(point: StatsPoint, metric: ChartTrafficMetric) {
       return exhaustive
     }
   }
+}
+
+function formatShare(count: number, total: number) {
+  if (total <= 0 || count <= 0) return "0%"
+  const pct = Math.min(100, (count / total) * 100)
+  if (pct >= 0.1) return `${Math.round(pct * 10) / 10}%`
+  if (pct >= 0.01) return `${Math.round(pct * 100) / 100}%`
+  return "<0.01%"
 }
 
 function formatChartValue(metric: ChartTrafficMetric, value: number) {
@@ -123,6 +151,8 @@ export function DashboardChart({
   timeZone,
   framed = true,
   label,
+  actor,
+  showActorShare = true,
 }: {
   points: StatsPoint[]
   previousPoints: StatsPoint[]
@@ -134,6 +164,8 @@ export function DashboardChart({
   timeZone: string
   framed?: boolean
   label?: string
+  actor?: string
+  showActorShare?: boolean
 }) {
   const grain = range.grain
   const [now] = useState(() => Date.now())
@@ -144,10 +176,10 @@ export function DashboardChart({
       Math.floor((ms + offset) / step) * step - offset
     const startMs = Date.parse(range.start)
     const endMs = Date.parse(range.end)
-    const traffic = new Map(
+    const pointByBucket = new Map(
       points
         .filter((point) => point.bucket !== null)
-        .map((point) => [point.bucket as number, pointValue(point, metric)])
+        .map((point) => [point.bucket as number, point])
     )
     const previousByBucket = new Map(
       previousPoints
@@ -167,14 +199,21 @@ export function DashboardChart({
       bucket += size, index += 1
     ) {
       const prevBucket = firstPrevious + index * prevSize
+      const point = pointByBucket.get(bucket)
+      const future = bucket > now
       result.push({
         bucket,
-        value: bucket > now ? null : (traffic.get(bucket) ?? 0),
+        value: future ? null : point ? pointValue(point, metric) : 0,
         previous: compare
           ? prevBucket < prevEndMs
             ? (previousByBucket.get(prevBucket) ?? 0)
             : null
           : null,
+        actorTotal: point?.actorTotal ?? 0,
+        actorHuman: future ? null : (point?.actorHuman ?? 0),
+        actorAgent: future ? null : (point?.actorAgent ?? 0),
+        actorCrawler: future ? null : (point?.actorCrawler ?? 0),
+        actorBot: future ? null : (point?.actorBot ?? 0),
         partial: bucket + size > now,
       })
     }
@@ -192,9 +231,43 @@ export function DashboardChart({
     now,
   ])
 
+  const actorTotals = useMemo(() => {
+    const totals = {
+      actorHuman: 0,
+      actorAgent: 0,
+      actorCrawler: 0,
+      actorBot: 0,
+    }
+    for (const row of rows) {
+      totals.actorHuman += row.actorHuman ?? 0
+      totals.actorAgent += row.actorAgent ?? 0
+      totals.actorCrawler += row.actorCrawler ?? 0
+      totals.actorBot += row.actorBot ?? 0
+    }
+    const sum =
+      totals.actorHuman +
+      totals.actorAgent +
+      totals.actorCrawler +
+      totals.actorBot
+    return { ...totals, sum }
+  }, [rows])
+
+  const visibleActors = actorSeries
+    .filter((item) => actorTotals[item.key] > 0)
+    .sort((a, b) => actorTotals[a.key] - actorTotals[b.key])
+  const showActorBars =
+    metric === "visitors" &&
+    showActorShare &&
+    (actor === undefined || actor === "all") &&
+    actorTotals.sum > 0
   const seriesLabel = label ?? metricLabels[metric]
+
   const chartConfig = {
     value: { label: seriesLabel, color: trafficAccent },
+    actorHuman: { label: "Human", color: "#3B82F6" },
+    actorAgent: { label: "Agent", color: "#10B981" },
+    actorCrawler: { label: "Crawler", color: "#F59E0B" },
+    actorBot: { label: "Bot", color: "#71717A" },
     previous: {
       label: `Previous ${seriesLabel.toLowerCase()}`,
       color: "var(--chart-2)",
@@ -207,24 +280,44 @@ export function DashboardChart({
     return rows[rowIndex]?.bucket ?? 0
   })
 
+  const showLegend = showActorBars || compare
+
   const chart = (
     <>
-      {compare ? (
+      {showLegend ? (
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span
               aria-hidden
-              className="h-0.5 w-3 rounded-full bg-foreground"
+              className="h-0.5 w-3 rounded-full"
+              style={{ backgroundColor: trafficAccent, opacity: 0.55 }}
             />
             {seriesLabel}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="h-0 w-3 border-t border-dashed border-muted-foreground"
-            />
-            {compareLabel}
-          </span>
+          {showActorBars
+            ? visibleActors.map((item) => (
+                <span key={item.key} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-[2px]"
+                    style={{
+                      backgroundColor: item.color,
+                      opacity: item.key === "actorHuman" ? 0.35 : 0.75,
+                    }}
+                  />
+                  {item.label}
+                </span>
+              ))
+            : null}
+          {compare ? (
+            <span className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="h-0 w-3 border-t border-dashed border-muted-foreground"
+              />
+              {compareLabel}
+            </span>
+          ) : null}
         </div>
       ) : null}
       <ChartContainer
@@ -282,12 +375,31 @@ export function DashboardChart({
             tickFormatter={(value) => formatAxisValue(metric, Number(value))}
           />
           <ChartTooltip
-            cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
+            cursor={
+              showActorBars
+                ? { fill: "var(--muted)", fillOpacity: 0.4 }
+                : { stroke: "var(--border)", strokeWidth: 1 }
+            }
             content={({ active, payload }) => {
               const row = payload?.[0]?.payload as ChartRow | undefined
               if (!active || !row) return null
+              const bucketActorSum =
+                (row.actorHuman ?? 0) +
+                (row.actorAgent ?? 0) +
+                (row.actorCrawler ?? 0) +
+                (row.actorBot ?? 0)
+              const actorRows =
+                showActorBars && bucketActorSum > 0
+                  ? actorSeries
+                      .map((item) => ({
+                        label: item.label,
+                        color: item.color,
+                        count: row[item.key] ?? 0,
+                      }))
+                      .filter((item) => item.count > 0)
+                  : []
               return (
-                <div className="min-w-40 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+                <div className="min-w-44 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
                   <p className="mb-1.5 font-medium text-foreground">
                     {formatBucket(row.bucket, grain, timeZone)}
                     {row.partial ? (
@@ -309,10 +421,53 @@ export function DashboardChart({
                       />
                     ) : null}
                   </dl>
+                  {actorRows.length > 0 ? (
+                    <dl className="mt-1.5 space-y-1 border-t border-border/60 pt-1.5 font-mono tabular-nums">
+                      {actorRows.map((item) => (
+                        <div
+                          key={item.label}
+                          className="flex items-center justify-between gap-4"
+                        >
+                          <dt className="flex items-center gap-1.5 font-sans text-muted-foreground">
+                            <span
+                              aria-hidden
+                              className="size-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            {item.label}
+                          </dt>
+                          <dd className="flex items-center gap-2 text-muted-foreground">
+                            <span>{item.count.toLocaleString()}</span>
+                            <span className="w-10 text-right text-muted-foreground/75">
+                              {formatShare(item.count, bucketActorSum)}
+                            </span>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
                 </div>
               )
             }}
           />
+          {showActorBars
+            ? visibleActors.map((item, index) => (
+                <Bar
+                  key={item.key}
+                  dataKey={item.key}
+                  stackId="actors"
+                  fill={item.color}
+                  fillOpacity={item.opacity}
+                  radius={
+                    index === visibleActors.length - 1
+                      ? [3, 3, 0, 0]
+                      : [0, 0, 0, 0]
+                  }
+                  maxBarSize={24}
+                  isAnimationActive={false}
+                />
+              ))
+            : null}
           {compare ? (
             <Line
               dataKey="previous"
@@ -325,22 +480,41 @@ export function DashboardChart({
               isAnimationActive={false}
             />
           ) : null}
-          <Area
-            dataKey="value"
-            type="monotone"
-            stroke="var(--color-value)"
-            strokeWidth={1.25}
-            fill="url(#trafficFill)"
-            dot={false}
-            activeDot={{
-              r: 3,
-              strokeWidth: 1.5,
-              stroke: "var(--color-value)",
-              fill: "var(--background)",
-            }}
-            connectNulls={false}
-            isAnimationActive={false}
-          />
+          {showActorBars ? (
+            <Line
+              dataKey="value"
+              type="monotone"
+              stroke="var(--color-value)"
+              strokeOpacity={0.55}
+              strokeWidth={1.25}
+              dot={false}
+              activeDot={{
+                r: 3,
+                strokeWidth: 1.5,
+                stroke: "var(--color-value)",
+                fill: "var(--background)",
+              }}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          ) : (
+            <Area
+              dataKey="value"
+              type="monotone"
+              stroke="var(--color-value)"
+              strokeWidth={1.25}
+              fill="url(#trafficFill)"
+              dot={false}
+              activeDot={{
+                r: 3,
+                strokeWidth: 1.5,
+                stroke: "var(--color-value)",
+                fill: "var(--background)",
+              }}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          )}
         </ComposedChart>
       </ChartContainer>
     </>
@@ -348,7 +522,7 @@ export function DashboardChart({
 
   if (!framed) return chart
   return (
-    <section className="rounded-xl border border-border/70 bg-card p-4">
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-card">
       {chart}
     </section>
   )

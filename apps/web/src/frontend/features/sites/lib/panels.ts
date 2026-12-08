@@ -31,7 +31,7 @@ export type BreakdownTab = {
   key: Breakdown | "map"
   label: string
   filterKey: FilterKey
-  view?: "list" | "map" | "ai_funnel"
+  view?: "list" | "map" | "ai_funnel" | "donut"
 }
 
 export type BreakdownPanelConfig = {
@@ -70,7 +70,7 @@ export const breakdownPanels: BreakdownPanelConfig[] = [
     id: "actors",
     title: "Actors",
     tabs: [
-      { key: "actor_type", label: "Type", filterKey: "actor" },
+      { key: "actor_type", label: "Type", filterKey: "actor", view: "donut" },
       { key: "actor_provider", label: "Provider", filterKey: "actor_provider" },
       { key: "actor_purpose", label: "Purpose", filterKey: "actor_purpose" },
       { key: "http_status", label: "Status", filterKey: "http_status" },

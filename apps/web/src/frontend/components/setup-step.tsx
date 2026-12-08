@@ -47,7 +47,7 @@ export function Step({
   children: ReactNode
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-border/70 p-4">
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center gap-2">
         <span className="flex size-5 items-center justify-center rounded-full bg-muted font-mono text-[11px] text-muted-foreground">
           {index}

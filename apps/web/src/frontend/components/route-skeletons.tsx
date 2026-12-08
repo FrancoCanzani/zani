@@ -47,7 +47,7 @@ export function WorkspacePeopleSkeleton() {
         <Skeleton className="h-5 w-20" />
         <Skeleton className="h-4 w-56" />
       </div>
-      <div className="divide-y divide-border/60 rounded-xl border border-border/70 bg-card px-4">
+      <div className="divide-y divide-border/60 rounded-2xl border border-border bg-card px-4 shadow-card">
         {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}

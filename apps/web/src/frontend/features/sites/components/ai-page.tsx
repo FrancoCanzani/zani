@@ -114,10 +114,10 @@ function FunnelHero({ report }: { report: AiReport }) {
   ]
 
   return (
-    <section className="rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+    <section className="rounded-2xl border border-border bg-card shadow-card p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-medium tracking-tight">
+          <h2 className="text-[15px] font-normal tracking-tight">
             AI attribution funnel
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -184,9 +184,9 @@ function ProvidersCard({
   )
 
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-medium tracking-tight">AI platforms</h2>
+        <h2 className="text-[15px] font-normal tracking-tight">AI platforms</h2>
         <span className="text-xs text-muted-foreground">
           Crawls → Referrals → {conversionLabel}
         </span>
@@ -279,9 +279,9 @@ function CrawlErrorsCard({
   now: number
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-medium tracking-tight">
+        <h2 className="text-[15px] font-normal tracking-tight">
           Blocked &amp; broken for AI
         </h2>
         <span className="text-xs text-muted-foreground">
@@ -394,10 +394,10 @@ function PagesOpportunityCard({
   }
 
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-medium tracking-tight">
+          <h2 className="text-[15px] font-normal tracking-tight">
             Page AI performance
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -525,10 +525,10 @@ function ReadinessAuditCard({
     ) ?? []
 
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-medium tracking-tight">
+          <h2 className="text-[15px] font-normal tracking-tight">
             Robots &amp; llms.txt check
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -675,10 +675,10 @@ function RecentAiSessionsCard({
   now: number
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border border-border/70 bg-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-medium tracking-tight">
+          <h2 className="text-[15px] font-normal tracking-tight">
             Recent AI-referred visits
           </h2>
           <p className="text-xs text-muted-foreground">

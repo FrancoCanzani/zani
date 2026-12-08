@@ -63,7 +63,7 @@ export function LivePill({
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border/70 bg-card px-3 py-3">
+    <div className="min-w-0 rounded-2xl border border-border bg-card px-3 py-3 shadow-card">
       <div className="text-[13px] text-muted-foreground">{label}</div>
       <div className="mt-1 font-mono text-2xl font-medium tracking-tight tabular-nums">
         {value.toLocaleString()}

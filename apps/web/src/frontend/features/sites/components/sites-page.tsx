@@ -1,15 +1,17 @@
-import { Suspense, useMemo, useState, type ReactNode } from "react"
+import { Suspense, useId, useMemo, useState } from "react"
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
 import { Link, getRouteApi } from "@tanstack/react-router"
-import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon } from "lucide-react"
+import { EllipsisIcon } from "lucide-react"
 import { cn } from "cn"
 import { toast } from "sonner"
 
+import { Segmented } from "@components/segmented"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -44,6 +46,7 @@ import {
   sitesSummaryQueryOptions,
   type Site,
   type SiteSummary,
+  type SummaryRange,
 } from "@features/sites/api"
 import { SitesPageSkeleton } from "@features/sites/components/skeletons"
 import { workspaceQueryOptions } from "@features/workspaces/api"
@@ -52,156 +55,139 @@ import {
   parseWorkspaceRole,
 } from "@features/workspaces/lib/role"
 
-type SortKey = "name" | "visitors"
-type SortDir = "asc" | "desc"
-
 const routeApi = getRouteApi("/_authed/$slug/")
 
-function Delta({ value, label }: { value: number; label: string }) {
+const summaryRanges = ["24h", "7d", "30d"] as const satisfies readonly SummaryRange[]
+const rangeLabels: Record<SummaryRange, string> = {
+  "24h": "24h",
+  "7d": "7d",
+  "30d": "30d",
+}
+
+const sparklineAccent = "#3B82F6"
+
+function DeltaBadge({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "tabular-nums",
-        value > 0 && "text-emerald-600",
-        value < 0 && "text-red-600",
+        "font-mono text-xs tabular-nums",
+        value > 0 && "text-emerald-700 dark:text-emerald-400",
+        value < 0 && "text-red-700 dark:text-red-400",
         value === 0 && "text-muted-foreground"
       )}
     >
-      {label}
+      {value > 0 ? "↑" : value < 0 ? "↓" : ""}
+      {Math.abs(value)}%
     </span>
   )
 }
 
-function visitorsDeltaLabel(change: number) {
-  return `${change > 0 ? "+" : ""}${change}%`
-}
+function buildSparklinePaths(points: number[], width: number, height: number) {
+  const padTop = 6
+  const padBottom = 2
+  const max = Math.max(...points, 0)
+  if (points.length < 2 || max === 0) return null
 
-function MetricPair({
-  total,
-  variation,
-  className,
-}: {
-  total: string
-  variation: ReactNode | null
-  className?: string
-}) {
-  return (
-    <span
-      className={cn(
-        "flex w-28 items-baseline justify-end gap-1.5 sm:w-32",
-        className
-      )}
-    >
-      <span className="text-foreground tabular-nums">{total}</span>
-      {variation}
-    </span>
-  )
-}
+  const usableHeight = height - padTop - padBottom
+  const coords = points.map((value, index) => ({
+    x: (index / (points.length - 1)) * width,
+    y: padTop + (1 - value / max) * usableHeight,
+  }))
 
-function hasCount(total: number, previous: number) {
-  return total !== 0 || previous !== 0
-}
-
-function changeLabel(change: number, label: string) {
-  if (change === 0) return null
-  return <Delta value={change} label={label} />
-}
-
-function SiteVisitors({
-  summary,
-  loading,
-}: {
-  summary: SiteSummary | undefined
-  loading: boolean
-}) {
-  if (loading) {
-    return <Skeleton className="ml-auto h-4 w-16" />
+  const n = coords.length
+  const slopes = new Array<number>(n - 1)
+  for (let i = 0; i < n - 1; i += 1) {
+    slopes[i] =
+      (coords[i + 1]!.y - coords[i]!.y) / (coords[i + 1]!.x - coords[i]!.x)
   }
-  if (!summary || !hasCount(summary.visitors, summary.previousVisitors)) {
-    return null
+
+  const tangents = new Array<number>(n)
+  tangents[0] = slopes[0]!
+  tangents[n - 1] = slopes[n - 2]!
+  for (let i = 1; i < n - 1; i += 1) {
+    const prev = slopes[i - 1]!
+    const next = slopes[i]!
+    if (prev * next <= 0) {
+      tangents[i] = 0
+    } else {
+      const avg = (prev + next) / 2
+      const limit = 3 * Math.min(Math.abs(prev), Math.abs(next))
+      tangents[i] = Math.sign(avg) * Math.min(Math.abs(avg), limit)
+    }
   }
-  const visitorsChange =
-    changePercent(summary.visitors, summary.previousVisitors) ?? 0
-  return (
-    <MetricPair
-      total={summary.visitors.toLocaleString()}
-      variation={changeLabel(visitorsChange, visitorsDeltaLabel(visitorsChange))}
-      className="ml-auto w-auto sm:w-auto"
-    />
-  )
+
+  let line = `M ${coords[0]!.x.toFixed(2)} ${coords[0]!.y.toFixed(2)}`
+  for (let i = 0; i < n - 1; i += 1) {
+    const p0 = coords[i]!
+    const p1 = coords[i + 1]!
+    const dx = (p1.x - p0.x) / 3
+    const cx1 = p0.x + dx
+    const cy1 = p0.y + tangents[i]! * dx
+    const cx2 = p1.x - dx
+    const cy2 = p1.y - tangents[i + 1]! * dx
+    line += ` C ${cx1.toFixed(2)} ${cy1.toFixed(2)} ${cx2.toFixed(2)} ${cy2.toFixed(2)} ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`
+  }
+
+  const area = `${line} L ${width} ${height} L 0 ${height} Z`
+  return { line, area }
 }
 
-function SortHeader({
-  label,
-  active,
-  dir,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  dir: SortDir
-  onClick: () => void
-}) {
+function Sparkline({ points }: { points: number[] }) {
+  const gradientId = useId()
+  const width = 240
+  const height = 48
+  const paths = useMemo(
+    () => buildSparklinePaths(points, width, height),
+    [points]
+  )
+
   return (
-    <button
-      type="button"
-      className="inline-flex items-center gap-1 rounded-sm hover:text-foreground"
-      onClick={onClick}
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      className="block h-12 w-full"
     >
-      {label}
-      {active ? (
-        dir === "asc" ? (
-          <ArrowUpIcon className="size-3" />
-        ) : (
-          <ArrowDownIcon className="size-3" />
-        )
-      ) : null}
-    </button>
-  )
-}
-
-function TotalsRow({
-  summaries,
-  loading,
-}: {
-  summaries: SiteSummary[]
-  loading: boolean
-}) {
-  const visitors = summaries.reduce((sum, row) => sum + row.visitors, 0)
-  const previousVisitors = summaries.reduce(
-    (sum, row) => sum + row.previousVisitors,
-    0
-  )
-  const visitorsChange = changePercent(visitors, previousVisitors) ?? 0
-  const showVisitors = hasCount(visitors, previousVisitors)
-
-  return (
-    <tr className="border-t border-foreground/15">
-      <td className="py-3 font-medium">Total</td>
-      <td className="py-3 text-right font-mono text-xs text-muted-foreground">
-        {loading ? (
-          <Skeleton className="ml-auto h-4 w-20" />
-        ) : showVisitors ? (
-          <MetricPair
-            total={visitors.toLocaleString()}
-            variation={changeLabel(
-              visitorsChange,
-              visitorsDeltaLabel(visitorsChange)
-            )}
-            className="ml-auto w-auto sm:w-auto"
+      {paths ? (
+        <>
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={sparklineAccent} stopOpacity={0.16} />
+              <stop offset="100%" stopColor={sparklineAccent} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <path d={paths.area} fill={`url(#${gradientId})`} />
+          <path
+            d={paths.line}
+            fill="none"
+            stroke={sparklineAccent}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
           />
-        ) : null}
-      </td>
-      <td />
-    </tr>
+        </>
+      ) : (
+        <line
+          x1={0}
+          y1={height - 2}
+          x2={width}
+          y2={height - 2}
+          stroke="var(--border)"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </svg>
   )
 }
 
 function SiteActions({
+  slug,
   site,
   onPause,
   onDelete,
 }: {
+  slug: string
   site: Site
   onPause: () => void
   onDelete: () => void
@@ -214,14 +200,34 @@ function SiteActions({
           size="icon-xs"
           variant="ghost"
           aria-label={`Actions for ${site.domain}`}
-          className="text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:focus-visible:opacity-100 can-hover:data-[state=open]:opacity-100"
         >
           <EllipsisIcon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-36">
-        <DropdownMenuItem onSelect={onPause}>Pause</DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+      <DropdownMenuContent align="end" className="w-auto min-w-36 p-1 text-xs">
+        <DropdownMenuItem
+          asChild
+          className="rounded-md py-1 pr-2 pl-1.5 text-xs"
+        >
+          <Link
+            to="/$slug/$siteId/settings"
+            params={{ slug, siteId: site.domain }}
+          >
+            Settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="rounded-md py-1 pr-2 pl-1.5 text-xs"
+          onSelect={onPause}
+        >
+          Pause
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="rounded-md py-1 pr-2 pl-1.5 text-xs"
+          variant="destructive"
+          onSelect={onDelete}
+        >
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -229,10 +235,110 @@ function SiteActions({
   )
 }
 
-function metricValue(summary: SiteSummary | undefined, key: SortKey) {
-  if (!summary) return 0
-  if (key === "visitors") return summary.visitors
-  return 0
+function SiteCard({
+  slug,
+  site,
+  summary,
+  loading,
+  dimmed,
+  canManage,
+  onPause,
+  onDelete,
+}: {
+  slug: string
+  site: Site
+  summary: SiteSummary | undefined
+  loading: boolean
+  dimmed: boolean
+  canManage: boolean
+  onPause: () => void
+  onDelete: () => void
+}) {
+  const delta = summary
+    ? changePercent(summary.visitors, summary.previousVisitors)
+    : null
+
+  return (
+    <article className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-colors hover:border-foreground/20 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+      <div className="flex items-start justify-between gap-3 p-4 pb-0">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-normal tracking-tight">
+            <Link
+              to="/$slug/$siteId"
+              params={{ slug, siteId: site.domain }}
+              className="after:absolute after:inset-0 focus-visible:outline-none"
+            >
+              {site.name}
+            </Link>
+          </h2>
+          <p className="truncate font-mono text-xs text-muted-foreground">
+            {site.domain}
+          </p>
+        </div>
+        <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+          {summary && summary.online > 0 ? (
+            <span
+              className="inline-flex items-center gap-1.5 px-1 font-mono text-xs text-muted-foreground tabular-nums"
+              title={`${summary.online.toLocaleString()} online now`}
+            >
+              <span aria-hidden className="relative flex size-1.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+              </span>
+              {summary.online.toLocaleString()}
+            </span>
+          ) : null}
+          {canManage ? (
+            <SiteActions
+              slug={slug}
+              site={site}
+              onPause={onPause}
+              onDelete={onDelete}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex flex-1 flex-col justify-end">
+          <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-3">
+            <Skeleton className="h-5 w-20" />
+            <Skeleton className="h-3.5 w-16" />
+          </div>
+          <div className="h-12 w-full" />
+        </div>
+      ) : summary && !summary.hasEvents ? (
+        <div className="flex min-h-24 flex-1 items-end px-4 pb-4">
+          <p className="text-xs text-muted-foreground">
+            Waiting for first pageview
+          </p>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "flex flex-1 flex-col justify-end transition-opacity",
+            dimmed && "opacity-60"
+          )}
+        >
+          <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-2">
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono text-xl font-normal tracking-tight tabular-nums">
+                {(summary?.visitors ?? 0).toLocaleString()}
+              </span>
+              <span className="text-xs text-muted-foreground">visitors</span>
+              {delta !== null && delta !== 0 ? (
+                <DeltaBadge value={delta} />
+              ) : null}
+            </div>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {(summary?.views ?? 0).toLocaleString()} views
+            </span>
+          </div>
+          <Sparkline points={summary?.points ?? []} />
+        </div>
+      )}
+    </article>
+  )
 }
 
 export function SitesPage() {
@@ -246,49 +352,31 @@ export function SitesPage() {
 function SitesContent() {
   const { slug } = routeApi.useParams()
   const queryClient = useQueryClient()
+  const [range, setRange] = useState<SummaryRange>("7d")
   const { data } = useSuspenseQuery(sitesQueryOptions(slug))
-  const summaryQuery = useQuery(sitesSummaryQueryOptions(slug))
+  const summaryQuery = useQuery({
+    ...sitesSummaryQueryOptions(slug, range),
+    placeholderData: keepPreviousData,
+  })
   const { data: workspaceData } = useSuspenseQuery(workspaceQueryOptions(slug))
   const role = parseWorkspaceRole(workspaceData.workspace.role)
   const canManage = role ? canManageBusiness(role) : false
-  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
-    key: "name",
-    dir: "asc",
-  })
   const [pending, setPending] = useState<Site | null>(null)
   const [mode, setMode] = useState<"pause" | "delete">("pause")
   const [deleteConfirm, setDeleteConfirm] = useState("")
+
   const summaries = useMemo(
     () => new Map((summaryQuery.data ?? []).map((row) => [row.siteId, row])),
     [summaryQuery.data]
   )
 
-  const sortedSites = useMemo(() => {
+  const activeSites = useMemo(() => {
     const copy = data.sites.filter((site) => site.revokedAt === null)
-    copy.sort((a, b) => {
-      const dir = sort.dir === "asc" ? 1 : -1
-      if (sort.key === "name") {
-        return (
-          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) * dir
-        )
-      }
-      return (
-        (metricValue(summaries.get(a.id), sort.key) -
-          metricValue(summaries.get(b.id), sort.key)) *
-        dir
-      )
-    })
+    copy.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+    )
     return copy
-  }, [data.sites, sort, summaries])
-
-  const activeSummaries = useMemo(
-    () =>
-      sortedSites.flatMap((site) => {
-        const summary = summaries.get(site.id)
-        return summary ? [summary] : []
-      }),
-    [sortedSites, summaries]
-  )
+  }, [data.sites])
 
   const pause = useMutation({
     mutationFn: (site: Site) => revokeSite(slug, site.id),
@@ -325,14 +413,6 @@ function SitesContent() {
     setPending(site)
   }
 
-  function toggleSort(key: SortKey) {
-    setSort((current) =>
-      current.key === key
-        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
-        : { key, dir: key === "name" ? "asc" : "desc" }
-    )
-  }
-
   const busy = pause.isPending || remove.isPending
   const deleteReady =
     pending !== null &&
@@ -340,7 +420,7 @@ function SitesContent() {
 
   return (
     <div className="flex flex-1 flex-col">
-      {sortedSites.length === 0 ? (
+      {activeSites.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyTitle>No sites yet</EmptyTitle>
@@ -357,88 +437,45 @@ function SitesContent() {
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="flex flex-1 flex-col gap-8">
-          <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-1 flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-4xl font-light tracking-tight">Sites</h1>
-            <Button asChild className="shrink-0">
-              <Link to="/$slug/new" params={{ slug }}>
-                Add a site
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <Segmented
+                label="Summary range"
+                options={summaryRanges}
+                value={range}
+                labels={rangeLabels}
+                onChange={setRange}
+                onHover={(next) => {
+                  void queryClient
+                    .query(sitesSummaryQueryOptions(slug, next))
+                    .catch(() => undefined)
+                }}
+              />
+              <Button asChild className="shrink-0">
+                <Link to="/$slug/new" params={{ slug }}>
+                  Add site
+                </Link>
+              </Button>
+            </div>
           </div>
 
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-dashed border-foreground/25 text-muted-foreground">
-                <th className="py-2.5 text-left font-normal">
-                  <SortHeader
-                    label="Name"
-                    active={sort.key === "name"}
-                    dir={sort.dir}
-                    onClick={() => toggleSort("name")}
-                  />
-                </th>
-                <th className="py-2.5 text-right font-normal">
-                  <SortHeader
-                    label="Visitors"
-                    active={sort.key === "visitors"}
-                    dir={sort.dir}
-                    onClick={() => toggleSort("visitors")}
-                  />
-                </th>
-                <th className="py-2.5 text-right font-normal">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedSites.map((site) => {
-                const summary = summaries.get(site.id)
-                return (
-                  <tr
-                    key={site.id}
-                    className="border-b border-border/60 transition-colors last:border-b-0 hover:bg-muted/50"
-                  >
-                    <td className="py-3 pr-3">
-                      <Link
-                        to="/$slug/$siteId"
-                        params={{ slug, siteId: site.domain }}
-                        className="flex min-w-0 items-baseline gap-3"
-                      >
-                        <span className="truncate">{site.name}</span>
-                        <span className="hidden truncate font-mono text-xs text-muted-foreground sm:inline">
-                          {site.domain}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="py-3 text-right font-mono text-xs text-muted-foreground">
-                      <SiteVisitors
-                        summary={summary}
-                        loading={summaryQuery.isPending}
-                      />
-                    </td>
-                    <td className="py-2 text-right">
-                      {canManage ? (
-                        <SiteActions
-                          site={site}
-                          onPause={() => openAction(site, "pause")}
-                          onDelete={() => openAction(site, "delete")}
-                        />
-                      ) : null}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-            {sortedSites.length > 1 ? (
-              <tfoot>
-                <TotalsRow
-                  summaries={activeSummaries}
-                  loading={summaryQuery.isPending}
-                />
-              </tfoot>
-            ) : null}
-          </table>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {activeSites.map((site) => (
+              <SiteCard
+                key={site.id}
+                slug={slug}
+                site={site}
+                summary={summaries.get(site.id)}
+                loading={summaryQuery.isPending && !summaryQuery.data}
+                dimmed={summaryQuery.isPlaceholderData}
+                canManage={canManage}
+                onPause={() => openAction(site, "pause")}
+                onDelete={() => openAction(site, "delete")}
+              />
+            ))}
+          </div>
         </div>
       )}
 

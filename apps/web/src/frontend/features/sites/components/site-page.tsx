@@ -78,7 +78,7 @@ function HeroStats() {
     : undefined
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border/70 bg-card">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <KpiCards
         totals={totals}
         previousTotals={previousTotals}
@@ -102,6 +102,10 @@ function HeroStats() {
           compare={compareEnabled}
           compareLabel={compareModeLabels[search.compare]}
           timeZone={timeZone}
+          actor={search.actor}
+          showActorShare={
+            !goal && (search.actor === undefined || search.actor === "all")
+          }
           framed={false}
         />
       </div>

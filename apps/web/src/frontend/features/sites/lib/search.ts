@@ -26,12 +26,12 @@ export const attributionDimensions = [
 ] as const
 export const touches = ["first", "last"] as const
 export const actorFilterValues = [
+  "all",
   "human",
   "agent",
   "crawler",
   "bot",
   "unknown",
-  "all",
 ] as const
 
 export const filterKeys = [

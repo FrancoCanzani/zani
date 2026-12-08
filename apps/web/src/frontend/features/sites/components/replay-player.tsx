@@ -237,7 +237,7 @@ export function ReplayPlayer({
   const failed = eventsQuery.isError || playerError
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border/70 bg-card">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <div
         ref={stageRef}
         className="relative min-h-80 w-full overflow-hidden bg-muted/30"
@@ -307,7 +307,7 @@ export function ReplayPlayer({
           )}
           {markers.length > 0 ? (
             <div className="border-t border-border/60 px-4 pt-3 pb-4">
-              <h2 className="text-[15px] font-medium tracking-tight">Pages</h2>
+              <h2 className="text-[15px] font-normal tracking-tight">Pages</h2>
               <ul className="mt-2 space-y-0.5">
                 {markers.map((marker) => (
                   <li key={`${marker.time}-${marker.label}`}>

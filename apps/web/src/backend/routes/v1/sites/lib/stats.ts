@@ -165,25 +165,13 @@ export function actorCondition(input: {
   hasAutomatedFilter?: boolean
 }): SQL | undefined {
   const actor = parseActorFilter(input.actor)
-  if (
-    input.breakdown === "ai_funnel"
-  ) {
+  if (input.breakdown === "ai_funnel") {
     return undefined
   }
   if (actor && actor !== "all") {
     return actorTrafficCondition(actor as ActorType)
   }
-  if (
-    actor === "all" ||
-    input.breakdown === "actor_type" ||
-    input.breakdown === "actor_provider" ||
-    input.breakdown === "actor_purpose" ||
-    input.breakdown === "http_status" ||
-    input.hasAutomatedFilter
-  ) {
-    return undefined
-  }
-  return humanTrafficCondition()
+  return undefined
 }
 
 export function hasAutomatedActorFilter(query: FilterQuery): boolean {
@@ -771,6 +759,47 @@ export async function loadChartRates(
     duration.set(asNumber(row.bucket), value)
   }
   return { bounce, duration }
+}
+
+export type BucketActors = {
+  total: number
+  human: number
+  agent: number
+  crawler: number
+  bot: number
+}
+
+export async function loadBucketActors(
+  db: Database,
+  where: ReturnType<typeof and>,
+  grain: Grain,
+  timeZone?: string
+): Promise<Map<number, BucketActors>> {
+  const bucket = bucketSql(grain, timeZone)
+  const rows = await db
+    .select({
+      bucket,
+      total: sql<number>`count(distinct ${event.visitorId})`,
+      human: sql<number>`count(distinct case when ${humanTrafficCondition()} then ${event.visitorId} end)`,
+      agent: sql<number>`count(distinct case when ${event.actorType} = 'agent' then ${event.visitorId} end)`,
+      crawler: sql<number>`count(distinct case when ${event.actorType} = 'crawler' then ${event.visitorId} end)`,
+      bot: sql<number>`count(distinct case when ${event.actorType} = 'bot' then ${event.visitorId} end)`,
+    })
+    .from(event)
+    .where(where)
+    .groupBy(bucket)
+
+  const byBucket = new Map<number, BucketActors>()
+  for (const row of rows) {
+    byBucket.set(asNumber(row.bucket), {
+      total: asNumber(row.total),
+      human: asNumber(row.human),
+      agent: asNumber(row.agent),
+      crawler: asNumber(row.crawler),
+      bot: asNumber(row.bot),
+    })
+  }
+  return byBucket
 }
 
 export { pointLimit }

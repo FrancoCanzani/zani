@@ -10,6 +10,7 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
+import { HeaderBlurMask } from "@components/layout/header-blur-mask"
 import { Button } from "@components/ui/button"
 import {
   DropdownMenu,
@@ -138,7 +139,8 @@ export function SiteLayout() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <div className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:-mx-6 sm:px-6">
+      <div className="sticky top-0 z-20 -mx-4 px-4 py-3 sm:-mx-6 sm:px-6">
+        <HeaderBlurMask />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="min-w-0">

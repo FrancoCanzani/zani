@@ -48,6 +48,11 @@ export type StatsPoint = {
   humanVisitors?: number
   bounceRate?: number
   durationMs?: number
+  actorTotal?: number
+  actorHuman?: number
+  actorAgent?: number
+  actorCrawler?: number
+  actorBot?: number
 }
 
 export type TrafficGoalRow = {
@@ -103,20 +108,30 @@ type StatsQuery = {
 
 const statsStaleMs = 30_000
 
+export type SummaryRange = "24h" | "7d" | "30d"
+
 export type SiteSummary = {
   siteId: string
   visitors: number
   previousVisitors: number
+  views: number
+  online: number
+  hasEvents: boolean
+  points: number[]
 }
 
-export function sitesSummaryQueryOptions(slug: string) {
+export function sitesSummaryQueryOptions(
+  slug: string,
+  range: SummaryRange = "7d"
+) {
   return queryOptions({
-    queryKey: ["sites-summary", slug] as const,
+    queryKey: ["sites-summary", slug, range] as const,
     queryFn: async () =>
       (
         await requireJson<{ sites: SiteSummary[] }>(
           await api.workspaces[":slug"].sites.summary.$get({
             param: { slug },
+            query: { range },
           }),
           "sites"
         )
