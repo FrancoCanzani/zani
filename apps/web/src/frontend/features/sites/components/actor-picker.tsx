@@ -38,19 +38,19 @@ export function ActorPicker({
           <ChevronDownIcon
             data-icon="inline-end"
             className={cn(
-              "opacity-60 transition-transform",
+              "text-muted-foreground transition-transform",
               open && "rotate-180"
             )}
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="min-w-44 w-auto gap-0 p-1">
+      <PopoverContent align="end" className="min-w-40 w-auto gap-0 p-1">
         {actorFilterValues.map((id) => (
           <button
             key={id}
             type="button"
             className={cn(
-              "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
+              "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-7 pl-2 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
               value === id && "bg-accent text-accent-foreground"
             )}
             onClick={() => {

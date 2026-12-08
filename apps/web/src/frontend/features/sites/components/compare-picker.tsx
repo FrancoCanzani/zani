@@ -81,7 +81,7 @@ export function ComparePicker({
           <ChevronDownIcon
             data-icon="inline-end"
             className={cn(
-              "opacity-60 transition-transform",
+              "text-muted-foreground transition-transform",
               open && "rotate-180"
             )}
           />
@@ -91,7 +91,7 @@ export function ComparePicker({
         align="end"
         className={cn(
           "gap-0 p-1",
-          panel === "modes" ? "min-w-44 w-auto" : "w-fit p-3"
+          panel === "modes" ? "min-w-40 w-auto" : "w-fit p-3"
         )}
       >
         {panel === "modes" ? (
@@ -100,7 +100,7 @@ export function ComparePicker({
               key={id}
               type="button"
               className={cn(
-                "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
+                "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-7 pl-2 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
                 mode === id && "bg-accent text-accent-foreground"
               )}
               onClick={() => {

@@ -13,6 +13,8 @@ describe("sourceFor", () => {
     expect(sourceFor("", "www.perplexity.ai")).toBe("perplexity")
     expect(sourceFor("", "copilot.microsoft.com")).toBe("copilot")
     expect(sourceFor("", "meta.ai")).toBe("meta ai")
+    expect(sourceFor("", "chat.mistral.ai")).toBe("mistral")
+    expect(sourceFor("", "grok.com")).toBe("grok")
   })
 
   test("does not mis-label broad google or bing as AI chat", () => {

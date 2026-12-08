@@ -43,6 +43,7 @@ const ipRangeUrlBySignatureId: Record<string, string> = {
   "anthropic-searchbot": "https://claude.com/crawling/bots.json",
   "anthropic-claude-user": "https://claude.com/crawling/bots.json",
   "perplexity-bot": "https://www.perplexity.ai/perplexitybot.json",
+  "perplexity-user": "https://www.perplexity.ai/perplexity-user.json",
 }
 
 const reverseDnsSuffixesByProvider: Record<string, string[]> = {

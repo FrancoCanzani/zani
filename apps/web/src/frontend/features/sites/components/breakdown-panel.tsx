@@ -68,23 +68,12 @@ function isRequestBreakdown(dimension: Breakdown) {
   return dimension === "actor_purpose" || dimension === "http_status"
 }
 
-function isPlainTextDimension(dimension: Breakdown) {
-  return (
-    dimension === "country" ||
-    dimension === "source" ||
-    dimension === "device" ||
-    dimension === "actor_type" ||
-    dimension === "actor_provider" ||
-    dimension === "actor_purpose"
-  )
-}
-
 function statusTone(dimension: Breakdown, value: string) {
   if (dimension !== "http_status") return ""
   if (value === "403" || value === "429" || value.startsWith("5")) {
     return "text-destructive"
   }
-  if (value === "404") return "text-amber-600 dark:text-amber-400"
+  if (value === "404") return "text-[#b38748] dark:text-[#deb06c]"
   return ""
 }
 
@@ -97,11 +86,11 @@ function formatShare(count: number, total: number) {
 }
 
 const actorColors: Record<string, string> = {
-  human: "#3B82F6",
-  agent: "#10B981",
-  crawler: "#F59E0B",
-  bot: "#71717A",
-  unknown: "#D4D4D8",
+  human: "#7b9cd6",
+  agent: "#72b89a",
+  crawler: "#deb06c",
+  bot: "#a4a6b0",
+  unknown: "#d4d5dc",
 }
 
 function donutArcPath(
@@ -243,8 +232,8 @@ function ActorDonut({
                 onPointerEnter={() => setHovered(row.value)}
                 onPointerLeave={() => setHovered(null)}
                 className={cn(
-                  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-all hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  selected && "bg-muted/70",
+                  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-all hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  selected && "bg-accent",
                   dimmed && "opacity-50"
                 )}
               >
@@ -260,14 +249,14 @@ function ActorDonut({
                   {row.verified && row.verified > 0 ? (
                     <BadgeCheckIcon
                       aria-label="Verified"
-                      className="size-3.5 shrink-0 text-emerald-600"
+                      className="size-3.5 shrink-0 text-[#5a9a7d]"
                     />
                   ) : null}
                 </span>
                 <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
                   {row.count.toLocaleString()}
                 </span>
-                <span className="w-11 shrink-0 text-right font-mono text-xs text-muted-foreground/75 tabular-nums">
+                <span className="w-11 shrink-0 text-right font-mono text-xs text-tertiary-foreground tabular-nums">
                   {formatShare(row.count, total)}
                 </span>
               </button>
@@ -303,7 +292,7 @@ function RowList({
 
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
         <span className="text-right">{valueLabel}</span>
       </div>
@@ -315,24 +304,24 @@ function RowList({
               <button
                 type="button"
                 onClick={() => onSelect(filterKey, row.value)}
-                className={`group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-muted/70" : ""}`}
+                className={`group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-accent" : ""}`}
               >
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 rounded-md bg-foreground/[0.06] transition-[width]"
+                  className="absolute inset-y-0 left-0 rounded-md bg-muted transition-[width]"
                   style={{ width: `${(row.count / max) * 100}%` }}
                 />
                 <span className="relative flex min-w-0 flex-1 items-center gap-2">
                   <DimensionIcon dimension={dimension} value={row.value} />
                   <span
-                    className={`truncate ${row.value ? statusTone(dimension, row.value) : "text-muted-foreground"} ${isPlainTextDimension(dimension) ? "" : "font-mono"}`}
+                    className={`truncate ${row.value ? statusTone(dimension, row.value) : "text-muted-foreground"} ${dimension === "http_status" ? "font-mono tabular-nums" : ""}`}
                   >
                     {dimensionLabel(dimension, row.value)}
                   </span>
                   {row.verified && row.verified > 0 ? (
                     <BadgeCheckIcon
                       aria-label="Verified"
-                      className="size-3.5 shrink-0 text-emerald-600"
+                      className="size-3.5 shrink-0 text-[#5a9a7d]"
                     />
                   ) : null}
                 </span>
@@ -342,7 +331,7 @@ function RowList({
                   </span>
                   <span
                     className={cn(
-                      "overflow-hidden text-right text-xs text-muted-foreground/75 transition-all duration-150",
+                      "overflow-hidden text-right text-xs text-tertiary-foreground transition-all duration-150",
                       alwaysShowShare
                         ? "ml-2 w-11 opacity-100"
                         : "ml-0 w-0 opacity-0 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100"
@@ -377,7 +366,7 @@ function AiFunnelList({
 
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1">Page</span>
         <span className="w-16 text-right">AI fetch</span>
         <span className="w-16 text-right">AI ref</span>
@@ -392,14 +381,14 @@ function AiFunnelList({
               <button
                 type="button"
                 onClick={() => onSelect("path", row.value)}
-                className={`group relative flex h-[30px] w-full items-center gap-2 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-muted/70" : ""}`}
+                className={`group relative flex h-[30px] w-full items-center gap-2 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-accent" : ""}`}
               >
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 rounded-md bg-foreground/[0.06] transition-[width]"
+                  className="absolute inset-y-0 left-0 rounded-md bg-muted transition-[width]"
                   style={{ width: `${(total / max) * 100}%` }}
                 />
-                <span className="relative min-w-0 flex-1 truncate font-mono">
+                <span className="relative min-w-0 flex-1 truncate">
                   {row.value || "/"}
                 </span>
                 <span className="relative w-16 text-right font-mono text-muted-foreground tabular-nums">

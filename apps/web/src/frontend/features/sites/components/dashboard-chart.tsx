@@ -28,13 +28,13 @@ import {
   type ChartTrafficMetric,
 } from "../lib/search"
 
-const trafficAccent = "#3B82F6"
+const trafficAccent = "#7b9cd6"
 
 const actorSeries = [
-  { key: "actorHuman", label: "Human", color: "#3B82F6", opacity: 0.14 },
-  { key: "actorAgent", label: "Agent", color: "#10B981", opacity: 0.65 },
-  { key: "actorCrawler", label: "Crawler", color: "#F59E0B", opacity: 0.65 },
-  { key: "actorBot", label: "Bot", color: "#71717A", opacity: 0.5 },
+  { key: "actorHuman", label: "Human", color: "#7b9cd6", opacity: 0.36 },
+  { key: "actorAgent", label: "Agent", color: "#72b89a", opacity: 0.8 },
+  { key: "actorCrawler", label: "Crawler", color: "#deb06c", opacity: 0.8 },
+  { key: "actorBot", label: "Bot", color: "#a4a6b0", opacity: 0.72 },
 ] as const
 
 function bucketSize(grain: Grain) {
@@ -264,13 +264,13 @@ export function DashboardChart({
 
   const chartConfig = {
     value: { label: seriesLabel, color: trafficAccent },
-    actorHuman: { label: "Human", color: "#3B82F6" },
-    actorAgent: { label: "Agent", color: "#10B981" },
-    actorCrawler: { label: "Crawler", color: "#F59E0B" },
-    actorBot: { label: "Bot", color: "#71717A" },
+    actorHuman: { label: "Human", color: "#7b9cd6" },
+    actorAgent: { label: "Agent", color: "#72b89a" },
+    actorCrawler: { label: "Crawler", color: "#deb06c" },
+    actorBot: { label: "Bot", color: "#a4a6b0" },
     previous: {
       label: `Previous ${seriesLabel.toLowerCase()}`,
-      color: "var(--chart-2)",
+      color: "#b4b6c0",
     },
   } satisfies ChartConfig
 
@@ -290,7 +290,7 @@ export function DashboardChart({
             <span
               aria-hidden
               className="h-0.5 w-3 rounded-full"
-              style={{ backgroundColor: trafficAccent, opacity: 0.55 }}
+              style={{ backgroundColor: trafficAccent }}
             />
             {seriesLabel}
           </span>
@@ -302,7 +302,7 @@ export function DashboardChart({
                     className="size-2 rounded-[2px]"
                     style={{
                       backgroundColor: item.color,
-                      opacity: item.key === "actorHuman" ? 0.35 : 0.75,
+                      opacity: item.key === "actorHuman" ? 0.6 : 0.9,
                     }}
                   />
                   {item.label}
@@ -322,7 +322,7 @@ export function DashboardChart({
       ) : null}
       <ChartContainer
         config={chartConfig}
-        className="aspect-auto h-72 w-full [&_.recharts-cartesian-axis-tick_text]:font-mono"
+        className="aspect-auto h-72 w-full [&_.recharts-yAxis_.recharts-cartesian-axis-tick_text]:font-mono"
         initialDimension={{ width: 960, height: 288 }}
       >
         <ComposedChart
@@ -335,12 +335,12 @@ export function DashboardChart({
               <stop
                 offset="0%"
                 stopColor="var(--color-value)"
-                stopOpacity={0.22}
+                stopOpacity={0.2}
               />
               <stop
                 offset="55%"
                 stopColor="var(--color-value)"
-                stopOpacity={0.06}
+                stopOpacity={0.05}
               />
               <stop
                 offset="100%"
@@ -352,7 +352,6 @@ export function DashboardChart({
           <CartesianGrid
             vertical={false}
             stroke="var(--border)"
-            strokeOpacity={0.7}
             strokeDasharray="3 3"
           />
           <XAxis
@@ -399,7 +398,7 @@ export function DashboardChart({
                       .filter((item) => item.count > 0)
                   : []
               return (
-                <div className="min-w-44 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+                <div className="min-w-44 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-sm">
                   <p className="mb-1.5 font-medium text-foreground">
                     {formatBucket(row.bucket, grain, timeZone)}
                     {row.partial ? (
@@ -408,7 +407,7 @@ export function DashboardChart({
                       </span>
                     ) : null}
                   </p>
-                  <dl className="space-y-1 font-mono tabular-nums">
+                  <dl className="space-y-1">
                     <TooltipRow
                       label={seriesLabel}
                       value={formatChartValue(metric, row.value ?? 0)}
@@ -422,13 +421,13 @@ export function DashboardChart({
                     ) : null}
                   </dl>
                   {actorRows.length > 0 ? (
-                    <dl className="mt-1.5 space-y-1 border-t border-border/60 pt-1.5 font-mono tabular-nums">
+                    <dl className="mt-1.5 space-y-1 border-t border-border pt-1.5">
                       {actorRows.map((item) => (
                         <div
                           key={item.label}
                           className="flex items-center justify-between gap-4"
                         >
-                          <dt className="flex items-center gap-1.5 font-sans text-muted-foreground">
+                          <dt className="flex items-center gap-1.5 text-muted-foreground">
                             <span
                               aria-hidden
                               className="size-1.5 shrink-0 rounded-full"
@@ -436,9 +435,9 @@ export function DashboardChart({
                             />
                             {item.label}
                           </dt>
-                          <dd className="flex items-center gap-2 text-muted-foreground">
+                          <dd className="flex items-center gap-2 font-mono text-muted-foreground tabular-nums">
                             <span>{item.count.toLocaleString()}</span>
-                            <span className="w-10 text-right text-muted-foreground/75">
+                            <span className="w-10 text-right text-tertiary-foreground">
                               {formatShare(item.count, bucketActorSum)}
                             </span>
                           </dd>
@@ -485,14 +484,14 @@ export function DashboardChart({
               dataKey="value"
               type="monotone"
               stroke="var(--color-value)"
-              strokeOpacity={0.55}
+              strokeOpacity={0.85}
               strokeWidth={1.25}
               dot={false}
               activeDot={{
                 r: 3,
                 strokeWidth: 1.5,
                 stroke: "var(--color-value)",
-                fill: "var(--background)",
+                fill: "var(--card)",
               }}
               connectNulls={false}
               isAnimationActive={false}
@@ -509,7 +508,7 @@ export function DashboardChart({
                 r: 3,
                 strokeWidth: 1.5,
                 stroke: "var(--color-value)",
-                fill: "var(--background)",
+                fill: "var(--card)",
               }}
               connectNulls={false}
               isAnimationActive={false}
@@ -539,8 +538,12 @@ function TooltipRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <dt className="font-sans text-muted-foreground">{label}</dt>
-      <dd className={muted ? "text-muted-foreground" : "text-foreground"}>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd
+        className={`font-mono tabular-nums ${
+          muted ? "text-muted-foreground" : "text-foreground"
+        }`}
+      >
         {value}
       </dd>
     </div>

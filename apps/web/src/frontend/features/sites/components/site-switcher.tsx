@@ -48,20 +48,19 @@ export function SiteSwitcher({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex min-w-0 items-center gap-1 rounded-md text-lg font-medium tracking-tight hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-w-0 items-center gap-1 rounded-md px-1 -mx-1 text-lg font-medium tracking-tight transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <span className="truncate">{domain}</span>
-          <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" />
+          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="max-h-80 w-auto min-w-36 overflow-y-auto p-1 text-xs"
+        className="max-h-80 w-auto min-w-36 overflow-y-auto"
       >
         {sites.map((site) => (
           <DropdownMenuItem
             key={site.id}
-            className="rounded-md py-1 pr-2 pl-1.5 text-xs"
             onPointerEnter={() => {
               if (site.domain === domain) return
               void router.preloadRoute({ to: hrefFor(site.domain) })
@@ -73,7 +72,7 @@ export function SiteSwitcher({
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="rounded-md py-1 pr-2 pl-1.5 text-xs">
+        <DropdownMenuItem asChild>
           <Link to="/$slug" params={{ slug }}>
             All sites
           </Link>

@@ -18,10 +18,10 @@ function PulseDot({ active }: { active: boolean }) {
   return (
     <span aria-hidden className="relative flex size-2">
       {active ? (
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#6ba88b] opacity-60" />
       ) : null}
       <span
-        className={`relative inline-flex size-2 rounded-full ${active ? "bg-emerald-500" : "bg-muted-foreground/40"}`}
+        className={`relative inline-flex size-2 rounded-full ${active ? "bg-[#6ba88b]" : "bg-tertiary-foreground"}`}
       />
     </span>
   )
@@ -48,7 +48,7 @@ export function LivePill({
       onClick={onToggle}
       className={`inline-flex items-center gap-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
         active
-          ? "text-emerald-800"
+          ? "text-[#4f8b70]"
           : "text-muted-foreground hover:text-foreground"
       }`}
     >

@@ -120,16 +120,53 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
   )
 }
 
-const serverRuntimes = ["worker", "nextjs", "fetch"] as const
+const serverRuntimes = [
+  "cloudflare",
+  "vercel",
+  "worker",
+  "nextjs",
+  "fetch",
+] as const
 type ServerRuntime = (typeof serverRuntimes)[number]
 const serverRuntimeLabels: Record<ServerRuntime, string> = {
-  worker: "Cloudflare Worker",
+  cloudflare: "Cloudflare Logpush",
+  vercel: "Vercel Drain",
+  worker: "Worker",
   nextjs: "Next.js",
   fetch: "Fetch",
 }
 
 const botUserAgentPattern =
-  "/gptbot|oai-searchbot|chatgpt-user|oai-operator|claudebot|claude-searchbot|claude-user|anthropic-ai|perplexitybot|perplexity-user|google-extended|googlebot|bingbot|applebot|bytespider|meta-external/i"
+  "/gptbot|oai-searchbot|chatgpt-user|oai-operator|claudebot|claude-searchbot|claude-user|anthropic-ai|perplexitybot|perplexity-user|google-extended|google-cloudvertexbot|googlebot|bingbot|applebot|mistralai-user|duckassistbot|amazonbot|amznbot|exabot|xai-searchbot|youbot|kimi|cohere|ccbot|ai2bot|diffbot|bytespider|meta-external/i"
+
+function cloudflareLogpushSource(serverKey: string) {
+  const endpoint = `${window.location.origin}/api/v1/collect/logs/cloudflare`
+  return [
+    "# Cloudflare Dashboard -> Analytics & Logs -> Logpush -> Create a job",
+    "# Dataset: HTTP requests (gzip or NDJSON)",
+    `# Destination URL:`,
+    `${endpoint}?header_x-server-key=${encodeURIComponent(serverKey)}`,
+    "",
+    "# Recommended fields:",
+    "ClientRequestMethod, ClientRequestPath, ClientRequestUserAgent,",
+    "ClientIP, EdgeResponseStatus, ClientRequestReferer, EdgeStartTimestamp",
+    "# Optional (for Web Bot Auth verification): RequestHeaders",
+  ].join("\n")
+}
+
+function vercelDrainSource(serverKey: string) {
+  const endpoint = `${window.location.origin}/api/v1/collect/logs/vercel`
+  return [
+    "# Vercel Dashboard -> Project or Team Settings -> Drains -> Add Drain",
+    "# Sources: Edge / Static / Function logs",
+    "# Delivery Format: NDJSON or JSON",
+    `# Endpoint URL:`,
+    endpoint,
+    "",
+    "# Custom Header:",
+    `x-server-key: ${serverKey}`,
+  ].join("\n")
+}
 
 function workerServerSource(serverKey: string, botsOnly: boolean) {
   const endpoint = `${window.location.origin}/api/v1/collect/server`
@@ -162,6 +199,9 @@ function workerServerSource(serverKey: string, botsOnly: boolean) {
     "            request: {",
     "              userAgent: ua,",
     '              ip: request.headers.get("cf-connecting-ip") ?? undefined,',
+    '              signature: request.headers.get("signature") ?? undefined,',
+    '              signatureInput: request.headers.get("signature-input") ?? undefined,',
+    '              signatureAgent: request.headers.get("signature-agent") ?? undefined,',
     "            },",
     "          }),",
     "        })",
@@ -201,6 +241,9 @@ function nextMiddlewareServerSource(serverKey: string, botsOnly: boolean) {
     "        request: {",
     "          userAgent: ua,",
     '          ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),',
+    '          signature: request.headers.get("signature") ?? undefined,',
+    '          signatureInput: request.headers.get("signature-input") ?? undefined,',
+    '          signatureAgent: request.headers.get("signature-agent") ?? undefined,',
     "        },",
     "      }),",
     "    })",
@@ -230,6 +273,9 @@ function fetchServerSource(serverKey: string) {
     "    request: {",
     '      userAgent: req.headers.get("user-agent") ?? "",',
     '      ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),',
+    '      signature: req.headers.get("signature") ?? undefined,',
+    '      signatureInput: req.headers.get("signature-input") ?? undefined,',
+    '      signatureAgent: req.headers.get("signature-agent") ?? undefined,',
     "    },",
     "  }),",
     "})",
@@ -243,8 +289,26 @@ export function ServerInstallSnippet({
   serverKey: string
   note: string
 }) {
-  const [runtime, setRuntime] = useState<ServerRuntime>("worker")
+  const [runtime, setRuntime] = useState<ServerRuntime>("cloudflare")
   const [botsOnly, setBotsOnly] = useState(true)
+
+  const snippet = (() => {
+    switch (runtime) {
+      case "cloudflare":
+        return { language: "logpush", source: cloudflareLogpushSource(serverKey) }
+      case "vercel":
+        return { language: "drain", source: vercelDrainSource(serverKey) }
+      case "worker":
+        return { language: "ts", source: workerServerSource(serverKey, botsOnly) }
+      case "nextjs":
+        return {
+          language: "ts",
+          source: nextMiddlewareServerSource(serverKey, botsOnly),
+        }
+      case "fetch":
+        return { language: "ts", source: fetchServerSource(serverKey) }
+    }
+  })()
 
   return (
     <section className="space-y-3 text-sm">
@@ -260,7 +324,7 @@ export function ServerInstallSnippet({
           labels={serverRuntimeLabels}
           onChange={setRuntime}
         />
-        {runtime !== "fetch" ? (
+        {runtime === "worker" || runtime === "nextjs" ? (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <Switch
               size="sm"
@@ -271,20 +335,20 @@ export function ServerInstallSnippet({
           </label>
         ) : null}
       </div>
-      <PlainBlock
-        language="ts"
-        source={
-          runtime === "worker"
-            ? workerServerSource(serverKey, botsOnly)
-            : runtime === "nextjs"
-              ? nextMiddlewareServerSource(serverKey, botsOnly)
-              : fetchServerSource(serverKey)
-        }
-      />
+      <PlainBlock language={snippet.language} source={snippet.source} />
       <p className="text-muted-foreground">
-        Accepts a single event or a batch via{" "}
-        <code className="font-mono text-xs">{`{ events: [...] }`}</code> (up to
-        50 per request). {note}
+        {runtime === "cloudflare" || runtime === "vercel" ? (
+          <>
+            Zero-code edge ingestion. Automatically ignores human browser
+            requests so nothing is double-counted with the client script. {note}
+          </>
+        ) : (
+          <>
+            Accepts a single event or a batch via{" "}
+            <code className="font-mono text-xs">{`{ events: [...] }`}</code> (up
+            to 50 per request). {note}
+          </>
+        )}
       </p>
     </section>
   )

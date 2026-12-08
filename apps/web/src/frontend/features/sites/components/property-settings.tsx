@@ -21,15 +21,18 @@ export function PropertySettings({
       {data.keys.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">No properties yet.</p>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {data.keys.map((row) => (
             <li
               key={row.key}
               className="flex items-center justify-between gap-3 py-2.5 text-[13px] first:pt-0 last:pb-0"
             >
-              <span className="truncate font-mono">{row.key}</span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">
-                {row.visitors.toLocaleString()} visitors
+              <span className="truncate">{row.key}</span>
+              <span className="shrink-0 text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  {row.visitors.toLocaleString()}
+                </span>{" "}
+                visitors
               </span>
             </li>
           ))}

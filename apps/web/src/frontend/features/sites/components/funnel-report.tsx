@@ -105,17 +105,17 @@ export function FunnelReport({
             return (
               <li
                 key={step.position}
-                className="rounded-lg bg-muted/50 px-3 py-2.5"
+                className="rounded-lg bg-muted px-3 py-2.5"
               >
                 <div className="truncate text-xs text-muted-foreground">
                   {step.position + 1}. {step.label}
                 </div>
-                <div className="mt-1 text-xl font-medium tabular-nums">
+                <div className="mt-1 font-mono text-xl font-medium tabular-nums">
                   {step.visitors.toLocaleString()}
                 </div>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-border">
                   <div
-                    className="h-full rounded-full bg-foreground/80"
+                    className="h-full rounded-full bg-[#7b9cd6]"
                     style={{ width: `${width}%` }}
                   />
                 </div>

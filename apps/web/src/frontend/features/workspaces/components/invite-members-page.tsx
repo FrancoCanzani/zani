@@ -355,10 +355,10 @@ function InviteRoleMenu({
             ? `${roleLabel(role)} for ${email.trim()}`
             : roleLabel(role)
         }
-        className="flex h-9 w-28 shrink-0 items-center justify-between gap-1.5 rounded-[min(var(--radius-md),12px)] border border-input bg-transparent px-2.5 text-sm whitespace-nowrap outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:bg-input/30 dark:hover:bg-input/50"
+        className="flex h-8 w-28 shrink-0 items-center justify-between gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs whitespace-nowrap outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
       >
         {roleLabel(role)}
-        <ChevronDownIcon className="size-4 text-muted-foreground" />
+        <ChevronDownIcon className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-max">
         <DropdownMenuRadioGroup

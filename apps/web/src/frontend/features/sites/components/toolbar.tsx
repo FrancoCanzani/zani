@@ -152,15 +152,15 @@ export function Toolbar({
       {search.live && surface === "traffic" ? (
         <span className="flex h-[26px] items-center gap-2 rounded-[7px] bg-muted pr-1 pl-2.5 text-[12px] text-foreground">
           <span aria-hidden className="relative flex size-2">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-            <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#6ba88b] opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-[#6ba88b]" />
           </span>
           Last 30 minutes
           <button
             type="button"
             aria-label={`Back to ${rangeLabels[search.range].toLowerCase()}`}
             onClick={() => patchSearch({ live: undefined })}
-            className="inline-flex size-5 items-center justify-center rounded-[5px] text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex size-5 items-center justify-center rounded-[5px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <XIcon className="size-3" />
           </button>

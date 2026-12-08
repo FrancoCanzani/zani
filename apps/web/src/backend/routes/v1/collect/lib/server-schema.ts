@@ -35,6 +35,9 @@ export const serverCollectBodySchema = z.object({
     .object({
       userAgent: z.string().trim().max(512).optional(),
       ip: z.string().trim().max(64).optional(),
+      signature: z.string().trim().max(1024).optional(),
+      signatureInput: z.string().trim().max(1024).optional(),
+      signatureAgent: z.string().trim().max(512).optional(),
     })
     .optional(),
   properties: z.record(z.string(), propValueSchema).optional(),

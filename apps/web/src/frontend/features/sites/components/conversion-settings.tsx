@@ -61,7 +61,7 @@ export function ConversionSettings({
       {data.definitions.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">No goals yet.</p>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {data.definitions.map((row) => (
             <li
               key={row.id}
@@ -69,7 +69,7 @@ export function ConversionSettings({
             >
               <div className="min-w-0">
                 <div className="truncate font-medium">{row.label}</div>
-                <div className="truncate font-mono text-[12px] text-muted-foreground">
+                <div className="truncate text-[12px] text-muted-foreground">
                   {row.kind === "page"
                     ? `Page · ${row.pathPattern}`
                     : `Event · ${row.eventName}`}

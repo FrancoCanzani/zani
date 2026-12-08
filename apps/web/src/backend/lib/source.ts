@@ -7,6 +7,8 @@ const knownReferrers: Array<[RegExp, string]> = [
   [/(^|\.)perplexity\.ai$/, "perplexity"],
   [/(^|\.)copilot\.microsoft\.com$/, "copilot"],
   [/^meta\.ai$/, "meta ai"],
+  [/(^|\.)mistral\.ai$/, "mistral"],
+  [/(^|\.)grok\.com$/, "grok"],
   [/(^|\.)google\./, "google"],
   [/(^|\.)bing\.com$/, "bing"],
   [/(^|\.)duckduckgo\.com$/, "duckduckgo"],

@@ -35,7 +35,7 @@ export function InstallStatus({
 
   if (setup?.firstPageviewAt) {
     return (
-      <div className="flex items-start gap-3 rounded-md border border-emerald-600/20 bg-emerald-500/5 px-3 py-2.5 text-sm">
+      <div className="flex items-start gap-3 rounded-md border border-[#cfe3d8] bg-[#eef6f1] px-3 py-2.5 text-sm dark:border-[#2a4035] dark:bg-[#192620]">
         <div className="min-w-0 flex-1 leading-relaxed">
           <p className="text-foreground">Script installed</p>
           <p className="text-muted-foreground">
@@ -44,7 +44,7 @@ export function InstallStatus({
               <>
                 {" "}
                 on{" "}
-                <span className="font-mono text-xs">
+                <span className="text-xs text-foreground">
                   {setup.firstPageviewPath}
                 </span>
               </>

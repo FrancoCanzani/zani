@@ -32,9 +32,9 @@ function DeltaBadge({ value, invert }: { value: number; invert?: boolean }) {
     <span
       className={`font-mono text-[12px] tabular-nums ${
         good
-          ? "text-emerald-700"
+          ? "text-[#4f8b70] dark:text-[#7ec2a5]"
           : bad
-            ? "text-red-700"
+            ? "text-[#b86262] dark:text-[#d47a7a]"
             : "text-muted-foreground"
       }`}
     >
@@ -146,7 +146,7 @@ export function KpiCards({
       {kpis.map((kpi) => {
         const active = kpi.graphable && selected === kpi.metric
         const className = `min-w-[6.5rem] flex-1 rounded-lg px-2.5 py-1.5 text-left ${
-          active ? "bg-muted/70" : kpi.graphable ? "hover:bg-muted/40" : ""
+          active ? "bg-muted" : kpi.graphable ? "hover:bg-secondary" : ""
         }`
         const body = (
           <>

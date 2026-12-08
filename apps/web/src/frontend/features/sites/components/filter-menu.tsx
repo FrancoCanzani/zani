@@ -169,8 +169,6 @@ type FilterPanel =
 
 const goalOperators = ["is", "is_not"] as const satisfies ReadonlyArray<FilterOperator>
 
-const menuItemClass = "rounded-md py-1 pr-2 pl-1.5 text-xs"
-
 export function FilterMenu({
   search,
   range,
@@ -223,7 +221,7 @@ export function FilterMenu({
           <ChevronDownIcon
             data-icon="inline-end"
             className={cn(
-              "opacity-60 transition-transform",
+              "text-muted-foreground transition-transform",
               open && "rotate-180"
             )}
           />
@@ -232,7 +230,6 @@ export function FilterMenu({
       <DropdownMenuContent
         align="end"
         className={cn(
-          "text-xs",
           wide ? "w-60" : "w-auto min-w-36",
           flush && "p-0"
         )}
@@ -242,7 +239,6 @@ export function FilterMenu({
             {filterCategories.map((category) => (
               <DropdownMenuItem
                 key={category.id}
-                className={menuItemClass}
                 onSelect={(event) => {
                   event.preventDefault()
                   openCategory(category)
@@ -252,7 +248,6 @@ export function FilterMenu({
               </DropdownMenuItem>
             ))}
             <DropdownMenuItem
-              className={menuItemClass}
               onSelect={(event) => {
                 event.preventDefault()
                 setPanel({ view: "goal" })
@@ -271,7 +266,6 @@ export function FilterMenu({
             {panel.category.options.map((option) => (
               <DropdownMenuItem
                 key={option.filterKey}
-                className={menuItemClass}
                 onSelect={(event) => {
                   event.preventDefault()
                   setPanel({
@@ -348,13 +342,13 @@ export function FilterMenu({
 
 function PanelBack({ label, onBack }: { label: string; onBack: () => void }) {
   return (
-    <div className="border-b border-border/60 p-1">
+    <div className="border-b border-border p-1">
       <button
         type="button"
-        className="flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-xs font-medium hover:bg-muted/60"
+        className="flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-xs font-medium hover:bg-accent"
         onClick={onBack}
       >
-        <ChevronLeftIcon className="size-3.5 opacity-60" />
+        <ChevronLeftIcon className="size-3.5 text-muted-foreground" />
         {label}
       </button>
     </div>
@@ -424,7 +418,7 @@ function FilterValueCommand({
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap gap-1 border-b border-border/60 p-1.5">
+      <div className="flex flex-wrap gap-1 border-b border-border p-1.5">
         {operators.map((value) => (
           <button
             key={value}
@@ -432,8 +426,8 @@ function FilterValueCommand({
             className={cn(
               "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",
               draftOperator === value
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                ? "bg-accent text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
             onClick={() => {
               setDraftOperator(value)
@@ -456,7 +450,7 @@ function FilterValueCommand({
             onValueChange={setQuery}
             autoFocus
             placeholder={`Filter ${option.label.toLowerCase()}…`}
-            className="h-6 w-full rounded-md border border-input/30 bg-input/30 px-2 text-xs outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-6 w-full rounded-md border border-input bg-card px-2 text-xs outline-hidden placeholder:text-tertiary-foreground disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
         <CommandList className="max-h-56">
@@ -474,7 +468,6 @@ function FilterValueCommand({
               <CommandGroup className="p-0.5">
                 {allowCustom ? (
                   <CommandItem
-                    className={menuItemClass}
                     value={`custom:${trimmed}`}
                     onSelect={() => toggleValue(trimmed)}
                   >
@@ -486,7 +479,6 @@ function FilterValueCommand({
                   return (
                     <CommandItem
                       key={row.value || "(none)"}
-                      className={menuItemClass}
                       value={`${label} ${row.value}`}
                       data-checked={
                         draftSelected.includes(row.value) ? true : undefined
@@ -509,7 +501,7 @@ function FilterValueCommand({
           )}
         </CommandList>
       </Command>
-      <div className="flex items-center gap-1.5 border-t border-border/60 p-1.5">
+      <div className="flex items-center gap-1.5 border-t border-border p-1.5">
         <Button
           type="button"
           size="xs"
@@ -556,7 +548,7 @@ function GoalFilterCommand({
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap gap-1 border-b border-border/60 p-1.5">
+      <div className="flex flex-wrap gap-1 border-b border-border p-1.5">
         {goalOperators.map((value) => (
           <button
             key={value}
@@ -564,8 +556,8 @@ function GoalFilterCommand({
             className={cn(
               "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",
               draftOperator === value
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                ? "bg-accent text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
             onClick={() => setDraftOperator(value)}
           >
@@ -596,7 +588,6 @@ function GoalFilterCommand({
               {rows.map((row) => (
                 <CommandItem
                   key={row.id}
-                  className={menuItemClass}
                   value={`${row.label} ${row.kind === "page" ? row.pathPattern : row.eventName}`}
                   data-checked={draftId === row.id ? true : undefined}
                   onSelect={() => setDraftId(row.id)}
@@ -611,7 +602,7 @@ function GoalFilterCommand({
           </CommandList>
         </Command>
       )}
-      <div className="flex items-center gap-1.5 border-t border-border/60 p-1.5">
+      <div className="flex items-center gap-1.5 border-t border-border p-1.5">
         <Button
           type="button"
           size="xs"

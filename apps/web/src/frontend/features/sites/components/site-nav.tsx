@@ -66,8 +66,7 @@ export function SiteNav({ slug, siteId }: { slug: string; siteId: string }) {
       <MotionConfig reducedMotion="user">
         <div
           className={cn(
-            "pointer-events-auto flex items-center gap-1 rounded-full bg-foreground p-1 text-background shadow-[0_8px_24px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.08)] transition-opacity duration-200",
-            "can-hover:opacity-80 hover:opacity-100 focus-within:opacity-100"
+            "pointer-events-auto flex items-center gap-0.5 rounded-full bg-primary p-1 text-primary-foreground shadow-[0_6px_20px_rgb(20_20_28/0.12),0_1px_2px_rgb(20_20_28/0.08)]"
           )}
         >
           {tabs.map(({ to, label, icon: Icon, dashboard }) => {
@@ -91,23 +90,23 @@ export function SiteNav({ slug, siteId }: { slug: string; siteId: string }) {
                     }
                     activeOptions={{ exact: true, includeSearch: false }}
                     aria-label={label}
-                    className="group/tab relative flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-background/80"
+                    className="group/tab relative flex size-7 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/80"
                   >
                     {active ? (
                       <motion.span
                         layoutId="site-nav-pill"
                         aria-hidden
                         initial={false}
-                        className="absolute inset-0 rounded-full bg-background/15"
+                        className="absolute inset-0 rounded-full bg-[#3b3c45] dark:bg-[#d1d2da]"
                         transition={pillTransition}
                       />
                     ) : null}
                     <Icon
                       className={cn(
-                        "relative z-10 size-4",
+                        "relative z-10 size-3.5 transition-colors",
                         active
-                          ? "opacity-100"
-                          : "opacity-65 group-hover/tab:opacity-100"
+                          ? "text-primary-foreground"
+                          : "text-[#9a9ca6] group-hover/tab:text-primary-foreground dark:text-[#6e707a]"
                       )}
                     />
                   </Link>

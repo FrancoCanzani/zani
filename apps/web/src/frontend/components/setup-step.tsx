@@ -15,15 +15,17 @@ export function StepStatus({
   return (
     <span
       className={`ml-auto flex shrink-0 items-center gap-1.5 text-xs ${
-        state === "done" ? "text-emerald-700" : "text-muted-foreground"
+        state === "done"
+          ? "text-[#4f8b70] dark:text-[#7ec2a5]"
+          : "text-muted-foreground"
       }`}
     >
       {state === "done" ? (
         <CheckCircle2Icon aria-hidden className="size-3.5" />
       ) : state === "waiting" ? (
         <span className="relative flex size-2">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-500 opacity-60" />
-          <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#deb06c] opacity-60" />
+          <span className="relative inline-flex size-2 rounded-full bg-[#deb06c]" />
         </span>
       ) : (
         <CircleIcon aria-hidden className="size-3.5" />

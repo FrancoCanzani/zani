@@ -132,7 +132,7 @@ function GoalList({
 
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
         <span className="text-right">Visitors</span>
       </div>
@@ -144,11 +144,11 @@ function GoalList({
               <button
                 type="button"
                 onClick={() => onSelect(row.id)}
-                className={`group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-muted/70" : ""}`}
+                className={`group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selected ? "bg-accent" : ""}`}
               >
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 rounded-md bg-foreground/[0.06] transition-[width]"
+                  className="absolute inset-y-0 left-0 rounded-md bg-muted transition-[width]"
                   style={{ width: `${(row.visitors / max) * 100}%` }}
                 />
                 <span className="relative min-w-0 flex-1 truncate font-medium">
@@ -160,7 +160,7 @@ function GoalList({
                   </span>
                   <span
                     className={cn(
-                      "overflow-hidden text-right text-xs text-muted-foreground/75 transition-all duration-150",
+                      "overflow-hidden text-right text-xs text-tertiary-foreground transition-all duration-150",
                       alwaysShowShare
                         ? "ml-2 w-11 opacity-100"
                         : "ml-0 w-0 opacity-0 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100"

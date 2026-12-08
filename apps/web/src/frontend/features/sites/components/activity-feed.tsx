@@ -61,7 +61,7 @@ function ActorTag({
     <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
       {label}
       {actorVerified ? (
-        <BadgeCheckIcon aria-label="Verified" className="size-3 text-emerald-600" />
+        <BadgeCheckIcon aria-label="Verified" className="size-3 text-[#5a9a7d]" />
       ) : null}
     </span>
   )
@@ -81,7 +81,7 @@ function ItemBody({ item }: { item: ActivityItem }) {
             {item.kind === "event" ? (
               <span className="truncate font-medium">{item.name}</span>
             ) : null}
-            <span className="truncate font-mono">
+            <span className="truncate">
               {item.kind === "event" ? `on ${item.path}` : item.path}
             </span>
             <ActorTag
@@ -120,7 +120,7 @@ function ItemBody({ item }: { item: ActivityItem }) {
             />
           </span>
           <span className="truncate text-muted-foreground">
-            Landed on <span className="font-mono">{item.landing || "/"}</span>
+            Landed on <span>{item.landing || "/"}</span>
             {item.country
               ? ` · ${dimensionLabel("country", item.country)}`
               : ""}
@@ -216,7 +216,7 @@ function SessionDrawer({
                 </Button>
               </div>
 
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-border/60 bg-muted/25 p-3 text-xs">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-border bg-muted p-3 text-xs">
                 <div>
                   <dt className="text-muted-foreground">Source</dt>
                   <dd className="mt-0.5 font-medium">
@@ -253,7 +253,7 @@ function SessionDrawer({
                 {visitor?.email || visitor?.userId ? (
                   <div className="col-span-2">
                     <dt className="text-muted-foreground">Visitor</dt>
-                    <dd className="mt-0.5 truncate font-mono">
+                    <dd className="mt-0.5 truncate">
                       {visitor.email || visitor.userId}
                     </dd>
                   </div>
@@ -264,7 +264,7 @@ function SessionDrawer({
                 <h3 className="text-xs font-medium text-muted-foreground">
                   Timeline ({events.length})
                 </h3>
-                <ol className="mt-2 divide-y divide-border/50">
+                <ol className="mt-2 divide-y divide-border">
                   {events.map((event) => (
                     <li
                       key={event.id}
@@ -272,15 +272,15 @@ function SessionDrawer({
                     >
                       <span
                         className={cn(
-                          "shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px]",
+                          "shrink-0 rounded px-1.5 py-0.5 text-[11px]",
                           event.name === "pageview"
                             ? "bg-muted text-muted-foreground"
-                            : "bg-foreground text-background"
+                            : "bg-primary text-primary-foreground"
                         )}
                       >
                         {event.name}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-mono">
+                      <span className="min-w-0 flex-1 truncate">
                         {event.path}
                       </span>
                       <time
@@ -360,20 +360,17 @@ function FeedList({
   return (
     <div
       className={cn(
-        framed && "max-h-[480px] overflow-y-auto",
-        framed &&
-          hasNextPage &&
-          "[mask-image:linear-gradient(to_bottom,black_calc(100%-6rem),transparent)]"
+        framed && "max-h-[480px] overflow-y-auto"
       )}
     >
-      <ul className={cn(framed ? "divide-y divide-border/60" : "-mx-2")}>
+      <ul className={cn(framed ? "divide-y divide-border" : "-mx-2")}>
         {items.map((item) => (
           <li key={`${item.kind}:${item.id}`}>
             <button
               type="button"
               disabled={!item.sessionId}
               onClick={() => item.sessionId && onInspect(item.sessionId)}
-              className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-[13px] transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+              className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <ItemBody item={item} />
@@ -396,12 +393,6 @@ function FeedList({
         ))}
       </ul>
       {hasNextPage ? <div ref={sentinel} className="h-40" /> : null}
-      {framed ? null : (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t from-background/70 to-transparent"
-        />
-      )}
     </div>
   )
 }

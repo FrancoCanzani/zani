@@ -32,7 +32,7 @@ export function Segmented<T extends string>({
           value={option}
           onMouseEnter={onHover ? () => onHover(option) : undefined}
           onFocus={onHover ? () => onHover(option) : undefined}
-          className="h-[22px] min-w-0 rounded-[5px] px-2 text-[12px] leading-4 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+          className="h-[22px] min-w-0 rounded-[5px] px-2 text-[12px] leading-4 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
         >
           {labels[option]}
         </ToggleGroupItem>

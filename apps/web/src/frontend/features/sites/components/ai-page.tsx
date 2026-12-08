@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { cn } from "cn"
 import {
   AlertTriangleIcon,
   BadgeCheckIcon,
@@ -13,6 +14,14 @@ import { useMemo, useState } from "react"
 
 import { Segmented } from "@components/segmented"
 import { Button } from "@components/ui/button"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@components/ui/sheet"
 import { formatRelative } from "@lib/utils"
 
 import {
@@ -23,239 +32,197 @@ import {
 } from "../api"
 import { downloadCsv } from "../lib/csv"
 import { dimensionLabel } from "../lib/dimension-labels"
-import { formatDurationMs } from "../lib/search"
 import { useSiteSearch } from "../lib/use-site-search"
 import { DimensionIcon } from "./dimension-icon"
 
-const pageModes = ["all", "cited_no_clicks", "errors", "discovery"] as const
+const visibleRows = 8
+
+const platformModes = ["clicks", "citations", "indexed"] as const
+type PlatformMode = (typeof platformModes)[number]
+const platformModeLabels: Record<PlatformMode, string> = {
+  clicks: "Clicks",
+  citations: "Live fetches",
+  indexed: "Indexed",
+}
+
+const pageModes = ["cited", "clicks", "no_clicks", "discovery"] as const
 type PageMode = (typeof pageModes)[number]
 const pageModeLabels: Record<PageMode, string> = {
-  all: "All",
-  cited_no_clicks: "Cited, no clicks",
-  errors: "Errors",
+  cited: "Fetched",
+  clicks: "Clicks",
+  no_clicks: "No clicks",
   discovery: "Discovery",
 }
 
-function formatRate(value: number | null) {
-  if (value == null) return "—"
-  return `${Math.round(value * 1000) / 10}%`
+const accessModes = ["errors", "robots"] as const
+type AccessMode = (typeof accessModes)[number]
+
+function formatShare(count: number, total: number) {
+  if (total <= 0 || count <= 0) return "0%"
+  const pct = Math.min(100, (count / total) * 100)
+  if (pct >= 0.1) return `${Math.round(pct * 10) / 10}%`
+  if (pct >= 0.01) return `${Math.round(pct * 100) / 100}%`
+  return "<0.01%"
 }
 
 function statusClass(status: string) {
   if (status === "403" || status === "429" || status.startsWith("5")) {
     return "text-destructive"
   }
-  if (status === "404") return "text-amber-600 dark:text-amber-400"
+  if (status === "404") return "text-[#b38748] dark:text-[#deb06c]"
   return "text-muted-foreground"
 }
 
-function FunnelHero({ report }: { report: AiReport }) {
+function SummaryStrip({ report }: { report: AiReport }) {
   const { summary, conversionLabel } = report
-  const aiVsSearch =
-    summary.aiConversionRate != null && summary.searchConversionRate != null
-      ? summary.aiConversionRate - summary.searchConversionRate
-      : null
 
-  const stages = [
+  const items = [
     {
-      step: "1. Indexed",
-      value: summary.searchIndexCrawls.toLocaleString(),
-      detail:
-        summary.trainingCrawls > 0
-          ? `+ ${summary.trainingCrawls.toLocaleString()} training crawls`
-          : "Search index crawls",
-    },
-    {
-      step: "2. Live cited",
+      label: "Live fetches",
       value: summary.liveCitations.toLocaleString(),
-      detail:
-        summary.verifiedCrawls > 0 && summary.totalCrawls > 0
-          ? `${Math.round((summary.verifiedCrawls / summary.totalCrawls) * 100)}% verified bots`
-          : "Real-time user fetches",
     },
     {
-      step: "3. Clicked",
+      label: "AI clicks",
       value: summary.aiReferrals.toLocaleString(),
-      detail:
-        summary.searchReferrals > 0
-          ? `vs ${summary.searchReferrals.toLocaleString()} from search`
-          : "Human AI referrals",
     },
     {
-      step: `4. ${conversionLabel}`,
+      label: conversionLabel,
       value: summary.aiConversions.toLocaleString(),
-      detail:
+      badge:
         summary.aiConversionRate != null
-          ? `${formatRate(summary.aiConversionRate)} conv.${
-              summary.searchConversionRate != null
-                ? ` · Search ${formatRate(summary.searchConversionRate)}`
-                : ""
-            }`
-          : "No conversions yet",
-      tone:
-        aiVsSearch == null
-          ? ""
-          : aiVsSearch > 0
-            ? "text-emerald-700 dark:text-emerald-400"
-            : "",
+          ? `${Math.round(summary.aiConversionRate * 1000) / 10}%`
+          : undefined,
     },
     {
-      step: "Crawl errors",
+      label: "Crawl errors",
       value: summary.crawlErrors.toLocaleString(),
-      detail:
-        summary.crawlErrors > 0
-          ? "403 / 404 / 429 / 5xx"
-          : "No blocked AI fetches",
-      tone:
-        summary.crawlErrors > 0
-          ? "text-destructive"
-          : "text-emerald-700 dark:text-emerald-400",
+      tone: summary.crawlErrors > 0 ? "text-destructive" : "",
     },
   ]
 
   return (
-    <section className="rounded-2xl border border-border bg-card shadow-card p-3 sm:p-4">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-[15px] font-normal tracking-tight">
-            AI attribution funnel
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Ground-truth crawls, live citations, human referrals, and{" "}
-            {conversionLabel.toLowerCase()}.
-          </p>
-        </div>
-        {aiVsSearch != null && summary.aiReferrals >= 5 ? (
-          <span
-            className={`rounded-md bg-muted px-2 py-0.5 font-mono text-xs tabular-nums ${
-              aiVsSearch >= 0
-                ? "text-emerald-700 dark:text-emerald-400"
-                : "text-muted-foreground"
-            }`}
-          >
-            AI converts {aiVsSearch >= 0 ? "+" : ""}
-            {Math.round(aiVsSearch * 1000) / 10}pp vs Search
-          </span>
-        ) : null}
-      </div>
-
-      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        {stages.map((stage) => (
-          <li
-            key={stage.step}
-            className="rounded-lg bg-muted/40 px-3 py-2.5"
-          >
+    <section className="rounded-2xl border border-border bg-card p-1.5 shadow-card">
+      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+        {items.map((item) => (
+          <div key={item.label} className="min-w-0 rounded-lg px-2.5 py-1.5">
             <div className="text-[11px] text-muted-foreground">
-              {stage.step}
+              {item.label}
             </div>
-            <div
-              className={`mt-1 font-mono text-2xl font-medium tracking-tight tabular-nums ${stage.tone ?? ""}`}
-            >
-              {stage.value}
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span
+                className={cn(
+                  "font-mono text-xl font-medium tracking-tight tabular-nums",
+                  item.tone
+                )}
+              >
+                {item.value}
+              </span>
+              {item.badge ? (
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {item.badge}
+                </span>
+              ) : null}
             </div>
-            <div className="mt-1 truncate text-[11px] text-muted-foreground">
-              {stage.detail}
-            </div>
-          </li>
+          </div>
         ))}
-      </ol>
+      </div>
     </section>
   )
 }
 
-function ProvidersCard({
+function platformMetric(row: AiReport["providers"][number], mode: PlatformMode) {
+  switch (mode) {
+    case "clicks":
+      return row.referrals
+    case "citations":
+      return row.liveCitations
+    case "indexed":
+      return row.indexCrawls
+  }
+}
+
+function PlatformsCard({
   slug,
   siteId,
   providers,
-  conversionLabel,
 }: {
   slug: string
   siteId: string
   providers: AiReport["providers"]
-  conversionLabel: string
 }) {
-  const active = providers.filter(
-    (row) =>
-      row.indexCrawls > 0 ||
-      row.liveCitations > 0 ||
-      row.trainingCrawls > 0 ||
-      row.referrals > 0 ||
-      row.errors > 0
+  const [mode, setMode] = useState<PlatformMode>("clicks")
+
+  const rows = useMemo(
+    () =>
+      providers
+        .map((row) => ({ row, count: platformMetric(row, mode) }))
+        .filter((item) => item.count > 0)
+        .sort((a, b) => b.count - a.count),
+    [providers, mode]
   )
 
+  const max = Math.max(1, ...rows.map((item) => item.count))
+  const total = rows.reduce((sum, item) => sum + item.count, 0)
+
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
+    <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-normal tracking-tight">AI platforms</h2>
-        <span className="text-xs text-muted-foreground">
-          Crawls → Referrals → {conversionLabel}
-        </span>
+        <h2 className="text-[15px] font-normal tracking-tight">Platforms</h2>
+        <Segmented
+          label="Platform metric"
+          options={platformModes}
+          value={mode}
+          labels={platformModeLabels}
+          onChange={setMode}
+        />
       </div>
-      {active.length === 0 ? (
+
+      {rows.length === 0 ? (
         <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          No AI crawls or referrals in this range. Add the server snippet in{" "}
-          <Link
-            to="/$slug/$siteId/settings"
-            params={{ slug, siteId }}
-            hash="install"
-            className="ml-1 underline underline-offset-2 hover:text-foreground"
-          >
-            Settings
-          </Link>
-          .
+          No AI {platformModeLabels[mode].toLowerCase()} in this range.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <div className="mt-3 mb-1 flex h-6 min-w-[26rem] items-center gap-2 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
-            <span className="flex-1">Platform</span>
-            <span className="w-14 text-right">Index</span>
-            <span className="w-14 text-right">Cited</span>
-            <span className="w-14 text-right">Clicks</span>
-            <span className="w-16 text-right">Conv.</span>
+        <div>
+          <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+            <span className="flex-1" />
+            <span className="text-right">{platformModeLabels[mode]}</span>
           </div>
-          <ul className="min-w-[26rem] space-y-0.5">
-            {active.map((row) => (
+          <ul className="space-y-0.5">
+            {rows.map(({ row, count }) => (
               <li key={row.provider}>
                 <Link
                   to="/$slug/$siteId"
                   params={{ slug, siteId }}
                   search={(prev) => ({
                     ...prev,
-                    source: row.referrals > 0 ? row.source : undefined,
-                    actor: row.referrals > 0 ? "human" : "all",
-                    actor_provider:
-                      row.referrals > 0 ? undefined : row.provider,
+                    source: mode === "clicks" ? row.source : undefined,
+                    actor: mode === "clicks" ? "human" : "all",
+                    actor_provider: mode === "clicks" ? undefined : row.provider,
                   })}
-                  className="flex h-[32px] items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-muted/60"
+                  className="group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-0 left-0 rounded-md bg-muted transition-[width]"
+                    style={{ width: `${(count / max) * 100}%` }}
+                  />
+                  <span className="relative flex min-w-0 flex-1 items-center gap-2">
                     <DimensionIcon dimension="source" value={row.source} />
-                    <span className="truncate font-medium">{row.label}</span>
+                    <span className="truncate">{row.label}</span>
                     {row.verified > 0 ? (
                       <BadgeCheckIcon
                         aria-label="Verified bot"
-                        className="size-3.5 shrink-0 text-emerald-600"
+                        className="size-3.5 shrink-0 text-[#5a9a7d]"
                       />
                     ) : null}
-                    {row.errors > 0 ? (
-                      <span className="rounded bg-destructive/10 px-1 py-0.5 font-mono text-[10px] text-destructive">
-                        {row.errors} err
-                      </span>
-                    ) : null}
                   </span>
-                  <span className="w-14 text-right font-mono text-muted-foreground tabular-nums">
-                    {row.indexCrawls.toLocaleString()}
-                  </span>
-                  <span className="w-14 text-right font-mono tabular-nums">
-                    {row.liveCitations.toLocaleString()}
-                  </span>
-                  <span className="w-14 text-right font-mono tabular-nums">
-                    {row.referrals.toLocaleString()}
-                  </span>
-                  <span className="w-16 text-right font-mono text-muted-foreground tabular-nums">
-                    {row.conversions > 0
-                      ? `${row.conversions} (${formatRate(row.conversionRate)})`
-                      : "—"}
+                  <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+                    <span className="text-right text-muted-foreground">
+                      {count.toLocaleString()}
+                    </span>
+                    <span className="ml-0 w-0 overflow-hidden text-right text-xs text-tertiary-foreground opacity-0 transition-all duration-150 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100">
+                      {formatShare(count, total)}
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -267,81 +234,98 @@ function ProvidersCard({
   )
 }
 
-function CrawlErrorsCard({
+function pageMetric(row: AiReport["pages"][number], mode: PageMode) {
+  switch (mode) {
+    case "cited":
+    case "no_clicks":
+      return row.liveCitations
+    case "clicks":
+      return row.referrals
+    case "discovery":
+      return row.indexCrawls + row.liveCitations + row.trainingCrawls
+  }
+}
+
+function pageColumnLabel(mode: PageMode) {
+  switch (mode) {
+    case "cited":
+    case "no_clicks":
+      return "Fetches"
+    case "clicks":
+      return "Clicks"
+    case "discovery":
+      return "Fetches"
+  }
+}
+
+function PageRows({
   slug,
   siteId,
-  errors,
-  now,
+  rows,
+  max,
+  total,
+  label,
+  alwaysShowShare = false,
 }: {
   slug: string
   siteId: string
-  errors: AiReport["errors"]
-  now: number
+  rows: Array<{ row: AiReport["pages"][number]; count: number }>
+  max: number
+  total: number
+  label: string
+  alwaysShowShare?: boolean
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-normal tracking-tight">
-          Blocked &amp; broken for AI
-        </h2>
-        <span className="text-xs text-muted-foreground">
-          Non-2xx responses
-        </span>
+    <div>
+      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+        <span className="flex-1" />
+        <span className="text-right">{label}</span>
       </div>
-      {errors.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          No 4xx/5xx errors seen by AI crawlers in this range.
-        </p>
-      ) : (
-        <div>
-          <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
-            <span className="w-10">Code</span>
-            <span className="flex-1">Page</span>
-            <span className="w-20 text-right">Bot</span>
-            <span className="w-12 text-right">Hits</span>
-          </div>
-          <ul className="max-h-[260px] space-y-0.5 overflow-y-auto">
-            {errors.slice(0, 12).map((row) => (
-              <li key={`${row.status}:${row.provider}:${row.path}`}>
-                <Link
-                  to="/$slug/$siteId"
-                  params={{ slug, siteId }}
-                  search={(prev) => ({
-                    ...prev,
-                    actor: "all",
-                    path: row.path,
-                    http_status: row.status,
-                  })}
-                  title={`Last seen ${formatRelative(row.lastSeenAt, now)}`}
-                  className="flex h-[30px] items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-muted/60"
+      <ul className="space-y-0.5">
+        {rows.map(({ row, count }) => (
+          <li key={row.path}>
+            <Link
+              to="/$slug/$siteId"
+              params={{ slug, siteId }}
+              search={(prev) => ({
+                ...prev,
+                path: row.path,
+                actor: "all",
+              })}
+              className="group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span
+                aria-hidden
+                className="absolute inset-y-0 left-0 rounded-md bg-muted transition-[width]"
+                style={{ width: `${(count / max) * 100}%` }}
+              />
+              <span className="relative min-w-0 flex-1 truncate">
+                {row.path || "/"}
+              </span>
+              <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+                <span className="text-right text-muted-foreground">
+                  {count.toLocaleString()}
+                </span>
+                <span
+                  className={cn(
+                    "overflow-hidden text-right text-xs text-tertiary-foreground transition-all duration-150",
+                    alwaysShowShare
+                      ? "ml-2 w-11 opacity-100"
+                      : "ml-0 w-0 opacity-0 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100"
+                  )}
                 >
-                  <span
-                    className={`w-10 shrink-0 font-mono text-xs font-medium ${statusClass(row.status)}`}
-                  >
-                    {row.status}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-mono">
-                    {row.path}
-                  </span>
-                  <span className="w-20 shrink-0 truncate text-right text-xs text-muted-foreground">
-                    {row.provider
-                      ? dimensionLabel("actor_provider", row.provider)
-                      : "Bot"}
-                  </span>
-                  <span className="w-12 shrink-0 text-right font-mono text-muted-foreground tabular-nums">
-                    {row.count.toLocaleString()}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+                  {formatShare(count, total)}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
-function PagesOpportunityCard({
+function PagesCard({
   slug,
   siteId,
   pages,
@@ -350,22 +334,30 @@ function PagesOpportunityCard({
   siteId: string
   pages: AiReport["pages"]
 }) {
-  const [mode, setMode] = useState<PageMode>("all")
+  const [mode, setMode] = useState<PageMode>("cited")
 
-  const filtered = useMemo(() => {
-    switch (mode) {
-      case "cited_no_clicks":
-        return pages.filter(
-          (row) => row.liveCitations > 0 && row.referrals === 0
-        )
-      case "errors":
-        return pages.filter((row) => row.errors > 0)
-      case "discovery":
-        return pages.filter((row) => row.isDiscoveryFile)
-      case "all":
-        return pages
-    }
-  }, [mode, pages])
+  const rows = useMemo(() => {
+    const filtered = pages.filter((row) => {
+      switch (mode) {
+        case "cited":
+          return row.liveCitations > 0
+        case "clicks":
+          return row.referrals > 0
+        case "no_clicks":
+          return row.liveCitations > 0 && row.referrals === 0
+        case "discovery":
+          return row.isDiscoveryFile
+      }
+    })
+    return filtered
+      .map((row) => ({ row, count: pageMetric(row, mode) }))
+      .filter((item) => item.count > 0)
+      .sort((a, b) => b.count - a.count)
+  }, [pages, mode])
+
+  const max = Math.max(1, ...rows.map((item) => item.count))
+  const total = rows.reduce((sum, item) => sum + item.count, 0)
+  const label = pageColumnLabel(mode)
 
   function exportCsv() {
     downloadCsv(
@@ -380,7 +372,7 @@ function PagesOpportunityCard({
         "errors",
         "human_visitors",
       ],
-      filtered.map((row) => [
+      rows.map(({ row }) => [
         row.path,
         row.indexCrawls,
         row.liveCitations,
@@ -394,116 +386,147 @@ function PagesOpportunityCard({
   }
 
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-[15px] font-normal tracking-tight">
-            Page AI performance
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Spot pages AI cites without sending clicks, broken URLs, and{" "}
-            <span className="font-mono">/llms.txt</span> fetches.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented
-            label="Page filter"
-            options={pageModes}
-            value={mode}
-            labels={pageModeLabels}
-            onChange={setMode}
-          />
-          {filtered.length > 0 ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={exportCsv}
-            >
-              <DownloadIcon data-icon="inline-start" />
-              CSV
-            </Button>
-          ) : null}
-        </div>
+    <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-normal tracking-tight">Pages</h2>
+        <Segmented
+          label="Page metric"
+          options={pageModes}
+          value={mode}
+          labels={pageModeLabels}
+          onChange={setMode}
+        />
       </div>
 
-      {filtered.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center py-10 text-center text-xs text-muted-foreground">
-          {mode === "cited_no_clicks"
-            ? "No pages with live citations and zero clicks in this range."
-            : mode === "errors"
-              ? "No pages returned errors to AI crawlers."
-              : mode === "discovery"
-                ? "No fetches recorded for /llms.txt, /robots.txt, or /sitemap.xml yet."
-                : "No AI page activity in this range."}
+      {rows.length === 0 ? (
+        <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
+          {mode === "no_clicks"
+            ? "No fetched pages without clicks."
+            : mode === "discovery"
+              ? "No fetches for /llms.txt, /robots.txt, or /sitemap.xml yet."
+              : "No data in this range."}
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <div className="mt-3 mb-1 flex h-6 min-w-[34rem] items-center gap-2 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
-            <span className="flex-1">Page</span>
-            <span className="w-14 text-right">Index</span>
-            <span className="w-16 text-right">Live cite</span>
-            <span className="w-16 text-right">AI clicks</span>
-            <span className="w-14 text-right">Conv.</span>
-            <span className="w-14 text-right">Errors</span>
-            <span className="w-16 text-right">Humans</span>
-          </div>
-          <ul className="max-h-[360px] min-w-[34rem] space-y-0.5 overflow-y-auto">
-            {filtered.slice(0, 30).map((row) => (
-              <li key={row.path}>
-                <Link
-                  to="/$slug/$siteId"
-                  params={{ slug, siteId }}
-                  search={(prev) => ({
-                    ...prev,
-                    path: row.path,
-                    actor: "all",
-                  })}
-                  className="flex h-[30px] items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-muted/60"
+        <div className="space-y-1">
+          <PageRows
+            slug={slug}
+            siteId={siteId}
+            rows={rows.slice(0, visibleRows)}
+            max={max}
+            total={total}
+            label={label}
+          />
+          {rows.length > visibleRows ? (
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  className="w-full text-muted-foreground"
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="truncate font-mono">{row.path || "/"}</span>
-                    {row.liveCitations > 0 && row.referrals === 0 ? (
-                      <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
-                        0 clicks
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="w-14 text-right font-mono text-muted-foreground tabular-nums">
-                    {row.indexCrawls.toLocaleString()}
-                  </span>
-                  <span className="w-16 text-right font-mono tabular-nums">
-                    {row.liveCitations.toLocaleString()}
-                  </span>
-                  <span className="w-16 text-right font-mono tabular-nums">
-                    {row.referrals.toLocaleString()}
-                  </span>
-                  <span className="w-14 text-right font-mono text-muted-foreground tabular-nums">
-                    {row.conversions > 0 ? row.conversions.toLocaleString() : "—"}
-                  </span>
-                  <span
-                    className={`w-14 text-right font-mono tabular-nums ${
-                      row.errors > 0
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    }`}
+                  View all {rows.length.toLocaleString()}
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
+                <SheetHeader className="flex-row items-start justify-between gap-2 pr-10">
+                  <div>
+                    <SheetTitle>
+                      Pages · {pageModeLabels[mode]}
+                    </SheetTitle>
+                    <SheetDescription>
+                      {label} in the selected range.
+                    </SheetDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={exportCsv}
                   >
-                    {row.errors > 0 ? row.errors.toLocaleString() : "—"}
-                  </span>
-                  <span className="w-16 text-right font-mono text-muted-foreground tabular-nums">
-                    {row.humanVisitors.toLocaleString()}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <DownloadIcon data-icon="inline-start" />
+                    CSV
+                  </Button>
+                </SheetHeader>
+                <div className="px-4 pb-6">
+                  <PageRows
+                    slug={slug}
+                    siteId={siteId}
+                    rows={rows}
+                    max={max}
+                    total={total}
+                    label={label}
+                    alwaysShowShare
+                  />
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : null}
         </div>
       )}
     </section>
   )
 }
 
-function ReadinessAuditCard({
+function ErrorRows({
+  slug,
+  siteId,
+  errors,
+  now,
+}: {
+  slug: string
+  siteId: string
+  errors: AiReport["errors"]
+  now: number
+}) {
+  return (
+    <div>
+      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+        <span className="w-9">Code</span>
+        <span className="flex-1">Page</span>
+        <span className="text-right">Hits</span>
+      </div>
+      <ul className="space-y-0.5">
+        {errors.map((row) => (
+          <li key={`${row.status}:${row.provider}:${row.path}`}>
+            <Link
+              to="/$slug/$siteId"
+              params={{ slug, siteId }}
+              search={(prev) => ({
+                ...prev,
+                actor: "all",
+                path: row.path,
+                http_status: row.status,
+              })}
+              title={`Last seen ${formatRelative(row.lastSeenAt, now)}`}
+              className="flex h-[30px] items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span
+                className={cn(
+                  "w-9 shrink-0 font-mono text-xs font-medium tabular-nums",
+                  statusClass(row.status)
+                )}
+              >
+                {row.status}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{row.path}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {row.provider
+                  ? dimensionLabel("actor_provider", row.provider)
+                  : "Bot"}
+              </span>
+              <span className="w-8 shrink-0 text-right font-mono text-muted-foreground tabular-nums">
+                {row.count.toLocaleString()}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function RobotsPanel({
   slug,
   siteId,
 }: {
@@ -524,146 +547,248 @@ function ReadinessAuditCard({
         bot.status === "blocked"
     ) ?? []
 
-  return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-normal tracking-tight">
-            Robots &amp; llms.txt check
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Verify you aren&apos;t blocking AI search bots while blocking
-            training crawlers.
-          </p>
-        </div>
+  if (!requested) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
+        <p className="text-xs text-muted-foreground">
+          Check /robots.txt and /llms.txt on your domain.
+        </p>
         <Button
           type="button"
           size="xs"
           variant="outline"
-          disabled={audit.isFetching}
-          onClick={() => {
-            if (!requested) setRequested(true)
-            else void audit.refetch()
-          }}
+          onClick={() => setRequested(true)}
         >
-          <RefreshCwIcon
-            data-icon="inline-start"
-            className={audit.isFetching ? "animate-spin" : ""}
-          />
-          {data ? "Re-check" : "Run check"}
+          Run check
+        </Button>
+      </div>
+    )
+  }
+
+  if (audit.isPending) {
+    return (
+      <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
+        Checking robots.txt and llms.txt…
+      </p>
+    )
+  }
+
+  if (audit.isError || !data) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
+        <p className="text-xs text-muted-foreground">
+          Could not check this domain right now.
+        </p>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() => void audit.refetch()}
+        >
+          Retry
+        </Button>
+      </div>
+    )
+  }
+
+  if (data.skippedReason) {
+    return (
+      <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
+        {data.skippedReason}
+      </p>
+    )
+  }
+
+  return (
+    <div className="mt-3 space-y-3">
+      <div className="flex items-center gap-2">
+        <div className="grid flex-1 grid-cols-2 gap-2">
+          <div className="rounded-lg bg-muted px-2.5 py-2">
+            <div className="text-[11px] text-muted-foreground">robots.txt</div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium">
+              {data.robotsTxt.found ? (
+                <>
+                  <CheckCircle2Icon className="size-3.5 text-[#5a9a7d]" />
+                  Found{" "}
+                  <span className="font-mono text-muted-foreground tabular-nums">
+                    {data.robotsTxt.status}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangleIcon className="size-3.5 text-[#c7954f]" />
+                  Not found
+                </>
+              )}
+            </div>
+          </div>
+          <div className="rounded-lg bg-muted px-2.5 py-2">
+            <div className="text-[11px] text-muted-foreground">llms.txt</div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium">
+              {data.llmsTxt.found ? (
+                <>
+                  <CheckCircle2Icon className="size-3.5 text-[#5a9a7d]" />
+                  Found{" "}
+                  <span className="font-mono text-muted-foreground tabular-nums">
+                    {Math.max(1, Math.round(data.llmsTxt.bytes / 1024))} KB
+                  </span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangleIcon className="size-3.5 text-muted-foreground" />
+                  Missing
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Re-check robots.txt and llms.txt"
+          disabled={audit.isFetching}
+          onClick={() => void audit.refetch()}
+        >
+          <RefreshCwIcon className={audit.isFetching ? "animate-spin" : ""} />
         </Button>
       </div>
 
-      {!requested ? (
-        <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          Run a live check of <span className="mx-1 font-mono">/robots.txt</span>{" "}
-          and <span className="mx-1 font-mono">/llms.txt</span> on your domain.
-        </p>
-      ) : audit.isPending ? (
-        <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          Checking robots.txt and llms.txt…
-        </p>
-      ) : audit.isError || !data ? (
-        <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          Could not check this domain right now.
-        </p>
-      ) : data.skippedReason ? (
-        <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          {data.skippedReason}
-        </p>
-      ) : (
-        <div className="mt-3 space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-muted/40 px-3 py-2">
-              <div className="text-[11px] text-muted-foreground">robots.txt</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium">
-                {data.robotsTxt.found ? (
-                  <>
-                    <CheckCircle2Icon className="size-3.5 text-emerald-600" />
-                    Found ({data.robotsTxt.status})
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangleIcon className="size-3.5 text-amber-600" />
-                    Not found ({data.robotsTxt.status ?? "unreachable"})
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="rounded-lg bg-muted/40 px-3 py-2">
-              <div className="text-[11px] text-muted-foreground">llms.txt</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium">
-                {data.llmsTxt.found ? (
-                  <>
-                    <CheckCircle2Icon className="size-3.5 text-emerald-600" />
-                    Found ({Math.max(1, Math.round(data.llmsTxt.bytes / 1024))}{" "}
-                    KB)
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangleIcon className="size-3.5 text-muted-foreground" />
-                    Missing ({data.llmsTxt.status ?? "404"})
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {blockedSearchBots.length > 0 ? (
-            <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-              <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                Search/citation bots blocked in robots.txt:{" "}
-                <span className="font-mono">
-                  {blockedSearchBots.map((bot) => bot.bot).join(", ")}
-                </span>
-              </span>
-            </div>
-          ) : null}
-
-          <ul className="divide-y divide-border/50 text-xs">
-            {data.bots.map((bot) => (
-              <li
-                key={bot.bot}
-                className="flex items-center justify-between gap-2 py-1.5"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-mono">{bot.bot}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {bot.purpose === "search_index"
-                      ? "Search"
-                      : bot.purpose === "user_retrieval"
-                        ? "Live cite"
-                        : "Training"}
-                  </span>
-                </span>
-                <span
-                  className={
-                    bot.status === "blocked"
-                      ? bot.purpose === "training_crawl"
-                        ? "font-medium text-muted-foreground"
-                        : "font-medium text-destructive"
-                      : bot.status === "allowed"
-                        ? "font-medium text-emerald-700 dark:text-emerald-400"
-                        : "text-muted-foreground"
-                  }
-                >
-                  {bot.status === "blocked"
-                    ? "Blocked"
-                    : bot.status === "allowed"
-                      ? "Allowed"
-                      : "Default (allowed)"}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {blockedSearchBots.length > 0 ? (
+        <div className="flex items-start gap-2 rounded-lg border border-[#e8cfcf] bg-[#f6ebeb] px-2.5 py-2 text-xs text-destructive dark:border-destructive/30 dark:bg-destructive/15">
+          <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            Blocked search bots:{" "}
+            <span className="font-medium">
+              {blockedSearchBots.map((bot) => bot.bot).join(", ")}
+            </span>
+          </span>
         </div>
+      ) : null}
+
+      <ul className="divide-y divide-border text-xs">
+        {data.bots.map((bot) => (
+          <li
+            key={bot.bot}
+            className="flex items-center justify-between gap-2 py-1.5"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate">{bot.bot}</span>
+              <span className="text-[11px] text-muted-foreground">
+                {bot.purpose === "search_index"
+                  ? "Search"
+                  : bot.purpose === "user_retrieval"
+                    ? "Live fetch"
+                    : "Training"}
+              </span>
+            </span>
+            <span
+              className={
+                bot.status === "blocked"
+                  ? bot.purpose === "training_crawl"
+                    ? "text-muted-foreground"
+                    : "font-medium text-destructive"
+                  : bot.status === "allowed"
+                    ? "text-[#4f8b70] dark:text-[#7ec2a5]"
+                    : "text-muted-foreground"
+              }
+            >
+              {bot.status === "blocked"
+                ? "Blocked"
+                : bot.status === "allowed"
+                  ? "Allowed"
+                  : "Default"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function AccessCard({
+  slug,
+  siteId,
+  errors,
+  now,
+}: {
+  slug: string
+  siteId: string
+  errors: AiReport["errors"]
+  now: number
+}) {
+  const [mode, setMode] = useState<AccessMode>("errors")
+  const labels: Record<AccessMode, string> = {
+    errors: errors.length > 0 ? `Errors (${errors.length})` : "Errors",
+    robots: "Robots",
+  }
+
+  return (
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-normal tracking-tight">Access</h2>
+        <Segmented
+          label="Access view"
+          options={accessModes}
+          value={mode}
+          labels={labels}
+          onChange={setMode}
+        />
+      </div>
+
+      {mode === "errors" ? (
+        errors.length === 0 ? (
+          <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
+            No 4xx/5xx responses to AI bots in this range.
+          </p>
+        ) : (
+          <div className="space-y-1">
+            <ErrorRows
+              slug={slug}
+              siteId={siteId}
+              errors={errors.slice(0, visibleRows)}
+              now={now}
+            />
+            {errors.length > visibleRows ? (
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="w-full text-muted-foreground"
+                  >
+                    View all {errors.length.toLocaleString()}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
+                  <SheetHeader>
+                    <SheetTitle>Access · Errors</SheetTitle>
+                    <SheetDescription>
+                      Non-2xx responses returned to AI bots.
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="px-4 pb-6">
+                    <ErrorRows
+                      slug={slug}
+                      siteId={siteId}
+                      errors={errors}
+                      now={now}
+                    />
+                  </div>
+                </SheetContent>
+              </Sheet>
+            ) : null}
+          </div>
+        )
+      ) : (
+        <RobotsPanel slug={slug} siteId={siteId} />
       )}
     </section>
   )
 }
 
-function RecentAiSessionsCard({
+function RecentVisitsCard({
   slug,
   siteId,
   sessions,
@@ -675,76 +800,63 @@ function RecentAiSessionsCard({
   now: number
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-normal tracking-tight">
-            Recent AI-referred visits
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Humans who clicked through from an AI assistant.
-          </p>
-        </div>
-        <Button asChild size="xs" variant="ghost">
+        <h2 className="text-[15px] font-normal tracking-tight">
+          Recent visits
+        </h2>
+        <Button asChild size="xs" variant="ghost" className="text-muted-foreground">
           <Link to="/$slug/$siteId/replay" params={{ slug, siteId }}>
-            <PlayIcon data-icon="inline-start" />
-            All replays
+            Replays
           </Link>
         </Button>
       </div>
 
       {sessions.length === 0 ? (
         <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          No human visits from ChatGPT, Claude, Perplexity, or Gemini in this
-          range.
+          No AI-referred visits in this range.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-border/50">
-          {sessions.map((row) => (
-            <li
-              key={row.sessionId}
-              className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="mt-3">
+          <ul className="space-y-0.5">
+            {sessions.slice(0, visibleRows).map((row) => (
+              <li
+                key={row.sessionId}
+                className="flex h-[32px] items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-secondary"
+              >
                 <DimensionIcon dimension="source" value={row.source} />
-                <span className="shrink-0 font-medium">
+                <span className="shrink-0">
                   {dimensionLabel("source", row.source)}
                 </span>
-                <span className="truncate font-mono text-xs text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                   {row.landingPath}
                 </span>
                 {row.converted ? (
-                  <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                  <span className="shrink-0 rounded bg-[#eaf3ee] px-1.5 py-0.5 text-[10px] font-medium text-[#4f8b70] dark:bg-[#192620] dark:text-[#7ec2a5]">
                     Converted
                   </span>
                 ) : null}
-              </div>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="font-mono tabular-nums">
-                  {row.pageviewCount}p · {formatDurationMs(row.durationMs)}
-                </span>
                 <time
                   dateTime={new Date(row.startedAt).toISOString()}
-                  className="font-mono tabular-nums"
+                  className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums"
                 >
                   {formatRelative(row.startedAt, now)}
                 </time>
                 {row.recordingId ? (
-                  <Button asChild size="xs" variant="outline">
-                    <Link
-                      to="/$slug/$siteId/replay"
-                      params={{ slug, siteId }}
-                      search={{ recordingId: row.recordingId }}
-                    >
-                      <PlayIcon data-icon="inline-start" />
-                      Replay
-                    </Link>
-                  </Button>
+                  <Link
+                    to="/$slug/$siteId/replay"
+                    params={{ slug, siteId }}
+                    search={{ recordingId: row.recordingId }}
+                    aria-label="Watch replay"
+                    className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <PlayIcon className="size-3" />
+                  </Link>
                 ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   )
@@ -759,37 +871,34 @@ export function AiPage() {
 
   return (
     <div className="space-y-3 pb-24">
-      <FunnelHero report={report} />
+      <SummaryStrip report={report} />
 
       <div className="grid gap-3 md:grid-cols-2">
-        <ProvidersCard
+        <PlatformsCard
           slug={slug}
           siteId={siteId}
           providers={report.providers}
-          conversionLabel={report.conversionLabel}
         />
-        <CrawlErrorsCard
+        <PagesCard
+          slug={slug}
+          siteId={siteId}
+          pages={report.pages}
+        />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <AccessCard
           slug={slug}
           siteId={siteId}
           errors={report.errors}
           now={now}
         />
-      </div>
-
-      <PagesOpportunityCard
-        slug={slug}
-        siteId={siteId}
-        pages={report.pages}
-      />
-
-      <div className="grid gap-3 md:grid-cols-2">
-        <RecentAiSessionsCard
+        <RecentVisitsCard
           slug={slug}
           siteId={siteId}
           sessions={report.recentSessions}
           now={now}
         />
-        <ReadinessAuditCard slug={slug} siteId={siteId} />
       </div>
     </div>
   )

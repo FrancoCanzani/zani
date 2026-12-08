@@ -24,6 +24,16 @@ const providerHosts: Record<string, string> = {
   microsoft: "microsoft.com",
   apple: "apple.com",
   meta: "meta.com",
+  mistral: "mistral.ai",
+  xai: "x.ai",
+  amazon: "amazon.com",
+  exa: "exa.ai",
+  you: "you.com",
+  moonshot: "moonshot.ai",
+  cohere: "cohere.com",
+  commoncrawl: "commoncrawl.org",
+  allenai: "allenai.org",
+  diffbot: "diffbot.com",
   x: "x.com",
   linkedin: "linkedin.com",
   discord: "discord.com",
@@ -61,6 +71,8 @@ const channelHosts: Record<string, string> = {
   perplexity: "perplexity.ai",
   copilot: "copilot.microsoft.com",
   "meta ai": "meta.ai",
+  mistral: "mistral.ai",
+  grok: "grok.com",
 }
 
 const browserHosts: Record<string, string> = {

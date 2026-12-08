@@ -204,4 +204,21 @@ describe("resolveActorVerification + classify", () => {
     expect(verification?.passed).toBe(false)
     expect(verification?.method).toBe("ip_range")
   })
+
+  test("perplexity-user verifies against published IP range JSON", async () => {
+    let requestedUrl = ""
+    const verification = await resolveActorVerification({
+      userAgent: "Mozilla/5.0 (compatible; Perplexity-User/1.0)",
+      ip: "20.171.206.5",
+      network: mockNetwork({
+        fetchPrefixes: async (url) => {
+          requestedUrl = url
+          return ["20.171.206.0/24"]
+        },
+      }),
+    })
+    expect(requestedUrl).toBe("https://www.perplexity.ai/perplexity-user.json")
+    expect(verification?.passed).toBe(true)
+    expect(verification?.method).toBe("ip_range")
+  })
 })

@@ -184,7 +184,7 @@ export function SiteLayout() {
                     <ChevronDownIcon
                       data-icon="inline-end"
                       className={cn(
-                        "opacity-60 transition-transform",
+                        "text-muted-foreground transition-transform",
                         dummyOpen && "rotate-180"
                       )}
                     />
@@ -192,17 +192,15 @@ export function SiteLayout() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-auto min-w-36 p-1 text-xs"
+                  className="w-auto min-w-36"
                 >
                   <DropdownMenuItem
-                    className="rounded-md py-1 pr-2 pl-1.5 text-xs"
                     disabled={dummyBusy}
                     onSelect={() => simulate.mutate()}
                   >
                     Simulate traffic
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    className="rounded-md py-1 pr-2 pl-1.5 text-xs"
                     variant="destructive"
                     disabled={dummyBusy}
                     onSelect={() => purge.mutate()}

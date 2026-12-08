@@ -64,15 +64,15 @@ const rangeLabels: Record<SummaryRange, string> = {
   "30d": "30d",
 }
 
-const sparklineAccent = "#3B82F6"
+const sparklineAccent = "#7b9cd6"
 
 function DeltaBadge({ value }: { value: number }) {
   return (
     <span
       className={cn(
         "font-mono text-xs tabular-nums",
-        value > 0 && "text-emerald-700 dark:text-emerald-400",
-        value < 0 && "text-red-700 dark:text-red-400",
+        value > 0 && "text-[#4f8b70] dark:text-[#7ec2a5]",
+        value < 0 && "text-[#b86262] dark:text-[#d47a7a]",
         value === 0 && "text-muted-foreground"
       )}
     >
@@ -205,11 +205,8 @@ function SiteActions({
           <EllipsisIcon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-36 p-1 text-xs">
-        <DropdownMenuItem
-          asChild
-          className="rounded-md py-1 pr-2 pl-1.5 text-xs"
-        >
+      <DropdownMenuContent align="end" className="w-auto min-w-36">
+        <DropdownMenuItem asChild>
           <Link
             to="/$slug/$siteId/settings"
             params={{ slug, siteId: site.domain }}
@@ -217,17 +214,8 @@ function SiteActions({
             Settings
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className="rounded-md py-1 pr-2 pl-1.5 text-xs"
-          onSelect={onPause}
-        >
-          Pause
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="rounded-md py-1 pr-2 pl-1.5 text-xs"
-          variant="destructive"
-          onSelect={onDelete}
-        >
+        <DropdownMenuItem onSelect={onPause}>Pause</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -259,7 +247,7 @@ function SiteCard({
     : null
 
   return (
-    <article className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-colors hover:border-foreground/20 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+    <article className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-colors hover:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       <div className="flex items-start justify-between gap-3 p-4 pb-0">
         <div className="min-w-0">
           <h2 className="truncate text-lg font-normal tracking-tight">
@@ -271,7 +259,7 @@ function SiteCard({
               {site.name}
             </Link>
           </h2>
-          <p className="truncate font-mono text-xs text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground">
             {site.domain}
           </p>
         </div>
@@ -282,8 +270,8 @@ function SiteCard({
               title={`${summary.online.toLocaleString()} online now`}
             >
               <span aria-hidden className="relative flex size-1.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#6ba88b] opacity-60" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-[#6ba88b]" />
               </span>
               {summary.online.toLocaleString()}
             </span>
@@ -330,8 +318,11 @@ function SiteCard({
                 <DeltaBadge value={delta} />
               ) : null}
             </div>
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {(summary?.views ?? 0).toLocaleString()} views
+            <span className="text-xs text-muted-foreground">
+              <span className="font-mono tabular-nums">
+                {(summary?.views ?? 0).toLocaleString()}
+              </span>{" "}
+              views
             </span>
           </div>
           <Sparkline points={summary?.points ?? []} />

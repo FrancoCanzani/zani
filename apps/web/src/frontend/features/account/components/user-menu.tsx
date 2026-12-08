@@ -30,10 +30,10 @@ export function UserMenu({ name, email }: UserMenuProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="max-w-48 rounded-md px-2 py-1 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:text-foreground">
+      <DropdownMenuTrigger className="max-w-48 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-foreground">
         <span className="truncate">{name || email}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="end" className="min-w-56">
+      <DropdownMenuContent side="bottom" align="end" className="min-w-44">
         {data.workspaces.map((workspace) => (
           <DropdownMenuItem key={workspace.id} asChild>
             <Link to="/$slug" params={{ slug: workspace.slug }}>

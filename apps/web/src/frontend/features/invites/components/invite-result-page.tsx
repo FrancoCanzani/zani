@@ -45,7 +45,7 @@ function InviteMessage({ title, body }: { title: string; body: string }) {
       <p className="mt-3 max-w-sm leading-relaxed text-muted-foreground">
         {body}
       </p>
-      <Button asChild variant="outline" className="mt-8 bg-white shadow-sm">
+      <Button asChild variant="outline" className="mt-8">
         <Link to="/">Back home</Link>
       </Button>
     </main>

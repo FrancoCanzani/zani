@@ -177,4 +177,38 @@ describe("classifyActor", () => {
     expect(result.type).toBe("bot")
     expect(result.type).not.toBe("agent")
   })
+
+  test("classifies newly added AI agents and crawlers", () => {
+    const mistral = classifyActor({ userAgent: "MistralAI-User/1.0" })
+    expect(mistral.type).toBe("agent")
+    expect(mistral.provider).toBe("mistral")
+    expect(mistral.evidence).toContain("purpose:user_retrieval")
+
+    const duckAssist = classifyActor({ userAgent: "DuckAssistBot/1.0" })
+    expect(duckAssist.type).toBe("agent")
+    expect(duckAssist.provider).toBe("duckduckgo")
+    expect(duckAssist.evidence).toContain("purpose:user_retrieval")
+
+    const vertex = classifyActor({ userAgent: "Google-CloudVertexBot" })
+    expect(vertex.type).toBe("crawler")
+    expect(vertex.provider).toBe("google")
+
+    const appleExtended = classifyActor({ userAgent: "Applebot-Extended/1.0" })
+    expect(appleExtended.type).toBe("crawler")
+    expect(appleExtended.provider).toBe("apple")
+    expect(appleExtended.evidence).toContain("purpose:training_crawl")
+
+    const amazonUser = classifyActor({ userAgent: "Amzn-User/1.0" })
+    expect(amazonUser.type).toBe("agent")
+    expect(amazonUser.provider).toBe("amazon")
+
+    const xai = classifyActor({ userAgent: "xAI-SearchBot/1.0" })
+    expect(xai.type).toBe("crawler")
+    expect(xai.provider).toBe("xai")
+    expect(xai.evidence).toContain("purpose:search_index")
+
+    const ccbot = classifyActor({ userAgent: "CCBot/2.0" })
+    expect(ccbot.type).toBe("crawler")
+    expect(ccbot.provider).toBe("commoncrawl")
+  })
 })

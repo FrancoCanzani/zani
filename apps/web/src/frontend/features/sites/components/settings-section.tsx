@@ -28,7 +28,7 @@ export function SettingsSection({
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {children ? (
-        <div className="border-t border-border/60 px-5 py-4">{children}</div>
+        <div className="border-t border-border px-5 py-4">{children}</div>
       ) : null}
     </section>
   )

@@ -144,11 +144,11 @@ export function ReplayPage() {
       <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card lg:sticky lg:top-4 lg:self-start">
         <h2 className="text-[15px] font-normal tracking-tight">Sessions</h2>
         {search.path ? (
-          <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+          <p className="mt-1 truncate text-xs text-muted-foreground">
             {search.path}
           </p>
         ) : null}
-        <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
+        <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
           <span className="flex-1" />
           <span className="w-16 text-right">Length</span>
         </div>
@@ -166,10 +166,10 @@ export function ReplayPage() {
                   onPointerEnter={() => prefetchRecording(row)}
                   onFocus={() => prefetchRecording(row)}
                   onClick={() => setSelectedId(row.id)}
-                  className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-muted/70" : ""}`}
+                  className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent" : ""}`}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono">
+                    <span className="block truncate">
                       {sessionTitle(row)}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">

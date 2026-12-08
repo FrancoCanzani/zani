@@ -23,6 +23,8 @@ const aiSources = [
   "gemini",
   "copilot",
   "meta ai",
+  "mistral",
+  "grok",
 ] as const
 
 const searchSources = ["google", "bing", "duckduckgo"] as const
@@ -40,6 +42,8 @@ const aiProviders: AiProviderMeta[] = [
   { provider: "google", source: "gemini", label: "Google / Gemini" },
   { provider: "microsoft", source: "copilot", label: "Microsoft / Copilot" },
   { provider: "meta", source: "meta ai", label: "Meta AI" },
+  { provider: "mistral", source: "mistral", label: "Mistral" },
+  { provider: "xai", source: "grok", label: "xAI / Grok" },
 ]
 
 const discoveryPathPattern =
@@ -180,7 +184,7 @@ export async function loadAiReport(
   const source = sourceSql()
   const isError = isErrorStatusSql(sql`${sysProps.httpStatus}`)
   const isAutomated = sql`${event.actorType} in ('agent', 'crawler')`
-  const isAiReferral = sql`${event.actorType} = 'human' and ${source} in ('chatgpt', 'claude', 'perplexity', 'gemini', 'copilot', 'meta ai')`
+  const isAiReferral = sql`${event.actorType} = 'human' and ${source} in ('chatgpt', 'claude', 'perplexity', 'gemini', 'copilot', 'meta ai', 'mistral', 'grok')`
   const isSearchReferral = sql`${event.actorType} = 'human' and ${source} in ('google', 'bing', 'duckduckgo')`
 
   const [

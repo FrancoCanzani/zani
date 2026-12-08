@@ -240,7 +240,7 @@ export function ReplayPlayer({
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <div
         ref={stageRef}
-        className="relative min-h-80 w-full overflow-hidden bg-muted/30"
+        className="relative min-h-80 w-full overflow-hidden bg-muted"
       >
         <div ref={frameRef} className="absolute top-0 left-0" />
       </div>
@@ -258,7 +258,7 @@ export function ReplayPlayer({
 
       {ready ? (
         <>
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
             <Button
               type="button"
               size="icon-xs"
@@ -306,7 +306,7 @@ export function ReplayPlayer({
             </div>
           )}
           {markers.length > 0 ? (
-            <div className="border-t border-border/60 px-4 pt-3 pb-4">
+            <div className="border-t border-border px-4 pt-3 pb-4">
               <h2 className="text-[15px] font-normal tracking-tight">Pages</h2>
               <ul className="mt-2 space-y-0.5">
                 {markers.map((marker) => (
@@ -314,9 +314,9 @@ export function ReplayPlayer({
                     <button
                       type="button"
                       onClick={() => seek(marker.time)}
-                      className="flex h-[30px] w-full items-center gap-3 rounded-md px-2 text-left text-[13px] hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="flex h-[30px] w-full items-center gap-3 rounded-md px-2 text-left text-[13px] hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <span className="min-w-0 flex-1 truncate font-mono">
+                      <span className="min-w-0 flex-1 truncate">
                         {marker.label}
                       </span>
                       <span className="w-16 text-right font-mono text-xs text-muted-foreground tabular-nums">

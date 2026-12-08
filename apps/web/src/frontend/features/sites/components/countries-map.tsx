@@ -59,9 +59,9 @@ const countriesGeo = feature(
   topology.objects.countries
 ) as FeatureCollection<Geometry, GeoJsonProperties>
 
-const emptyFill = "#E8EAED"
-const dataBlue = "#3B82F6"
-const selectedBlue = "#1D4ED8"
+const emptyFill = "#e9e9ee"
+const dataBlue = "#7b9cd6"
+const selectedBlue = "#5c7db8"
 const defaultCenter: [number, number] = [0, 8]
 const minZoom = 1
 const maxZoom = 8
@@ -139,16 +139,21 @@ export function CountriesMap({
     hover && typeof document !== "undefined"
       ? createPortal(
           <div
-            className="pointer-events-none fixed z-50 min-w-[160px] -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border border-border/80 bg-popover px-2.5 py-2 shadow-md"
+            className="pointer-events-none fixed z-50 min-w-[160px] -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-lg border border-border bg-popover px-2.5 py-2 shadow-sm"
             style={{ left: hover.x, top: hover.y }}
           >
             <div className="text-[13px] font-medium tracking-tight text-foreground">
-              <span className="font-mono">{hover.code}</span>{" "}
+              <span className="text-muted-foreground">{hover.code}</span>{" "}
               <span>{hover.name}</span>
             </div>
             <div className="mt-0.5 text-[12px] text-muted-foreground">
-              {formatCount(hover.views)} {valueLabel} ·{" "}
-              {(hover.share * 100).toFixed(1)}%
+              <span className="font-mono tabular-nums">
+                {formatCount(hover.views)}
+              </span>{" "}
+              {valueLabel} ·{" "}
+              <span className="font-mono tabular-nums">
+                {(hover.share * 100).toFixed(1)}%
+              </span>
             </div>
             {hover.detail ? (
               <div className="text-[12px] text-muted-foreground">
@@ -216,7 +221,7 @@ export function CountriesMap({
                     key={geo.rsmKey}
                     geography={geo}
                     fill={fill}
-                    stroke="#fff"
+                    stroke="var(--card)"
                     strokeWidth={0.5}
                     style={{
                       outline: "none",
@@ -270,7 +275,7 @@ export function CountriesMap({
           type="button"
           size="xs"
           variant="outline"
-          className="bg-background/90"
+          className="bg-card"
           aria-label="Zoom in"
           disabled={position.zoom >= maxZoom}
           onClick={() =>
@@ -286,7 +291,7 @@ export function CountriesMap({
           type="button"
           size="xs"
           variant="outline"
-          className="bg-background/90"
+          className="bg-card"
           aria-label="Zoom out"
           disabled={position.zoom <= minZoom}
           onClick={() =>
@@ -302,7 +307,7 @@ export function CountriesMap({
           type="button"
           size="xs"
           variant="outline"
-          className="bg-background/90"
+          className="bg-card"
           aria-label="Reset map"
           disabled={
             position.zoom === minZoom &&

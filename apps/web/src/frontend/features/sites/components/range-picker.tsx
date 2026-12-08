@@ -63,7 +63,7 @@ function PresetItem({
     <button
       type="button"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
+        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-7 pl-2 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
         active && "bg-accent text-accent-foreground"
       )}
       onClick={onSelect}
@@ -129,7 +129,7 @@ export function RangePicker({
           <ChevronDownIcon
             data-icon="inline-end"
             className={cn(
-              "opacity-60 transition-transform",
+              "text-muted-foreground transition-transform",
               open && "rotate-180"
             )}
           />
@@ -153,7 +153,7 @@ export function RangePicker({
               >
                 <span
                   aria-hidden
-                  className="size-1.5 shrink-0 rounded-full bg-emerald-500"
+                  className="size-1.5 shrink-0 rounded-full bg-[#6ba88b]"
                 />
                 Now
               </PresetItem>
@@ -172,7 +172,7 @@ export function RangePicker({
             ))}
             <button
               type="button"
-              className="flex w-full items-center rounded-md py-1 pr-2 pl-1.5 text-left text-xs outline-none hover:bg-accent hover:text-accent-foreground"
+              className="flex w-full items-center rounded-md py-1 pr-2 pl-2 text-left text-xs outline-none hover:bg-accent hover:text-accent-foreground"
               onClick={() => setMoreOpen((value) => !value)}
               aria-expanded={moreOpen}
             >

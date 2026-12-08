@@ -100,16 +100,20 @@ export async function ingestServerEvent(
       ...(body.taskId ? [`task:${body.taskId}`] : []),
     ],
   })
+  const forwardedHeaders =
+    body.request?.signature ||
+    body.request?.signatureInput ||
+    body.request?.signatureAgent
+      ? {
+          signature: body.request.signature,
+          signatureInput: body.request.signatureInput,
+          signatureAgent: body.request.signatureAgent,
+        }
+      : undefined
   const verification = await resolveActorVerification({
     userAgent,
     ip,
-    headers: request
-      ? {
-          signature: request.headers.get("signature") ?? undefined,
-          signatureInput: request.headers.get("signature-input") ?? undefined,
-          signatureAgent: request.headers.get("signature-agent") ?? undefined,
-        }
-      : undefined,
+    headers: forwardedHeaders,
   })
   const actor = classifyActor({
     userAgent,
