@@ -5,7 +5,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import { CopyButton } from "@components/install-snippet"
+import { BrowserSetup } from "@components/install-snippet"
 import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
@@ -25,26 +25,8 @@ const siteSchema = z.object({
 
 type CreatedSite = {
   slug: string
-  siteId: string
-  name: string
   domain: string
   writeKey: string
-  serverKey: string
-}
-
-function agentPrompt(site: CreatedSite) {
-  const origin = window.location.origin
-  return [
-    `Install zani on ${site.name} (${site.domain}).`,
-    "",
-    `<script defer data-key="${site.writeKey}" data-track-outbound="true" src="${origin}/script.js"></script>`,
-    "",
-    `Add that once before </body>. On Next.js, put it in the root layout. Otherwise put it in the main HTML file. It records pageviews and outbound links for ${site.domain} only.`,
-    "",
-    'After signup, call zani.track("signup", { plan: "free" }) or define a conversion in site settings.',
-    "",
-    `To also capture non-JS AI crawlers and agents from your server or Cloudflare Worker, POST to ${origin}/api/v1/collect/server with header x-server-key: ${site.serverKey}.`,
-  ].join("\n")
 }
 
 const routeApi = getRouteApi("/_authed/$slug/new")
@@ -69,11 +51,8 @@ export function NewSitePage() {
       })
       return {
         slug,
-        siteId: result.site.domain,
-        name: result.site.name,
-        domain: value.domain.trim(),
+        domain: result.site.domain,
         writeKey: result.writeKey,
-        serverKey: result.serverKey,
       }
     },
     onSuccess: async (result) => {
@@ -105,18 +84,30 @@ export function NewSitePage() {
   })
 
   return (
-    <div className="mx-auto my-auto w-full min-w-0 max-w-sm">
-      <h1 className="text-2xl font-light tracking-tight sm:text-4xl">
-        {created ? created.name : "Add a site"}
+    <div
+      className={`mx-auto my-auto w-full min-w-0 ${created ? "max-w-lg" : "max-w-sm"}`}
+    >
+      <h1 className="text-4xl font-medium tracking-tight">
+        {created ? "Install the tracking script" : "Add a site"}
       </h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-base leading-relaxed text-muted-foreground">
         {created
-          ? "Paste this into your agent."
-          : "The domain is the hostname visitors use."}
+          ? "Paste this script before the closing </body> tag on every page."
+          : "Enter the name and domain of the site you want to track."}
       </p>
 
       {created ? (
-        <CreatedSitePrompt site={created} />
+        <div className="mt-6 space-y-6">
+          <BrowserSetup writeKey={created.writeKey} domain={created.domain} />
+          <Button asChild size="lg" className="w-full">
+            <Link
+              to="/$slug/$siteId"
+              params={{ slug: created.slug, siteId: created.domain }}
+            >
+              Open dashboard
+            </Link>
+          </Button>
+        </div>
       ) : (
         <form
           className="mt-8"
@@ -133,6 +124,7 @@ export function NewSitePage() {
                 <Field data-invalid={field.state.meta.errors.length > 0}>
                   <FieldLabel htmlFor={field.name}>Name</FieldLabel>
                   <Input
+                    className="h-10 text-[16px] sm:text-base"
                     id={field.name}
                     name={field.name}
                     autoComplete="off"
@@ -150,6 +142,7 @@ export function NewSitePage() {
                 <Field data-invalid={field.state.meta.errors.length > 0}>
                   <FieldLabel htmlFor={field.name}>Domain</FieldLabel>
                   <Input
+                    className="h-10 text-[16px] sm:text-base"
                     id={field.name}
                     name={field.name}
                     autoComplete="off"
@@ -157,7 +150,7 @@ export function NewSitePage() {
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
-                    placeholder="example.com…"
+                    placeholder="example.com"
                   />
                   <FieldError errors={fieldErrors(field.state.meta.errors)} />
                 </Field>
@@ -169,6 +162,7 @@ export function NewSitePage() {
                   <Button
                     asChild
                     variant="outline"
+                    size="lg"
                     className="min-w-0 flex-1 shrink"
                   >
                     <Link to="/$slug" params={{ slug }}>
@@ -178,6 +172,7 @@ export function NewSitePage() {
                   <Button
                     type="submit"
                     disabled={isSubmitting}
+                    size="lg"
                     className="min-w-0 flex-1 shrink"
                   >
                     {isSubmitting ? "Adding…" : "Add site"}
@@ -188,36 +183,6 @@ export function NewSitePage() {
           </FieldGroup>
         </form>
       )}
-    </div>
-  )
-}
-
-function CreatedSitePrompt({ site }: { site: CreatedSite }) {
-  const prompt = agentPrompt(site)
-
-  return (
-    <div className="mt-8 space-y-4">
-      <div className="min-w-0 bg-secondary">
-        <div className="flex items-center gap-3 px-3 py-2">
-          <span className="text-xs text-muted-foreground">Prompt</span>
-          <CopyButton value={prompt} label="Copy prompt" className="ml-auto" />
-        </div>
-        <pre className="overflow-x-auto px-3 pb-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">
-          {prompt}
-        </pre>
-      </div>
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        Shown once. Paste it into your agent and read the diff before you ship.
-        Or check our docs to set it up.
-      </p>
-      <Button asChild className="w-full">
-        <Link
-          to="/$slug/$siteId"
-          params={{ slug: site.slug, siteId: site.siteId }}
-        >
-          Open site
-        </Link>
-      </Button>
     </div>
   )
 }

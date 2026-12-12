@@ -47,14 +47,14 @@ export function GoalsPanel({
   }))
 
   return (
-    <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">Goals</h2>
         <AddGoalDialog slug={slug} siteId={siteId} />
       </div>
       {rows.length === 0 ? (
         <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
-          Track a signup or a thank-you page.
+          Goals measure actions like signups or visits to a thank-you page.
         </p>
       ) : (
         <div className="space-y-1">

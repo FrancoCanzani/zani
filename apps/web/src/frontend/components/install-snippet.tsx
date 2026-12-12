@@ -19,10 +19,7 @@ type Token = {
   text: string
 }
 
-function scriptSource(
-  writeKey: string,
-  options: { outbound: boolean }
-) {
+function scriptSource(writeKey: string, options: { outbound: boolean }) {
   const src = `${window.location.origin}/script.js`
   return [
     "<script",
@@ -34,10 +31,7 @@ function scriptSource(
   ].join("\n")
 }
 
-function nextSource(
-  writeKey: string,
-  options: { outbound: boolean }
-) {
+function nextSource(writeKey: string, options: { outbound: boolean }) {
   const src = `${window.location.origin}/script.js`
   return [
     "// app/layout.tsx, inside <body>",
@@ -59,6 +53,51 @@ const frameworkLabels: Record<Framework, string> = {
   nextjs: "Next.js",
 }
 
+export function BrowserSetup({
+  writeKey,
+  domain,
+}: {
+  writeKey: string
+  domain: string
+}) {
+  const script = scriptSource(writeKey, { outbound: true })
+  const prompt = [
+    `Install Zani on ${domain} to record pageviews and outbound links.`,
+    "Add this script once before </body> in the shared HTML template or root layout.",
+    "If the site already loads Zani, update the existing script instead.",
+    "",
+    script,
+  ].join("\n")
+
+  return (
+    <div className="space-y-4">
+      <ScriptBlock source={script} />
+      <details className="rounded-lg border border-border px-3 py-2 text-base">
+        <summary className="cursor-pointer font-medium">
+          Set up with a coding agent
+        </summary>
+        <p className="mt-2 text-muted-foreground">
+          This prompt includes only the browser script. Review the changes
+          before publishing.
+        </p>
+        <pre className="mt-2 whitespace-pre-wrap font-mono text-sm [overflow-wrap:anywhere]">
+          {prompt}
+        </pre>
+        <CopyButton
+          value={prompt}
+          label="Copy prompt"
+          showLabel
+          className="mt-3"
+        />
+      </details>
+      <p className="text-base leading-relaxed text-muted-foreground">
+        Publish the change and visit {domain} to record your first pageview.
+        Server tracking is available separately in site settings.
+      </p>
+    </div>
+  )
+}
+
 export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
   const [framework, setFramework] = useState<Framework>("html")
   const [outbound, setOutbound] = useState(true)
@@ -78,18 +117,12 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
           onChange={setFramework}
         />
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch
-            size="sm"
-            checked={outbound}
-            onCheckedChange={setOutbound}
-          />
+          <Switch size="sm" checked={outbound} onCheckedChange={setOutbound} />
           Outbound links
         </label>
       </div>
       {framework === "html" ? (
-        <ScriptBlock
-          source={scriptSource(writeKey, { outbound })}
-        />
+        <ScriptBlock source={scriptSource(writeKey, { outbound })} />
       ) : (
         <PlainBlock
           language="tsx"
@@ -101,7 +134,9 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
           ? "Paste this before the closing body tag. For Vite, Astro, or any static site, it goes in the main HTML file."
           : "Add this once in the root layout so every page records views."}{" "}
         Track signups with{" "}
-        <code className="font-mono text-xs">zani.track(&quot;signup&quot;)</code>{" "}
+        <code className="font-mono text-xs">
+          zani.track(&quot;signup&quot;)
+        </code>{" "}
         or a custom event.
       </p>
       <p className="text-muted-foreground">{note}</p>
@@ -284,11 +319,17 @@ export function ServerInstallSnippet({
   const snippet = (() => {
     switch (runtime) {
       case "cloudflare":
-        return { language: "logpush", source: cloudflareLogpushSource(serverKey) }
+        return {
+          language: "logpush",
+          source: cloudflareLogpushSource(serverKey),
+        }
       case "vercel":
         return { language: "drain", source: vercelDrainSource(serverKey) }
       case "worker":
-        return { language: "ts", source: workerServerSource(serverKey, botsOnly) }
+        return {
+          language: "ts",
+          source: workerServerSource(serverKey, botsOnly),
+        }
       case "nextjs":
         return {
           language: "ts",
@@ -362,12 +403,17 @@ function WriteKeyLine({
 
 function ScriptBlock({ source }: { source: string }) {
   return (
-    <div className="bg-secondary">
+    <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-muted/50">
       <div className="flex items-center gap-3 px-3 py-2">
-        <span className="text-xs text-muted-foreground">html</span>
-        <CopyButton value={source} label="Copy script" className="ml-auto" />
+        <span className="text-xs text-muted-foreground">HTML</span>
+        <CopyButton
+          value={source}
+          label="Copy script"
+          showLabel
+          className="ml-auto"
+        />
       </div>
-      <pre className="no-scrollbar overflow-x-auto px-3 pb-3 font-mono text-xs leading-relaxed">
+      <pre className="whitespace-pre-wrap px-3 pb-3 font-mono text-sm leading-relaxed [overflow-wrap:anywhere]">
         <code>
           {highlightHtml(source).map((token, index) => (
             <span key={index} className={tokenClass(token.kind)}>
@@ -388,12 +434,17 @@ function PlainBlock({
   source: string
 }) {
   return (
-    <div className="bg-secondary">
+    <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-muted/50">
       <div className="flex items-center gap-3 px-3 py-2">
         <span className="text-xs text-muted-foreground">{language}</span>
-        <CopyButton value={source} label="Copy snippet" className="ml-auto" />
+        <CopyButton
+          value={source}
+          label="Copy snippet"
+          showLabel
+          className="ml-auto"
+        />
       </div>
-      <pre className="no-scrollbar overflow-x-auto px-3 pb-3 font-mono text-xs leading-relaxed">
+      <pre className="overflow-x-auto px-3 pb-3 font-mono text-sm leading-relaxed">
         <code>{source}</code>
       </pre>
     </div>
@@ -404,7 +455,9 @@ export function CopyButton({
   value,
   label,
   className,
+  showLabel = false,
 }: {
+  showLabel?: boolean
   value: string
   label: string
   className?: string
@@ -426,11 +479,17 @@ export function CopyButton({
   return (
     <Button
       type="button"
-      variant="ghost"
-      size="icon-xs"
+      variant={showLabel ? "outline" : "ghost"}
+      size={showLabel ? "sm" : "icon-xs"}
       aria-label={copied ? "Copied" : label}
       className={className}
       onClick={() => {
+        if (!navigator.clipboard) {
+          toast.error(
+            "Clipboard unavailable. Select and copy the text manually."
+          )
+          return
+        }
         void navigator.clipboard.writeText(value).then(
           () => {
             setCopied(true)
@@ -442,6 +501,7 @@ export function CopyButton({
       }}
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
+      {showLabel && <span aria-live="polite">{copied ? "Copied" : label}</span>}
     </Button>
   )
 }

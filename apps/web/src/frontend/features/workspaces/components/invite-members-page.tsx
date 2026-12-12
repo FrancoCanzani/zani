@@ -182,10 +182,10 @@ export function InviteMembersPage({ workspace }: { workspace: Workspace }) {
   return (
     <OnboardingFrame step={2} width="max-w-lg">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">Almost there</p>
+        <p className="text-sm text-muted-foreground">Team invitations</p>
         <Button
           type="button"
-          variant="destructive"
+          variant="ghost"
           onClick={() => {
             void authClient.signOut({
               fetchOptions: {
@@ -204,7 +204,7 @@ export function InviteMembersPage({ workspace }: { workspace: Workspace }) {
           Sign out
         </Button>
       </div>
-      <h1 className="mt-4 text-2xl font-light tracking-tight sm:text-4xl">
+      <h1 className="mt-4 text-4xl font-medium tracking-tight">
         Invite your team
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">

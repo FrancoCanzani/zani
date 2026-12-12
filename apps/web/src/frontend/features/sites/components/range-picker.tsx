@@ -5,11 +5,7 @@ import { cn } from "cn"
 
 import { Button } from "@components/ui/button"
 import { Calendar } from "@components/ui/calendar"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@components/ui/popover"
+import { Popover, PopoverContent, PopoverTrigger } from "@components/ui/popover"
 
 import { rangeLabels, type RangePreset } from "../lib/search"
 
@@ -42,9 +38,12 @@ function formatDay(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-const primaryPresets = ["1d", "yesterday", "7d", "30d"] as const satisfies ReadonlyArray<
-  Exclude<RangePreset, "custom">
->
+const primaryPresets = [
+  "1d",
+  "yesterday",
+  "7d",
+  "30d",
+] as const satisfies ReadonlyArray<Exclude<RangePreset, "custom">>
 
 const morePresets = ["90d", "12m"] as const satisfies ReadonlyArray<
   Exclude<RangePreset, "custom">
@@ -120,19 +119,11 @@ export function RangePicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          size="xs"
-          className="gap-1.5"
+          variant="ghost"
+          size="toolbar"
           aria-label="Range"
         >
           {label}
-          <ChevronDownIcon
-            data-icon="inline-end"
-            className={cn(
-              "text-muted-foreground transition-transform",
-              open && "rotate-180"
-            )}
-          />
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -199,10 +190,7 @@ export function RangePicker({
                 ))
               : null}
             <div className="my-1 h-px bg-border" />
-            <PresetItem
-              active={range === "custom"}
-              onSelect={openCustom}
-            >
+            <PresetItem active={range === "custom"} onSelect={openCustom}>
               Custom
             </PresetItem>
           </>
@@ -222,11 +210,7 @@ export function RangePicker({
               onSelect={setDraft}
               defaultMonth={
                 draft?.from
-                  ? new Date(
-                      draft.from.getFullYear(),
-                      draft.from.getMonth(),
-                      1
-                    )
+                  ? new Date(draft.from.getFullYear(), draft.from.getMonth(), 1)
                   : undefined
               }
             />

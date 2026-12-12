@@ -4,19 +4,21 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
-import { Outlet, notFound, useMatchRoute, useNavigate } from "@tanstack/react-router"
-import { ChevronDownIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import {
+  Link,
+  Outlet,
+  notFound,
+  useMatchRoute,
+  useNavigate,
+} from "@tanstack/react-router"
+import { useEffect } from "react"
 import { toast } from "sonner"
-import { cn } from "cn"
 
 import { HeaderBlurMask } from "@components/layout/header-blur-mask"
 import { Button } from "@components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@components/ui/dropdown-menu"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 import {
@@ -39,15 +41,8 @@ import { FilterChipRow, Toolbar } from "./toolbar"
 import { useSiteSearch } from "../lib/use-site-search"
 
 export function SiteLayout() {
-  const {
-    slug,
-    siteId,
-    search,
-    range,
-    filters,
-    timeZone,
-    patchSearch,
-  } = useSiteSearch()
+  const { slug, siteId, search, range, filters, timeZone, patchSearch } =
+    useSiteSearch()
   const navigate = useNavigate()
   const matchRoute = useMatchRoute()
   const queryClient = useQueryClient()
@@ -69,13 +64,7 @@ export function SiteLayout() {
     })
   )
   const totals = useQuery({
-    ...siteStatsQueryOptions(
-      slug,
-      siteId,
-      undefined,
-      range,
-      filters
-    ),
+    ...siteStatsQueryOptions(slug, siteId, undefined, range, filters),
     enabled: onTraffic || Boolean(search.goal),
   })
   const revoked = site.revokedAt !== null
@@ -134,85 +123,57 @@ export function SiteLayout() {
       toast.error(error.message)
     },
   })
-  const [dummyOpen, setDummyOpen] = useState(false)
   const dummyBusy = simulate.isPending || purge.isPending
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <div className="sticky top-0 z-20 -mx-4 px-4 py-3 sm:-mx-6 sm:px-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="sticky top-0 z-20 -mx-4 px-4 pt-4 sm:-mx-6 sm:px-6">
         <HeaderBlurMask />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0">
-              <SiteSwitcher slug={slug} domain={site.domain} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <h1 className="-mx-2 min-w-0">
+              <SiteSwitcher slug={slug} domain={site.domain}>
+                {import.meta.env.DEV && !revoked && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={dummyBusy}
+                      onSelect={() => simulate.mutate()}
+                    >
+                      {simulate.isPending ? "Simulating…" : "Simulate traffic"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={dummyBusy}
+                      onSelect={() => purge.mutate()}
+                    >
+                      {purge.isPending ? "Purging…" : "Purge dummy data"}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </SiteSwitcher>
             </h1>
-            {hasDashboard ? (
+            {hasDashboard && (
               <LivePill
                 slug={slug}
                 siteId={siteId}
                 active={search.live}
                 onToggle={toggleLive}
               />
-            ) : null}
+            )}
           </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            {hasDashboard ? (
-              <Toolbar
-                slug={slug}
-                siteId={siteId}
-                search={search}
-                range={range}
-                timeZone={timeZone}
-                patchSearch={patchSearch}
-              />
-            ) : null}
-            {import.meta.env.DEV ? (
-              <DropdownMenu open={dummyOpen} onOpenChange={setDummyOpen}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="gap-1.5"
-                    disabled={dummyBusy || revoked}
-                  >
-                    {simulate.isPending
-                      ? "Simulating…"
-                      : purge.isPending
-                        ? "Purging…"
-                        : "Dummy data"}
-                    <ChevronDownIcon
-                      data-icon="inline-end"
-                      className={cn(
-                        "text-muted-foreground transition-transform",
-                        dummyOpen && "rotate-180"
-                      )}
-                    />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-auto min-w-36"
-                >
-                  <DropdownMenuItem
-                    disabled={dummyBusy}
-                    onSelect={() => simulate.mutate()}
-                  >
-                    Simulate traffic
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={dummyBusy}
-                    onSelect={() => purge.mutate()}
-                  >
-                    Purge data
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </div>
+          {hasDashboard && (
+            <Toolbar
+              slug={slug}
+              siteId={siteId}
+              search={search}
+              range={range}
+              timeZone={timeZone}
+              patchSearch={patchSearch}
+            />
+          )}
         </div>
-        {hasDashboard ? (
+        {hasDashboard && (
           <FilterChipRow
             slug={slug}
             siteId={siteId}
@@ -222,11 +183,11 @@ export function SiteLayout() {
               totals.data?.goals?.find((row) => row.id === search.goal)?.label
             }
           />
-        ) : null}
+        )}
       </div>
 
       {revoked ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="mt-4 text-sm text-muted-foreground">
           Collection is stopped. New pageviews are not recorded.
         </p>
       ) : null}
@@ -285,7 +246,8 @@ function WaitingForViews({
           Waiting for the first pageview
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Traffic from {domain} shows up here once the script is live.
+          After publishing the tracking script, visit {domain}. This page
+          updates automatically.
         </p>
       </div>
       {import.meta.env.DEV && domain === "localhost" ? (
@@ -295,9 +257,19 @@ function WaitingForViews({
           </a>
         </Button>
       ) : null}
-      {canManage ? null : (
+      {canManage ? (
+        <Button asChild className="mt-5">
+          <Link
+            to="/$slug/$siteId/settings"
+            params={{ slug, siteId }}
+            hash="install"
+          >
+            View installation instructions
+          </Link>
+        </Button>
+      ) : (
         <p className="mt-6 text-sm text-muted-foreground">
-          Ask an owner to reconnect the script in Settings.
+          Ask an owner or admin to check the installation.
         </p>
       )}
     </section>

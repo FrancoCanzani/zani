@@ -4,12 +4,12 @@ export function AppBootSkeleton() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="h-14 bg-background">
-        <div className="mx-auto flex h-full w-full max-w-5xl items-center justify-between gap-6 px-4 sm:px-6">
+        <div className="mx-auto flex h-full w-full max-w-4xl items-center justify-between gap-6 px-4 sm:px-6">
           <Skeleton className="h-6 w-16 rounded-md" />
           <Skeleton className="size-8 rounded-full" />
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 pt-8 pb-8 sm:px-6">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 pt-8 pb-8 sm:px-6">
         <div className="flex items-center justify-between gap-4">
           <Skeleton className="h-8 w-36" />
           <Skeleton className="h-8 w-24" />

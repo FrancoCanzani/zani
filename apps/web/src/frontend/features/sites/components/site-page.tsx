@@ -4,7 +4,6 @@ import { Suspense } from "react"
 import { siteStatsQueryOptions } from "../api"
 import { breakdownPanels } from "../lib/panels"
 import {
-  chartMetricFromTraffic,
   compareModeLabels,
   comparisonRangeFromSearch,
   goalNarrowsToConversions,
@@ -64,21 +63,20 @@ function HeroStats() {
     ? rawMetric === "views"
       ? "views"
       : "visitors"
-    : rawMetric === "views_per_visit"
-      ? "visitors"
-      : rawMetric
-  const chartMetric = chartMetricFromTraffic(metric)
+    : rawMetric
   const compareEnabled = Boolean(previousTotals)
   const chartLabel = goal
-    ? chartMetric === "views"
+    ? metric === "views"
       ? "Total conversions"
       : "Unique conversions"
-    : search.event && chartMetric === "views"
-      ? "Events"
-      : undefined
+    : search.event && metric === "views_per_visit"
+      ? "Events per visit"
+      : search.event && metric === "views"
+        ? "Events"
+        : undefined
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+    <section className="overflow-hidden rounded-xl bg-panel dark:border dark:border-border dark:shadow-card">
       <KpiCards
         totals={totals}
         events={Boolean(search.event)}
@@ -108,7 +106,7 @@ function HeroStats() {
           }
           range={range}
           previousRange={previousRange}
-          metric={chartMetric}
+          metric={metric}
           label={chartLabel}
           compare={compareEnabled}
           compareLabel={compareModeLabels[search.compare]}
@@ -131,7 +129,7 @@ function Dashboard() {
 
   return (
     <>
-      <Suspense fallback={<HeroStatsSkeleton />}>
+      <Suspense fallback={<HeroStatsSkeleton goal={Boolean(conversionGoal)} />}>
         <HeroStats />
       </Suspense>
 

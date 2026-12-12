@@ -1,7 +1,14 @@
+import type { ReactNode } from "react"
 import { useSuspenseQuery } from "@tanstack/react-query"
-import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router"
-import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router"
+import { CheckIcon } from "lucide-react"
 
+import { Button } from "@components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,9 +22,11 @@ import { sitesQueryOptions } from "../api"
 export function SiteSwitcher({
   slug,
   domain,
+  children,
 }: {
   slug: string
   domain: string
+  children?: ReactNode
 }) {
   const navigate = useNavigate()
   const router = useRouter()
@@ -46,13 +55,16 @@ export function SiteSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
+        <Button
           type="button"
-          className="flex min-w-0 items-center gap-1 rounded-md px-1 -mx-1 text-lg font-medium tracking-tight transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          variant="ghost"
+          size="toolbar"
+          className="max-w-full font-semibold"
         >
-          <span className="truncate">{domain}</span>
-          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        </button>
+          <span className="truncate" title={domain}>
+            {domain}
+          </span>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
@@ -77,6 +89,7 @@ export function SiteSwitcher({
             All sites
           </Link>
         </DropdownMenuItem>
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   )

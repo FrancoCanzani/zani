@@ -18,7 +18,7 @@ export function WelcomePage() {
     return (
       <NewWorkspacePage
         title="Name your workspace"
-        description="Sites and the people who can see them live here."
+        description="Group your sites here. You can invite people later in settings."
         onboarding
         onCreated={setWorkspace}
       />

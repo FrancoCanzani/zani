@@ -101,17 +101,14 @@ export function SignInPage() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="px-5">
-        <div className="mx-auto flex h-12 w-full max-w-5xl items-center">
+        <div className="mx-auto flex h-12 w-full max-w-4xl items-center">
           <BrandMark />
         </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-10">
-        <p className="text-sm text-muted-foreground italic">Welcome back</p>
-        <h1 className="mt-4 text-2xl font-light tracking-tight sm:text-4xl">
-          Sign in
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        <h1 className="text-4xl font-medium tracking-tight">Sign in</h1>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
           {step === "email"
             ? "We’ll email you a one-time code."
             : `Code sent to ${email}.`}
@@ -160,6 +157,7 @@ function EmailStep({
       <label className="flex flex-col gap-2">
         <span className="text-sm text-muted-foreground">Email</span>
         <Input
+          className="h-10 text-[16px] sm:text-base"
           id="email"
           type="email"
           name="email"
@@ -168,10 +166,10 @@ function EmailStep({
           required
           value={email}
           onChange={(event) => onEmailChange(event.target.value)}
-          placeholder="you@example.com…"
+          placeholder="you@example.com"
         />
       </label>
-      <Button type="submit" variant="secondary" disabled={pending}>
+      <Button type="submit" variant="default" size="lg" disabled={pending}>
         {pending
           ? import.meta.env.DEV
             ? "Signing in…"
@@ -229,7 +227,8 @@ function OtpStep({
         </label>
         <Button
           type="submit"
-          variant="secondary"
+          variant="default"
+          size="lg"
           disabled={pending || otp.length !== 6}
         >
           {pending ? "Signing in…" : "Sign in"}

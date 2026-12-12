@@ -1,20 +1,13 @@
 import { useState } from "react"
-import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import { CheckIcon } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 import { cn } from "cn"
 
 import { Button } from "@components/ui/button"
 import { Calendar } from "@components/ui/calendar"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@components/ui/popover"
+import { Popover, PopoverContent, PopoverTrigger } from "@components/ui/popover"
 
-import {
-  compareModeLabels,
-  type CompareMode,
-} from "../lib/search"
+import { compareModeLabels, type CompareMode } from "../lib/search"
 
 type Panel = "modes" | "custom"
 
@@ -32,7 +25,12 @@ function formatDay(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-const modes = ["off", "previous", "yoy", "custom"] as const satisfies ReadonlyArray<CompareMode>
+const modes = [
+  "off",
+  "previous",
+  "yoy",
+  "custom",
+] as const satisfies ReadonlyArray<CompareMode>
 
 export function ComparePicker({
   mode,
@@ -72,19 +70,11 @@ export function ComparePicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={mode === "off" ? "outline" : "secondary"}
-          size="xs"
-          className="gap-1.5"
+          variant={mode === "previous" ? "ghost" : "secondary"}
+          size="toolbar"
           aria-label="Compare"
         >
           {label}
-          <ChevronDownIcon
-            data-icon="inline-end"
-            className={cn(
-              "text-muted-foreground transition-transform",
-              open && "rotate-180"
-            )}
-          />
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -138,11 +128,7 @@ export function ComparePicker({
               onSelect={setDraft}
               defaultMonth={
                 draft?.from
-                  ? new Date(
-                      draft.from.getFullYear(),
-                      draft.from.getMonth(),
-                      1
-                    )
+                  ? new Date(draft.from.getFullYear(), draft.from.getMonth(), 1)
                   : undefined
               }
             />

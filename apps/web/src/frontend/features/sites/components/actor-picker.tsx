@@ -1,17 +1,14 @@
 import { useState } from "react"
-import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import { CheckIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Button } from "@components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@components/ui/popover"
+import { Popover, PopoverContent, PopoverTrigger } from "@components/ui/popover"
 
 import {
   actorFilterLabels,
   actorFilterValues,
+  defaultActor,
   type ActorFilterValue,
 } from "../lib/search"
 
@@ -29,22 +26,14 @@ export function ActorPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={value === "human" ? "outline" : "secondary"}
-          size="xs"
-          className="gap-1.5"
+          variant={value === defaultActor ? "ghost" : "secondary"}
+          size="toolbar"
           aria-label="Actor"
         >
           {actorFilterLabels[value]}
-          <ChevronDownIcon
-            data-icon="inline-end"
-            className={cn(
-              "text-muted-foreground transition-transform",
-              open && "rotate-180"
-            )}
-          />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="min-w-40 w-auto gap-0 p-1">
+      <PopoverContent align="start" className="min-w-40 w-auto gap-0 p-1">
         {actorFilterValues.map((id) => (
           <button
             key={id}

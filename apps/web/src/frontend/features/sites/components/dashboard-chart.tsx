@@ -17,14 +17,14 @@ import {
 
 import { formatCount } from "@lib/utils"
 
-import { formatShare } from "../lib/metrics"
+import { formatShare, viewsPerVisit, formatViewsPerVisit } from "../lib/metrics"
 import { bucketStarts } from "../../../../backend/lib/calendar"
 import type { StatsPoint, StatsRange } from "../api"
 import {
   formatDurationMs,
   metricLabels,
   type Grain,
-  type ChartTrafficMetric,
+  type TrafficMetric,
 } from "../lib/search"
 
 const trafficAccent = "#7b9cd6"
@@ -84,7 +84,7 @@ type ChartRow = {
   partial: boolean
 }
 
-function pointValue(point: StatsPoint, metric: ChartTrafficMetric) {
+function pointValue(point: StatsPoint, metric: TrafficMetric) {
   switch (metric) {
     case "visitors":
       return point.visitors
@@ -92,6 +92,8 @@ function pointValue(point: StatsPoint, metric: ChartTrafficMetric) {
       return point.sessions
     case "views":
       return point.views
+    case "views_per_visit":
+      return viewsPerVisit(point)
     case "bounce":
       return point.bounceRate ?? null
     case "duration":
@@ -103,13 +105,15 @@ function pointValue(point: StatsPoint, metric: ChartTrafficMetric) {
   }
 }
 
-function formatChartValue(metric: ChartTrafficMetric, value: number) {
+function formatChartValue(metric: TrafficMetric, value: number) {
+  if (metric === "views_per_visit") return formatViewsPerVisit(value)
   if (metric === "bounce") return `${value}%`
   if (metric === "duration") return formatDurationMs(value)
   return value.toLocaleString()
 }
 
-function formatAxisValue(metric: ChartTrafficMetric, value: number) {
+function formatAxisValue(metric: TrafficMetric, value: number) {
+  if (metric === "views_per_visit") return formatViewsPerVisit(value)
   if (metric === "bounce") return `${Math.round(value)}%`
   if (metric === "duration") return formatDurationMs(value)
   return formatCount(value)
@@ -134,7 +138,7 @@ export function DashboardChart({
   previousPoints: StatsPoint[]
   range: StatsRange
   previousRange?: StatsRange
-  metric: ChartTrafficMetric
+  metric: TrafficMetric
   compare: boolean
   compareLabel?: string
   timeZone: string
@@ -167,7 +171,12 @@ export function DashboardChart({
           timeZone
         )
       : []
-    const empty = metric === "bounce" || metric === "duration" ? null : 0
+    const empty =
+      metric === "bounce" ||
+      metric === "duration" ||
+      metric === "views_per_visit"
+        ? null
+        : 0
     const result: ChartRow[] = []
     for (const [index, bucket] of starts.entries()) {
       const prevBucket = previousStarts[index]
@@ -315,8 +324,8 @@ export function DashboardChart({
       ) : null}
       <ChartContainer
         config={chartConfig}
-        className="aspect-auto h-72 w-full [&_.recharts-yAxis_.recharts-cartesian-axis-tick_text]:font-mono"
-        initialDimension={{ width: 960, height: 288 }}
+        className="aspect-auto h-60 w-full [&_.recharts-yAxis_.recharts-cartesian-axis-tick_text]:font-mono"
+        initialDimension={{ width: 960, height: 240 }}
       >
         <ComposedChart
           data={rows}
@@ -363,7 +372,7 @@ export function DashboardChart({
             axisLine={false}
             tickMargin={6}
             width="auto"
-            allowDecimals={metric === "bounce"}
+            allowDecimals={metric === "bounce" || metric === "views_per_visit"}
             tickFormatter={(value) => formatAxisValue(metric, Number(value))}
           />
           <ChartTooltip
@@ -518,7 +527,7 @@ export function DashboardChart({
 
   if (!framed) return chart
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       {chart}
     </section>
   )

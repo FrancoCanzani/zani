@@ -1,4 +1,11 @@
-import { changePercent, formatRate } from "../lib/metrics"
+import { Tooltip, TooltipTrigger, TooltipContent } from "@components/ui/tooltip"
+import { formatCount } from "@lib/utils"
+import {
+  changePercent,
+  formatRate,
+  viewsPerVisit,
+  formatViewsPerVisit,
+} from "../lib/metrics"
 import type { SiteStats, TrafficGoalRow } from "../api"
 import {
   formatDurationMs,
@@ -11,7 +18,7 @@ type KpiMetric = TrafficMetric | "conversion_rate"
 type Kpi = {
   metric: KpiMetric
   label: string
-  value: string
+  value: string | number
   delta: number | null
   invert?: boolean
   graphable: boolean
@@ -22,11 +29,11 @@ function DeltaBadge({ value, invert }: { value: number; invert?: boolean }) {
   const bad = invert ? value > 0 : value < 0
   return (
     <span
-      className={`font-mono text-[12px] tabular-nums ${
+      className={`shrink-0 font-mono text-xs tabular-nums ${
         good
-          ? "text-[#4f8b70] dark:text-[#7ec2a5]"
+          ? "text-[#317254] dark:text-[#7ec2a5]"
           : bad
-            ? "text-[#b86262] dark:text-[#d47a7a]"
+            ? "text-[#ab4646] dark:text-[#d47a7a]"
             : "text-muted-foreground"
       }`}
     >
@@ -55,12 +62,14 @@ export function KpiCards({
   showDeltas?: boolean
   events?: boolean
 }) {
+  const average = viewsPerVisit(totals)
+  const previousAverage = viewsPerVisit(previousTotals)
   const kpis: Kpi[] = goal
     ? [
         {
           metric: "visitors",
           label: "Unique conversions",
-          value: goal.uniques.toLocaleString(),
+          value: goal.uniques,
           delta: previousGoal
             ? changePercent(goal.uniques, previousGoal.uniques)
             : null,
@@ -69,7 +78,7 @@ export function KpiCards({
         {
           metric: "views",
           label: "Total conversions",
-          value: goal.total.toLocaleString(),
+          value: goal.total,
           delta: previousGoal
             ? changePercent(goal.total, previousGoal.total)
             : null,
@@ -90,22 +99,32 @@ export function KpiCards({
         {
           metric: "visitors",
           label: metricLabels.visitors,
-          value: totals.visitors.toLocaleString(),
+          value: totals.visitors,
           delta: changePercent(totals.visitors, previousTotals.visitors),
           graphable: true,
         },
         {
           metric: "sessions",
           label: metricLabels.sessions,
-          value: totals.sessions.toLocaleString(),
+          value: totals.sessions,
           delta: changePercent(totals.sessions, previousTotals.sessions),
           graphable: true,
         },
         {
           metric: "views",
           label: events ? "Events" : metricLabels.views,
-          value: totals.views.toLocaleString(),
+          value: totals.views,
           delta: changePercent(totals.views, previousTotals.views),
+          graphable: true,
+        },
+        {
+          metric: "views_per_visit",
+          label: events ? "Events per visit" : metricLabels.views_per_visit,
+          value: formatViewsPerVisit(average),
+          delta:
+            average == null || previousAverage == null
+              ? null
+              : changePercent(average, previousAverage),
           graphable: true,
         },
         {
@@ -136,18 +155,27 @@ export function KpiCards({
       ]
 
   return (
-    <div className="flex flex-wrap gap-1 p-1.5">
+    <div
+      className={`grid grid-cols-2 gap-1 p-1.5 ${goal ? "sm:grid-cols-3" : "md:grid-cols-3 min-[54rem]:grid-cols-6"}`}
+    >
       {kpis.map((kpi) => {
         const active = kpi.graphable && selected === kpi.metric
-        const className = `min-w-[6.5rem] flex-1 rounded-lg px-2.5 py-1.5 text-left ${
-          active ? "bg-muted" : kpi.graphable ? "hover:bg-secondary" : ""
+        const className = `flex min-w-0 flex-col rounded-lg px-2 py-1.5 text-left ${goal ? "last:col-span-full sm:last:col-auto" : ""} ${
+          active
+            ? "bg-card shadow-card dark:bg-accent"
+            : kpi.graphable
+              ? "hover:bg-secondary"
+              : ""
         }`
+        const display =
+          typeof kpi.value === "number" ? formatCount(kpi.value) : kpi.value
+        const exact = kpi.value.toLocaleString()
         const body = (
           <>
-            <div className="text-[11px] text-muted-foreground">{kpi.label}</div>
-            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-mono text-xl font-medium tracking-tight tabular-nums">
-                {kpi.value}
+            <div className="text-sm text-muted-foreground">{kpi.label}</div>
+            <div className="mt-0.5 flex w-full items-baseline gap-1.5 whitespace-nowrap">
+              <span className="min-w-0 overflow-x-auto no-scrollbar font-mono text-[16px] leading-6 font-medium tracking-tight tabular-nums min-[360px]:max-md:text-[18px] min-[840px]:text-[18px]">
+                {display}
               </span>
               {showDeltas && kpi.delta !== null ? (
                 <DeltaBadge value={kpi.delta} invert={kpi.invert} />
@@ -163,7 +191,7 @@ export function KpiCards({
             </div>
           )
         }
-        return (
+        const button = (
           <button
             key={metric}
             type="button"
@@ -173,6 +201,16 @@ export function KpiCards({
           >
             {body}
           </button>
+        )
+        return display === exact ? (
+          button
+        ) : (
+          <Tooltip key={metric} delayDuration={250}>
+            <TooltipTrigger asChild>{button}</TooltipTrigger>
+            <TooltipContent sideOffset={5}>
+              {exact} {kpi.label.toLowerCase()}
+            </TooltipContent>
+          </Tooltip>
         )
       })}
     </div>

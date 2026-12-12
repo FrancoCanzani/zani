@@ -1,12 +1,14 @@
 import { useForm } from "@tanstack/react-form"
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { Link, useRouter } from "@tanstack/react-router"
+import { useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import { Button } from "@components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field"
 import { Input } from "@components/ui/input"
+import { Switch } from "@components/ui/switch"
 
 import { OnboardingFrame } from "@features/auth/components/onboarding-frame"
 import { authClient } from "@lib/auth/client"
@@ -19,7 +21,10 @@ import {
   workspacesQueryOptions,
   type Workspace,
 } from "../api"
-import { readLastWorkspaceSlug, writeLastWorkspaceSlug } from "../lib/last-workspace"
+import {
+  readLastWorkspaceSlug,
+  writeLastWorkspaceSlug,
+} from "../lib/last-workspace"
 
 const nameSchema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(80),
@@ -54,6 +59,7 @@ export function NewWorkspacePage({
   onboarding?: boolean
   onCreated?: (workspace: Workspace) => void
 }) {
+  const [inviteNext, setInviteNext] = useState(false)
   const router = useRouter()
   const queryClient = useQueryClient()
 
@@ -78,7 +84,7 @@ export function NewWorkspacePage({
           workspaceQueryOptions(workspace.slug).queryKey,
           { workspace }
         )
-        if (onCreated) {
+        if (inviteNext && onCreated) {
           onCreated(workspace)
           return
         }
@@ -101,10 +107,10 @@ export function NewWorkspacePage({
     <>
       {onboarding ? (
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-muted-foreground">Almost there</p>
+          <p className="text-sm text-muted-foreground">Your workspace</p>
           <Button
             type="button"
-            variant="destructive"
+            variant="ghost"
             onClick={() => {
               void authClient.signOut({
                 fetchOptions: {
@@ -127,13 +133,13 @@ export function NewWorkspacePage({
       <h1
         className={
           onboarding
-            ? "mt-4 text-2xl font-light tracking-tight sm:text-4xl"
-            : "text-2xl font-light tracking-tight sm:text-4xl"
+            ? "mt-4 text-4xl font-medium tracking-tight"
+            : "text-4xl font-medium tracking-tight"
         }
       >
         {title}
       </h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-base leading-relaxed text-muted-foreground">
         {description}
       </p>
       <form
@@ -150,6 +156,7 @@ export function NewWorkspacePage({
               <Field data-invalid={field.state.meta.errors.length > 0}>
                 <FieldLabel htmlFor={field.name}>Name</FieldLabel>
                 <Input
+                  className="h-10 text-[16px] sm:text-base"
                   id={field.name}
                   name={field.name}
                   autoComplete="organization"
@@ -164,11 +171,18 @@ export function NewWorkspacePage({
               </Field>
             )}
           </form.Field>
+          {onboarding && onCreated ? (
+            <label className="flex items-center justify-between gap-3 text-base">
+              Invite teammates next
+              <Switch checked={inviteNext} onCheckedChange={setInviteNext} />
+            </label>
+          ) : null}
           <div className={cancelSlug ? "flex w-full gap-2" : undefined}>
             {cancelSlug ? (
               <Button
                 asChild
-                variant="destructive"
+                variant="outline"
+                size="lg"
                 className="min-w-0 flex-1 shrink"
               >
                 <Link to="/$slug" params={{ slug: cancelSlug }}>
@@ -180,10 +194,11 @@ export function NewWorkspacePage({
               {(isSubmitting) => (
                 <Button
                   type="submit"
+                  size="lg"
                   disabled={isSubmitting}
-                  className={cancelSlug ? "min-w-0 flex-1 shrink" : undefined}
+                  className={cancelSlug ? "min-w-0 flex-1 shrink" : "w-full"}
                 >
-                  {isSubmitting ? "Saving…" : "Continue"}
+                  {isSubmitting ? "Creating…" : "Create workspace"}
                 </Button>
               )}
             </form.Subscribe>
@@ -194,7 +209,11 @@ export function NewWorkspacePage({
   )
 
   if (onboarding) {
-    return <OnboardingFrame step={1}>{body}</OnboardingFrame>
+    return (
+      <OnboardingFrame step={inviteNext ? 1 : undefined}>
+        {body}
+      </OnboardingFrame>
+    )
   }
 
   return <main className="mx-auto my-auto w-full min-w-0 max-w-sm">{body}</main>

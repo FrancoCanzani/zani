@@ -73,11 +73,7 @@ function rangeTriggerLabel(search: SiteSearch) {
   return rangeLabels[search.range]
 }
 
-type ToolbarSurface =
-  | "traffic"
-  | "ai"
-  | "activity"
-  | "other"
+type ToolbarSurface = "traffic" | "ai" | "activity" | "other"
 
 function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
   const matchRoute = useMatchRoute()
@@ -133,12 +129,10 @@ export function Toolbar({
   const surface = useToolbarSurface(slug, siteId)
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
   const showFilter = surface === "traffic" || surface === "activity"
-  const showActor =
-    surface === "traffic" || surface === "activity"
   const showRange =
     surface === "traffic" || surface === "ai" || surface === "activity"
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
+    <div className="-mx-2 flex flex-wrap items-center gap-x-1 gap-y-1 sm:ml-auto sm:justify-end">
       {search.live && surface === "traffic" ? (
         <span className="flex h-[26px] items-center gap-2 rounded-[7px] bg-muted pr-1 pl-2.5 text-[12px] text-foreground">
           <span aria-hidden className="relative flex size-2">
@@ -158,26 +152,29 @@ export function Toolbar({
       ) : null}
 
       {!search.live && showFilter ? (
-        <FilterMenu search={search} range={range} patchSearch={patchSearch} />
-      ) : null}
-
-      {showActor && !search.live ? (
-        <ActorPicker
-          value={search.actor ?? defaultActor(search)}
-          onChange={(next) =>
-            patchSearch({
-              actor: next === defaultActor(search) ? undefined : next,
-            })
-          }
-        />
+        <div className="flex flex-wrap items-center gap-1">
+          <FilterMenu search={search} range={range} patchSearch={patchSearch} />
+          <ActorPicker
+            value={search.actor ?? defaultActor}
+            onChange={(next) =>
+              patchSearch({
+                actor: next === defaultActor ? undefined : next,
+              })
+            }
+          />
+        </div>
       ) : null}
 
       {!search.live && showRange ? (
-        <>
+        <div className="flex flex-wrap items-center gap-1">
           <RangePicker
             range={search.range}
-            from={search.from ?? dateInputValue(Date.parse(range.start), timeZone)}
-            to={search.to ?? dateInputValue(Date.parse(range.end) - 1, timeZone)}
+            from={
+              search.from ?? dateInputValue(Date.parse(range.start), timeZone)
+            }
+            to={
+              search.to ?? dateInputValue(Date.parse(range.end) - 1, timeZone)
+            }
             timeZone={timeZone}
             localTz={localTz}
             label={rangeTriggerLabel(search)}
@@ -229,7 +226,7 @@ export function Toolbar({
               compareTo={search.compareTo}
               onMode={(mode) =>
                 patchSearch({
-                  compare: mode === "off" ? undefined : mode,
+                  compare: mode,
                   compareFrom: undefined,
                   compareTo: undefined,
                 })
@@ -243,7 +240,7 @@ export function Toolbar({
               }
             />
           ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   )

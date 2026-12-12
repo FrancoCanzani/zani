@@ -2,10 +2,10 @@ import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useRouter, useRouterState } from "@tanstack/react-router"
 import { CheckIcon } from "lucide-react"
 
+import { Button } from "@components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -30,8 +30,15 @@ export function UserMenu({ name, email }: UserMenuProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="max-w-48 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-foreground">
-        <span className="truncate">{name || email}</span>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="toolbar"
+          className="min-w-0 shrink text-muted-foreground"
+        >
+          <span className="truncate">{name || email}</span>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="bottom" align="end" className="min-w-44">
         {data.workspaces.map((workspace) => (
@@ -54,11 +61,6 @@ export function UserMenu({ name, email }: UserMenuProps) {
         <DropdownMenuItem asChild>
           <Link to="/new-workspace">New workspace</Link>
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem>Feedback</DropdownMenuItem>
-          <DropdownMenuItem>Docs</DropdownMenuItem>
-        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/account">Account</Link>

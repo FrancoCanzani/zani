@@ -22,3 +22,19 @@ export function formatShare(count: number, total: number) {
   if (total <= 0 || count <= 0) return "0%"
   return formatRate(Math.min(1, count / total))
 }
+
+export function viewsPerVisit({
+  views,
+  sessions,
+}: {
+  views: number
+  sessions: number
+}) {
+  return sessions > 0 ? views / sessions : null
+}
+
+export function formatViewsPerVisit(value: number | null) {
+  return value == null
+    ? "—"
+    : value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+}

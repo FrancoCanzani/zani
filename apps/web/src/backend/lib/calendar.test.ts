@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm"
 import { bucketStarts, hourMs, zonedDateUtcMs } from "./calendar"
 import {
   comparisonRangeFromSearch,
+  filtersFromSearch,
   previousPeriod,
   rangeFromSearch,
   siteSearchSchema,
@@ -13,6 +14,8 @@ import {
   changePercent,
   formatRate,
   formatShare,
+  viewsPerVisit,
+  formatViewsPerVisit,
 } from "../../frontend/features/sites/lib/metrics"
 import { bucketSql } from "../routes/v1/sites/lib/stats"
 
@@ -100,4 +103,25 @@ test("dashboard shares use the same precision as rates", () => {
   expect(formatShare(1, 3)).toBe("33.3%")
   expect(formatShare(1, 20000)).toBe("<0.01%")
   expect(formatShare(11, 10)).toBe("100%")
+})
+
+test("dashboard starts with all actors and previous-period comparisons", () => {
+  const search = siteSearchSchema.parse({})
+  expect(filtersFromSearch(search).actor).toBe("all")
+  expect(search.compare).toBe("previous")
+  const range = rangeFromSearch(search)
+  expect(comparisonRangeFromSearch(search, range)?.end).toBe(range.start)
+  for (const compare of ["off", false, "false"]) {
+    const filtered = siteSearchSchema.parse({ actor: "human", compare })
+    expect(filtersFromSearch(filtered).actor).toBe("human")
+    expect(comparisonRangeFromSearch(filtered, range)).toBeNull()
+  }
+})
+
+test("views per visit uses totals and leaves empty visit buckets blank", () => {
+  expect(viewsPerVisit({ views: 7, sessions: 3 })).toBe(7 / 3)
+  expect(formatViewsPerVisit(7 / 3)).toBe((2.33).toLocaleString())
+  expect(viewsPerVisit({ views: 0, sessions: 0 })).toBeNull()
+  expect(formatViewsPerVisit(null)).toBe("—")
+  expect(viewsPerVisit({ views: 0, sessions: 2 })).toBe(0)
 })

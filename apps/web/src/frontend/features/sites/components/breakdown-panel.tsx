@@ -1,20 +1,15 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { cn } from "cn"
-import { BadgeCheckIcon, DownloadIcon, InfoIcon } from "lucide-react"
+import { BadgeCheckIcon, InfoIcon } from "lucide-react"
 import { Suspense, lazy, useMemo, useState } from "react"
 
 import { Tooltip, TooltipTrigger, TooltipContent } from "@components/ui/tooltip"
 import { Segmented } from "@components/segmented"
 import { Button } from "@components/ui/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@components/ui/sheet"
+import { Sheet, SheetContent, SheetTrigger } from "@components/ui/sheet"
 
+import { ShareColumn } from "./share-column"
+import { ExportSheetHeader } from "./export-sheet-header"
 import { formatShare } from "../lib/metrics"
 import {
   siteStatsQueryOptions,
@@ -240,11 +235,9 @@ function ActorDonut({
                     />
                   ) : null}
                 </span>
-                <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
+                <span className="flex shrink-0 items-center font-mono text-muted-foreground tabular-nums">
                   {row.count.toLocaleString()}
-                </span>
-                <span className="w-11 shrink-0 text-right font-mono text-xs text-tertiary-foreground tabular-nums">
-                  {formatShare(row.count, total)}
+                  <ShareColumn>{formatShare(row.count, total)}</ShareColumn>
                 </span>
               </button>
             </li>
@@ -279,8 +272,10 @@ function RowList({
     <div>
       <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
-        <span className="text-right">{valueLabel}</span>
-        <span className="w-16 text-right">Share</span>
+        <span className="flex items-center justify-end">
+          {valueLabel}
+          <ShareColumn>Share</ShareColumn>
+        </span>
       </div>
       <ul className="space-y-0.5">
         {rows.map((row) => {
@@ -315,9 +310,7 @@ function RowList({
                   <span className="text-right text-muted-foreground">
                     {row.count.toLocaleString()}
                   </span>
-                  <span className="ml-3 w-16 text-right text-xs text-tertiary-foreground">
-                    {formatShare(row.count, total)}
-                  </span>
+                  <ShareColumn>{formatShare(row.count, total)}</ShareColumn>
                 </span>
               </button>
             </li>
@@ -532,28 +525,19 @@ function BreakdownBody({
               {rows.length.toLocaleString()}
             </Button>
           </SheetTrigger>
-          <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
-            <SheetHeader className="flex-row items-start justify-between gap-2 pr-10">
-              <div>
-                <SheetTitle>
-                  {title} · {tab.label}
-                </SheetTitle>
-                <SheetDescription>
-                  {tab.view === "ai_funnel"
-                    ? "Pages fetched by AI crawlers/agents alongside human AI referrals."
-                    : `${resolvedLabel} in the selected range.`}
-                </SheetDescription>
-              </div>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                onClick={exportRows}
-              >
-                <DownloadIcon data-icon="inline-start" />
-                CSV
-              </Button>
-            </SheetHeader>
+          <SheetContent
+            showCloseButton={false}
+            className="data-[side=right]:w-full overflow-y-auto data-[side=right]:sm:max-w-lg"
+          >
+            <ExportSheetHeader
+              title={`${title} · ${tab.label}`}
+              description={
+                tab.view === "ai_funnel"
+                  ? "Pages fetched by AI crawlers/agents alongside human AI referrals."
+                  : `${resolvedLabel} in the selected range.`
+              }
+              onExport={exportRows}
+            />
             <div className="px-4 pb-6">
               {tab.view === "ai_funnel" ? (
                 <AiFunnelList
@@ -632,9 +616,9 @@ export function BreakdownPanel({
   }
 
   return (
-    <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-normal tracking-tight">
+    <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="min-w-0 text-[15px] font-normal tracking-tight [overflow-wrap:anywhere]">
           {title}
           {explanation && (
             <Tooltip>

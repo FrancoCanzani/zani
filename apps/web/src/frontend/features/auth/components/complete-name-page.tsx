@@ -43,10 +43,10 @@ export function CompleteNamePage() {
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center px-6 py-16">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">Almost there</p>
+        <p className="text-sm text-muted-foreground">Your profile</p>
         <Button
           type="button"
-          variant="destructive"
+          variant="ghost"
           onClick={() => {
             void authClient.signOut({
               fetchOptions: {
@@ -62,10 +62,10 @@ export function CompleteNamePage() {
           Sign out
         </Button>
       </div>
-      <h1 className="mt-4 text-2xl font-light tracking-tight sm:text-4xl">
+      <h1 className="mt-4 text-4xl font-medium tracking-tight">
         What’s your name?
       </h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-base leading-relaxed text-muted-foreground">
         This is the name on your account.
       </p>
 
@@ -83,6 +83,7 @@ export function CompleteNamePage() {
               <Field data-invalid={field.state.meta.errors.length > 0}>
                 <FieldLabel htmlFor={field.name}>Your name</FieldLabel>
                 <Input
+                  className="h-10 text-[16px] sm:text-base"
                   id={field.name}
                   name={field.name}
                   autoComplete="name"
@@ -98,7 +99,12 @@ export function CompleteNamePage() {
           </form.Field>
           <form.Subscribe selector={(state) => state.isSubmitting}>
             {(isSubmitting) => (
-              <Button type="submit" disabled={isSubmitting}>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={isSubmitting}
+              >
                 {isSubmitting ? "Saving…" : "Continue"}
               </Button>
             )}

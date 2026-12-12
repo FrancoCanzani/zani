@@ -46,7 +46,7 @@ export function LivePill({
       type="button"
       aria-pressed={active}
       onClick={onToggle}
-      className={`inline-flex items-center gap-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
         active
           ? "text-[#4f8b70]"
           : "text-muted-foreground hover:text-foreground"
@@ -56,14 +56,14 @@ export function LivePill({
       <span className="font-mono tabular-nums">
         {data ? online.toLocaleString() : "–"}
       </span>
-      current visitors
+      {online === 1 ? "current visitor" : "current visitors"}
     </button>
   )
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-card px-3 py-3 shadow-card">
+    <div className="min-w-0 rounded-xl bg-panel dark:border dark:border-border px-3 py-3 dark:shadow-card">
       <div className="text-[13px] text-muted-foreground">{label}</div>
       <div className="mt-1 font-mono text-2xl font-medium tracking-tight tabular-nums">
         {value.toLocaleString()}
@@ -73,15 +73,8 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 export function LiveDashboard() {
-  const {
-    slug,
-    siteId,
-    search,
-    filters,
-    timeZone,
-    patchSearch,
-    toggleFilter,
-  } = useSiteSearch()
+  const { slug, siteId, search, filters, timeZone, patchSearch, toggleFilter } =
+    useSiteSearch()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const handle = window.setInterval(() => {
@@ -101,7 +94,10 @@ export function LiveDashboard() {
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Humans online" value={online.data?.online ?? 0} />
         <Stat label="Visitors · 30 min" value={totals.data.visitors} />
-        <Stat label={search.event ? "Events · 30 min" : "Pageviews · 30 min"} value={totals.data.views} />
+        <Stat
+          label={search.event ? "Events · 30 min" : "Pageviews · 30 min"}
+          value={totals.data.views}
+        />
       </div>
 
       <DashboardChart

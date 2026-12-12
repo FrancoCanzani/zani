@@ -57,7 +57,11 @@ import {
 
 const routeApi = getRouteApi("/_authed/$slug/")
 
-const summaryRanges = ["24h", "7d", "30d"] as const satisfies readonly SummaryRange[]
+const summaryRanges = [
+  "24h",
+  "7d",
+  "30d",
+] as const satisfies readonly SummaryRange[]
 const rangeLabels: Record<SummaryRange, string> = {
   "24h": "24h",
   "7d": "7d",
@@ -135,7 +139,7 @@ function buildSparklinePaths(points: number[], width: number, height: number) {
 function Sparkline({ points }: { points: number[] }) {
   const gradientId = useId()
   const width = 240
-  const height = 48
+  const height = 40
   const paths = useMemo(
     () => buildSparklinePaths(points, width, height),
     [points]
@@ -146,13 +150,17 @@ function Sparkline({ points }: { points: number[] }) {
       aria-hidden
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
-      className="block h-12 w-full"
+      className="block h-10 w-full"
     >
       {paths ? (
         <>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={sparklineAccent} stopOpacity={0.16} />
+              <stop
+                offset="0%"
+                stopColor={sparklineAccent}
+                stopOpacity={0.16}
+              />
               <stop offset="100%" stopColor={sparklineAccent} stopOpacity={0} />
             </linearGradient>
           </defs>
@@ -247,8 +255,8 @@ function SiteCard({
     : null
 
   return (
-    <article className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-colors hover:border-ring has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
-      <div className="flex items-start justify-between gap-3 p-4 pb-0">
+    <article className="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-panel dark:border dark:border-border dark:shadow-card transition-colors hover:bg-muted has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+      <div className="flex items-start justify-between gap-3 p-3 pb-0">
         <div className="min-w-0">
           <h2 className="truncate text-lg font-normal tracking-tight">
             <Link
@@ -289,14 +297,14 @@ function SiteCard({
 
       {loading ? (
         <div className="flex flex-1 flex-col justify-end">
-          <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pt-3 pb-1">
             <Skeleton className="h-5 w-20" />
             <Skeleton className="h-3.5 w-16" />
           </div>
-          <div className="h-12 w-full" />
+          <div className="h-10 w-full" />
         </div>
       ) : summary && !summary.hasEvents ? (
-        <div className="flex min-h-24 flex-1 items-end px-4 pb-4">
+        <div className="flex min-h-20 flex-1 items-end px-3 pb-3">
           <p className="text-xs text-muted-foreground">
             Waiting for first pageview
           </p>
@@ -308,7 +316,7 @@ function SiteCard({
             dimmed && "opacity-60"
           )}
         >
-          <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pt-3 pb-1">
             <div className="flex items-baseline gap-1.5">
               <span className="font-mono text-xl font-normal tracking-tight tabular-nums">
                 {(summary?.visitors ?? 0).toLocaleString()}
@@ -414,18 +422,24 @@ function SitesContent() {
       {activeSites.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>
-            <EmptyTitle>No sites yet</EmptyTitle>
+            <EmptyTitle>
+              {data.sites.length ? "No active sites" : "No sites yet"}
+            </EmptyTitle>
             <EmptyDescription>
-              Add a domain to record its pageviews.
+              {canManage
+                ? "Add a site and install the tracking script to see your traffic here."
+                : "Ask a workspace owner or admin to add a site."}
             </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <Button asChild>
-              <Link to="/$slug/new" params={{ slug }}>
-                Add a site
-              </Link>
-            </Button>
-          </EmptyContent>
+          {canManage && (
+            <EmptyContent>
+              <Button asChild size="lg">
+                <Link to="/$slug/new" params={{ slug }}>
+                  Add a site
+                </Link>
+              </Button>
+            </EmptyContent>
+          )}
         </Empty>
       ) : (
         <div className="flex flex-1 flex-col gap-6">
@@ -444,15 +458,21 @@ function SitesContent() {
                     .catch(() => undefined)
                 }}
               />
-              <Button asChild className="shrink-0">
-                <Link to="/$slug/new" params={{ slug }}>
-                  Add site
-                </Link>
-              </Button>
+              {canManage && (
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-[26px] shrink-0 rounded-[7px] px-2.5 text-sm"
+                >
+                  <Link to="/$slug/new" params={{ slug }}>
+                    Add site
+                  </Link>
+                </Button>
+              )}
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {activeSites.map((site) => (
               <SiteCard
                 key={site.id}

@@ -31,17 +31,17 @@ export function AppShell() {
         )}
       >
         {padForSiteNav ? null : <HeaderBlurMask />}
-        <div className="mx-auto flex h-full w-full max-w-5xl items-center gap-6 px-4 sm:px-6">
-          <BrandMark to="/" className="text-3xl" />
-          <div className="ml-auto">
+        <div className="mx-auto flex h-full w-full max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
+          <BrandMark to="/" className="shrink-0 text-3xl" />
+          <div className="-mr-2 flex max-w-[50%] sm:max-w-48">
             <UserMenu name={session.user.name} email={session.user.email} />
           </div>
         </div>
       </header>
       <main
         className={cn(
-          "mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pt-8 sm:px-6",
-          padForSiteNav ? "pb-24" : "pb-8"
+          "mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 sm:px-6",
+          padForSiteNav ? "pb-24" : "py-6"
         )}
       >
         <Outlet />

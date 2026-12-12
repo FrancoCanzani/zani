@@ -7,7 +7,7 @@ export function OnboardingFrame({
   width = "max-w-sm",
   children,
 }: {
-  step: number
+  step?: number
   width?: "max-w-sm" | "max-w-lg"
   children: ReactNode
 }) {
@@ -21,8 +21,8 @@ export function OnboardingFrame({
       >
         {children}
       </main>
-      <div className="flex justify-center pb-8">
-        <OnboardingSteps step={step} total={2} />
+      <div className="flex h-10 items-start justify-center">
+        {step && <OnboardingSteps step={step} total={2} />}
       </div>
     </div>
   )

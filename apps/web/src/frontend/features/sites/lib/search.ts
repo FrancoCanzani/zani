@@ -112,7 +112,12 @@ const filterOperatorFields = {
 } as const
 
 function parseCompareMode(value: unknown): CompareMode {
-  if (value === true || value === "true" || value === "previous") {
+  if (
+    value === undefined ||
+    value === true ||
+    value === "true" ||
+    value === "previous"
+  ) {
     return "previous"
   }
   if (value === "yoy" || value === "custom") return value
@@ -178,7 +183,7 @@ export const siteSearchDefaults = {
   by: "source",
   touch: "first",
   tz: "UTC",
-  compare: "off",
+  compare: "previous",
   live: false,
 } satisfies Partial<SiteSearch>
 
@@ -339,15 +344,11 @@ export function operatorFromSearch(
   return search[operatorKey(key)] ?? "is"
 }
 
-export function defaultActor(search: StatsSearch): ActorFilterValue {
-  return search.actor_provider || search.actor_purpose || search.http_status
-    ? "all"
-    : "human"
-}
+export const defaultActor = "all"
 
 export function filtersFromSearch(search: StatsSearch): StatsFilters {
   const filters: StatsFilters = {}
-  filters.actor = search.actor ?? defaultActor(search)
+  filters.actor = search.actor ?? defaultActor
   if (search.goal !== undefined) {
     filters.goal = search.goal
     if (search.goal_op === "is_not") filters.goal_op = "is_not"
@@ -519,9 +520,6 @@ export const rangeLabels: Record<RangePreset, string> = {
 
 export type TrafficMetric =
   "visitors" | "sessions" | "views" | "bounce" | "views_per_visit" | "duration"
-export type ChartTrafficMetric =
-  "visitors" | "sessions" | "views" | "bounce" | "duration"
-
 export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
   switch (metric) {
     case "visitors":
@@ -532,25 +530,6 @@ export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
     case "duration":
       return metric
     case "signups":
-      return "visitors"
-    default: {
-      const exhaustive: never = metric
-      return exhaustive
-    }
-  }
-}
-
-export function chartMetricFromTraffic(
-  metric: TrafficMetric
-): ChartTrafficMetric {
-  switch (metric) {
-    case "visitors":
-    case "sessions":
-    case "views":
-    case "bounce":
-    case "duration":
-      return metric
-    case "views_per_visit":
       return "visitors"
     default: {
       const exhaustive: never = metric
@@ -618,7 +597,7 @@ export function comparisonRangeFromSearch(
   primary: { start: string; end: string; grain: Grain }
 ): { start: string; end: string; grain: Grain } | null {
   const timeZone = search.tz || "UTC"
-  const mode = search.compare ?? "off"
+  const mode = search.compare ?? siteSearchDefaults.compare
   switch (mode) {
     case "off":
       return null

@@ -339,7 +339,7 @@ function FeedList({
       <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
         {live
           ? "Nothing in the last 30 minutes. Pageviews and signups show up here as they happen."
-          : "Nothing in this range."}
+          : "No matching activity. Try a longer date range or fewer filters."}
       </p>
     )
   }
@@ -437,7 +437,7 @@ export function ActivityFeed(props: {
     <section
       className={cn(
         "flex min-w-0 flex-col gap-3",
-        props.framed && "rounded-2xl border border-border bg-card p-4 shadow-card"
+        props.framed && "rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card"
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

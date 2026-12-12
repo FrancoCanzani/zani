@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Command as CommandPrimitive } from "cmdk"
-import { ChevronDownIcon, ChevronLeftIcon } from "lucide-react"
+import { ChevronLeftIcon } from "lucide-react"
 import { useState } from "react"
 import { cn } from "cn"
 
@@ -112,9 +112,7 @@ const filterCategories: FilterCategory[] = [
   {
     id: "browser",
     label: "Browser",
-    options: [
-      { filterKey: "browser", breakdown: "browser", label: "Browser" },
-    ],
+    options: [{ filterKey: "browser", breakdown: "browser", label: "Browser" }],
   },
   {
     id: "os",
@@ -143,9 +141,7 @@ const filterCategories: FilterCategory[] = [
   {
     id: "event",
     label: "Event",
-    options: [
-      { filterKey: "event", breakdown: "event", label: "Event name" },
-    ],
+    options: [{ filterKey: "event", breakdown: "event", label: "Event name" }],
   },
   {
     id: "property",
@@ -167,7 +163,10 @@ type FilterPanel =
   | { view: "values"; category: FilterCategory; option: FilterOption }
   | { view: "goal" }
 
-const goalOperators = ["is", "is_not"] as const satisfies ReadonlyArray<FilterOperator>
+const goalOperators = [
+  "is",
+  "is_not",
+] as const satisfies ReadonlyArray<FilterOperator>
 
 export function FilterMenu({
   search,
@@ -210,29 +209,18 @@ export function FilterMenu({
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant={activeCount > 0 ? "secondary" : "outline"}
-          size="xs"
-          className="gap-1.5"
+          variant={activeCount > 0 ? "secondary" : "ghost"}
+          size="toolbar"
         >
           Filter
           {activeCount > 0 ? (
             <span className="font-mono tabular-nums">{activeCount}</span>
           ) : null}
-          <ChevronDownIcon
-            data-icon="inline-end"
-            className={cn(
-              "text-muted-foreground transition-transform",
-              open && "rotate-180"
-            )}
-          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
-        className={cn(
-          wide ? "w-60" : "w-auto min-w-36",
-          flush && "p-0"
-        )}
+        align="start"
+        className={cn(wide ? "w-60" : "w-auto min-w-36", flush && "p-0")}
       >
         {panel.view === "groups" ? (
           <>
@@ -300,7 +288,11 @@ export function FilterMenu({
               slug={slug}
               siteId={siteId}
               range={range}
-              filters={panel.category.id === "actor" && !search.actor ? { ...filters, actor: "all" } : filters}
+              filters={
+                panel.category.id === "actor" && !search.actor
+                  ? { ...filters, actor: "all" }
+                  : filters
+              }
               option={panel.option}
               selected={parseFilterValues(search[panel.option.filterKey])}
               operator={operatorFromSearch(search, panel.option.filterKey)}
@@ -380,13 +372,7 @@ function FilterValueCommand({
   const [draftOperator, setDraftOperator] = useState<FilterOperator>(operator)
   const [draftSelected, setDraftSelected] = useState(selected)
   const { data, isPending } = useQuery(
-    siteStatsQueryOptions(
-      slug,
-      siteId,
-      option.breakdown,
-      range,
-      filters
-    )
+    siteStatsQueryOptions(slug, siteId, option.breakdown, range, filters)
   )
   const rows = (data?.points ?? []).map((point) => ({
     value: point.series,
@@ -440,10 +426,7 @@ function FilterValueCommand({
           </button>
         ))}
       </div>
-      <Command
-        shouldFilter
-        className="rounded-none bg-transparent p-0 text-xs"
-      >
+      <Command shouldFilter className="rounded-none bg-transparent p-0 text-xs">
         <div className="p-1 pb-0">
           <CommandPrimitive.Input
             value={query}

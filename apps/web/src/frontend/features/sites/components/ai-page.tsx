@@ -5,7 +5,6 @@ import {
   AlertTriangleIcon,
   BadgeCheckIcon,
   CheckCircle2Icon,
-  DownloadIcon,
   RefreshCwIcon,
   ShieldAlertIcon,
 } from "lucide-react"
@@ -21,6 +20,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@components/ui/sheet"
+import { ShareColumn } from "./share-column"
+import { ExportSheetHeader } from "./export-sheet-header"
 import { formatRelative } from "@lib/utils"
 
 import { formatShare } from "../lib/metrics"
@@ -95,7 +96,7 @@ function SummaryStrip({ report }: { report: AiReport }) {
   ]
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-1.5 shadow-card">
+    <section className="rounded-xl bg-panel dark:border dark:border-border p-1.5 dark:shadow-card">
       <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
         {items.map((item) => (
           <div key={item.label} className="min-w-0 rounded-lg px-2.5 py-1.5">
@@ -124,7 +125,10 @@ function SummaryStrip({ report }: { report: AiReport }) {
   )
 }
 
-function platformMetric(row: AiReport["providers"][number], mode: PlatformMode) {
+function platformMetric(
+  row: AiReport["providers"][number],
+  mode: PlatformMode
+) {
   switch (mode) {
     case "clicks":
       return row.referrals
@@ -159,7 +163,7 @@ function PlatformsCard({
   const total = rows.reduce((sum, item) => sum + item.count, 0)
 
   return (
-    <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">Platforms</h2>
         <Segmented
@@ -191,7 +195,8 @@ function PlatformsCard({
                     ...prev,
                     source: mode === "clicks" ? row.source : undefined,
                     actor: mode === "clicks" ? "human" : "all",
-                    actor_provider: mode === "clicks" ? undefined : row.provider,
+                    actor_provider:
+                      mode === "clicks" ? undefined : row.provider,
                   })}
                   className="group relative flex h-[30px] w-full items-center gap-3 overflow-hidden rounded-md px-2 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
@@ -214,9 +219,7 @@ function PlatformsCard({
                     <span className="text-right text-muted-foreground">
                       {count.toLocaleString()}
                     </span>
-                    <span className="ml-0 w-0 overflow-hidden text-right text-xs text-tertiary-foreground opacity-0 transition-all duration-150 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100">
-                      {formatShare(count, total)}
-                    </span>
+                    <ShareColumn>{formatShare(count, total)}</ShareColumn>
                   </span>
                 </Link>
               </li>
@@ -259,7 +262,6 @@ function PageRows({
   max,
   total,
   label,
-  alwaysShowShare = false,
 }: {
   slug: string
   siteId: string
@@ -267,7 +269,6 @@ function PageRows({
   max: number
   total: number
   label: string
-  alwaysShowShare?: boolean
 }) {
   return (
     <div>
@@ -300,16 +301,7 @@ function PageRows({
                 <span className="text-right text-muted-foreground">
                   {count.toLocaleString()}
                 </span>
-                <span
-                  className={cn(
-                    "overflow-hidden text-right text-xs text-tertiary-foreground transition-all duration-150",
-                    alwaysShowShare
-                      ? "ml-2 w-11 opacity-100"
-                      : "ml-0 w-0 opacity-0 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100"
-                  )}
-                >
-                  {formatShare(count, total)}
-                </span>
+                <ShareColumn>{formatShare(count, total)}</ShareColumn>
               </span>
             </Link>
           </li>
@@ -380,7 +372,7 @@ function PagesCard({
   }
 
   return (
-    <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">Pages</h2>
         <Segmented
@@ -422,26 +414,15 @@ function PagesCard({
                   View all {rows.length.toLocaleString()}
                 </Button>
               </SheetTrigger>
-              <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
-                <SheetHeader className="flex-row items-start justify-between gap-2 pr-10">
-                  <div>
-                    <SheetTitle>
-                      Pages · {pageModeLabels[mode]}
-                    </SheetTitle>
-                    <SheetDescription>
-                      {label} in the selected range.
-                    </SheetDescription>
-                  </div>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    onClick={exportCsv}
-                  >
-                    <DownloadIcon data-icon="inline-start" />
-                    CSV
-                  </Button>
-                </SheetHeader>
+              <SheetContent
+                showCloseButton={false}
+                className="data-[side=right]:w-full overflow-y-auto data-[side=right]:sm:max-w-lg"
+              >
+                <ExportSheetHeader
+                  title={`Pages · ${pageModeLabels[mode]}`}
+                  description={`${label} in the selected range.`}
+                  onExport={exportCsv}
+                />
                 <div className="px-4 pb-6">
                   <PageRows
                     slug={slug}
@@ -450,7 +431,6 @@ function PagesCard({
                     max={max}
                     total={total}
                     label={label}
-                    alwaysShowShare
                   />
                 </div>
               </SheetContent>
@@ -520,13 +500,7 @@ function ErrorRows({
   )
 }
 
-function RobotsPanel({
-  slug,
-  siteId,
-}: {
-  slug: string
-  siteId: string
-}) {
+function RobotsPanel({ slug, siteId }: { slug: string; siteId: string }) {
   const [requested, setRequested] = useState(false)
   const audit = useQuery({
     ...siteAiAuditQueryOptions(slug, siteId),
@@ -718,7 +692,7 @@ function AccessCard({
   }
 
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">Access</h2>
         <Segmented
@@ -790,7 +764,7 @@ function RecentVisitsCard({
   now: number
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">
           Recent visits
@@ -856,11 +830,7 @@ export function AiPage() {
           siteId={siteId}
           providers={report.providers}
         />
-        <PagesCard
-          slug={slug}
-          siteId={siteId}
-          pages={report.pages}
-        />
+        <PagesCard slug={slug} siteId={siteId} pages={report.pages} />
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
@@ -870,10 +840,7 @@ export function AiPage() {
           errors={report.errors}
           now={now}
         />
-        <RecentVisitsCard
-          sessions={report.recentSessions}
-          now={now}
-        />
+        <RecentVisitsCard sessions={report.recentSessions} now={now} />
         {aiPanels.map((panel) => (
           <BreakdownPanel
             key={panel.id}
