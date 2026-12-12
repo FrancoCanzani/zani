@@ -1,12 +1,12 @@
 import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm"
 
+import { analyticsSession, event, eventProp } from "../../../../db/schema"
 import {
-  analyticsSession,
-  event,
-  eventProp,
-  sessionRecording,
-} from "../../../../db/schema"
-import { liveEventCondition, liveSessionCondition } from "../../../../lib/actor"
+  humanTrafficCondition,
+  liveEventCondition,
+  liveSessionCondition,
+} from "../../../../lib/actor"
+import { aiSources } from "../../../../lib/source"
 import type { Database } from "../../../../lib/db"
 
 import {
@@ -15,17 +15,6 @@ import {
   listConversionDefinitions,
 } from "./conversions"
 import { asNumber, sourceSql, type StatsRange } from "./stats"
-
-const aiSources = [
-  "chatgpt",
-  "claude",
-  "perplexity",
-  "gemini",
-  "copilot",
-  "meta ai",
-  "mistral",
-  "grok",
-] as const
 
 const searchSources = ["google", "bing", "duckduckgo"] as const
 
@@ -104,13 +93,12 @@ export type AiReport = {
     durationMs: number
     pageviewCount: number
     converted: boolean
-    recordingId: string | null
   }>
 }
 
 function rate(conversions: number, visitors: number): number | null {
   if (visitors <= 0) return null
-  return Math.min(1, conversions / visitors)
+  return conversions / visitors
 }
 
 function isErrorStatusSql(column: ReturnType<typeof sql>) {
@@ -154,20 +142,31 @@ export async function loadAiReport(
   }
 
   const convertedVisitors = db
-    .selectDistinct({ visitorId: event.visitorId })
+    .select({
+      visitorId: event.visitorId,
+      lastAt: sql<number>`max(${event.timestamp})`.as("last_conversion"),
+    })
     .from(event)
-    .where(and(baseWhere, eq(event.actorType, "human"), conversionMatch))
+    .where(and(baseWhere, humanTrafficCondition(), conversionMatch))
+    .groupBy(event.visitorId)
     .as("ai_converted_visitors")
+
+  const reachedGoal = and(
+    eq(convertedVisitors.visitorId, event.visitorId),
+    gte(convertedVisitors.lastAt, event.timestamp)
+  )
 
   const sysProps = db
     .select({
       eventId: eventProp.eventId,
-      purpose: sql<string>`coalesce(max(case when ${eventProp.key} = '$actor_purpose' then ${eventProp.value} end), '')`.as(
-        "purpose"
-      ),
-      httpStatus: sql<string>`coalesce(max(case when ${eventProp.key} = '$http_status' then ${eventProp.value} end), '')`.as(
-        "http_status"
-      ),
+      purpose:
+        sql<string>`coalesce(max(case when ${eventProp.key} = '$actor_purpose' then ${eventProp.value} end), '')`.as(
+          "purpose"
+        ),
+      httpStatus:
+        sql<string>`coalesce(max(case when ${eventProp.key} = '$http_status' then ${eventProp.value} end), '')`.as(
+          "http_status"
+        ),
     })
     .from(eventProp)
     .where(
@@ -184,12 +183,13 @@ export async function loadAiReport(
   const source = sourceSql()
   const isError = isErrorStatusSql(sql`${sysProps.httpStatus}`)
   const isAutomated = sql`${event.actorType} in ('agent', 'crawler')`
-  const isAiReferral = sql`${event.actorType} = 'human' and ${source} in ('chatgpt', 'claude', 'perplexity', 'gemini', 'copilot', 'meta ai', 'mistral', 'grok')`
-  const isSearchReferral = sql`${event.actorType} = 'human' and ${source} in ('google', 'bing', 'duckduckgo')`
+  const isAiReferral = sql`${humanTrafficCondition()} and ${source} in ${aiSources}`
+  const isSearchReferral = sql`${humanTrafficCondition()} and ${source} in ${searchSources}`
 
   const [
     crawlProviderRows,
     humanSourceRows,
+    [audiences],
     pageCrawlRows,
     pageHumanRows,
     errorRows,
@@ -217,10 +217,7 @@ export async function loadAiReport(
         conversions: sql<number>`count(distinct case when ${convertedVisitors.visitorId} is not null then ${event.visitorId} end)`,
       })
       .from(event)
-      .leftJoin(
-        convertedVisitors,
-        eq(convertedVisitors.visitorId, event.visitorId)
-      )
+      .leftJoin(convertedVisitors, reachedGoal)
       .where(
         and(
           baseWhere,
@@ -229,6 +226,17 @@ export async function loadAiReport(
         )
       )
       .groupBy(source),
+
+    db
+      .select({
+        aiReferrals: sql<number>`count(distinct case when ${isAiReferral} then ${event.visitorId} end)`,
+        aiConversions: sql<number>`count(distinct case when ${isAiReferral} and ${convertedVisitors.visitorId} is not null then ${event.visitorId} end)`,
+        searchReferrals: sql<number>`count(distinct case when ${isSearchReferral} then ${event.visitorId} end)`,
+        searchConversions: sql<number>`count(distinct case when ${isSearchReferral} and ${convertedVisitors.visitorId} is not null then ${event.visitorId} end)`,
+      })
+      .from(event)
+      .leftJoin(convertedVisitors, reachedGoal)
+      .where(and(baseWhere, eq(event.name, "pageview"))),
 
     db
       .select({
@@ -252,12 +260,9 @@ export async function loadAiReport(
         humanVisitors: sql<number>`count(distinct ${event.visitorId})`,
       })
       .from(event)
-      .leftJoin(
-        convertedVisitors,
-        eq(convertedVisitors.visitorId, event.visitorId)
-      )
+      .leftJoin(convertedVisitors, reachedGoal)
       .where(
-        and(baseWhere, eq(event.name, "pageview"), eq(event.actorType, "human"))
+        and(baseWhere, eq(event.name, "pageview"), humanTrafficCondition())
       )
       .groupBy(event.path)
       .limit(250),
@@ -272,9 +277,7 @@ export async function loadAiReport(
       })
       .from(event)
       .innerJoin(sysProps, eq(sysProps.eventId, event.id))
-      .where(
-        and(baseWhere, eq(event.name, "pageview"), isAutomated, isError)
-      )
+      .where(and(baseWhere, eq(event.name, "pageview"), isAutomated, isError))
       .groupBy(event.path, event.actorProvider, sql`${sysProps.httpStatus}`)
       .orderBy(desc(sql`count(*)`))
       .limit(50),
@@ -289,10 +292,7 @@ export async function loadAiReport(
         converted: sql<number>`max(case when ${convertedVisitors.visitorId} is not null then 1 else 0 end)`,
       })
       .from(event)
-      .leftJoin(
-        convertedVisitors,
-        eq(convertedVisitors.visitorId, event.visitorId)
-      )
+      .leftJoin(convertedVisitors, reachedGoal)
       .where(
         and(
           baseWhere,
@@ -309,9 +309,7 @@ export async function loadAiReport(
   const crawlByProvider = new Map(
     crawlProviderRows.map((row) => [row.provider, row])
   )
-  const humanBySource = new Map(
-    humanSourceRows.map((row) => [row.source, row])
-  )
+  const humanBySource = new Map(humanSourceRows.map((row) => [row.source, row]))
 
   let searchIndexCrawls = 0
   let liveCitations = 0
@@ -329,23 +327,10 @@ export async function loadAiReport(
     crawlErrors += asNumber(row.errors)
   }
 
-  let aiReferrals = 0
-  let aiConversions = 0
-  for (const src of aiSources) {
-    const row = humanBySource.get(src)
-    if (!row) continue
-    aiReferrals += asNumber(row.visitors)
-    aiConversions += asNumber(row.conversions)
-  }
-
-  let searchReferrals = 0
-  let searchConversions = 0
-  for (const src of searchSources) {
-    const row = humanBySource.get(src)
-    if (!row) continue
-    searchReferrals += asNumber(row.visitors)
-    searchConversions += asNumber(row.conversions)
-  }
+  const aiReferrals = asNumber(audiences?.aiReferrals)
+  const aiConversions = asNumber(audiences?.aiConversions)
+  const searchReferrals = asNumber(audiences?.searchReferrals)
+  const searchConversions = asNumber(audiences?.searchConversions)
 
   const providers = aiProviders
     .map((meta) => {
@@ -447,48 +432,27 @@ export async function loadAiReport(
     .slice(0, 100)
 
   const sessionIds = recentAiEvents.map((row) => row.sessionId)
-  const [sessionMetaRows, recordingRows] =
+  const sessionMetaRows =
     sessionIds.length > 0
-      ? await Promise.all([
-          db
-            .select({
-              id: analyticsSession.id,
-              startedAt: analyticsSession.startedAt,
-              endedAt: analyticsSession.endedAt,
-              pageviewCount: analyticsSession.pageviewCount,
-              entryPath: analyticsSession.entryPath,
-            })
-            .from(analyticsSession)
-            .where(
-              and(
-                eq(analyticsSession.siteId, siteId),
-                liveSessionCondition(),
-                inArray(analyticsSession.id, sessionIds)
-              )
-            ),
-          db
-            .select({
-              id: sessionRecording.id,
-              sessionId: sessionRecording.sessionId,
-            })
-            .from(sessionRecording)
-            .where(
-              and(
-                eq(sessionRecording.siteId, siteId),
-                inArray(sessionRecording.sessionId, sessionIds)
-              )
+      ? await db
+          .select({
+            id: analyticsSession.id,
+            startedAt: analyticsSession.startedAt,
+            endedAt: analyticsSession.endedAt,
+            pageviewCount: analyticsSession.pageviewCount,
+            entryPath: analyticsSession.entryPath,
+          })
+          .from(analyticsSession)
+          .where(
+            and(
+              eq(analyticsSession.siteId, siteId),
+              liveSessionCondition(),
+              inArray(analyticsSession.id, sessionIds)
             )
-            .orderBy(desc(sessionRecording.startedAt)),
-        ])
-      : [[], []]
+          )
+      : []
 
   const sessionMetaMap = new Map(sessionMetaRows.map((row) => [row.id, row]))
-  const recordingBySession = new Map<string, string>()
-  for (const rec of recordingRows) {
-    if (!recordingBySession.has(rec.sessionId)) {
-      recordingBySession.set(rec.sessionId, rec.id)
-    }
-  }
 
   const recentSessions = recentAiEvents.map((row) => {
     const meta = sessionMetaMap.get(row.sessionId)
@@ -502,7 +466,6 @@ export async function loadAiReport(
       durationMs,
       pageviewCount: meta?.pageviewCount ?? 1,
       converted: asNumber(row.converted) > 0,
-      recordingId: recordingBySession.get(row.sessionId) ?? null,
     }
   })
 
@@ -705,9 +668,7 @@ export async function auditSiteAiReadiness(
     },
     bots: auditedBots.map((item) => ({
       ...item,
-      status: robots.ok
-        ? evaluateBotForRoot(groups, item.bot)
-        : "unspecified",
+      status: robots.ok ? evaluateBotForRoot(groups, item.bot) : "unspecified",
     })),
   }
 }

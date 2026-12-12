@@ -1,8 +1,4 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
-import { PlayIcon } from "lucide-react"
-
-import { Button } from "@components/ui/button"
 import {
   Select,
   SelectContent,
@@ -54,7 +50,7 @@ export function FunnelReport({
   const steps = stats.data?.steps ?? []
 
   return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card">
+    <section className="col-span-full flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center justify-between gap-3">
         {list.length > 1 ? (
           <Select value={selected.id} onValueChange={onSelect}>
@@ -78,15 +74,6 @@ export function FunnelReport({
           <span className="shrink-0 text-xs text-muted-foreground">
             Within 24 hours
           </span>
-          <Button asChild size="xs" variant="ghost">
-            <Link
-              to="/$slug/$siteId/replay"
-              params={{ slug, siteId }}
-            >
-              <PlayIcon data-icon="inline-start" />
-              Replays
-            </Link>
-          </Button>
         </div>
       </div>
       {stats.isPending ? (

@@ -58,22 +58,6 @@ export const breakdownPanels: BreakdownPanelConfig[] = [
       { key: "entry", label: "Entry", filterKey: "path" },
       { key: "path", label: "All", filterKey: "path" },
       { key: "exit", label: "Exit", filterKey: "path" },
-      {
-        key: "ai_funnel",
-        label: "AI funnel",
-        filterKey: "path",
-        view: "ai_funnel",
-      },
-    ],
-  },
-  {
-    id: "actors",
-    title: "Actors",
-    tabs: [
-      { key: "actor_type", label: "Type", filterKey: "actor", view: "donut" },
-      { key: "actor_provider", label: "Provider", filterKey: "actor_provider" },
-      { key: "actor_purpose", label: "Purpose", filterKey: "actor_purpose" },
-      { key: "http_status", label: "Status", filterKey: "http_status" },
     ],
   },
   {
@@ -153,3 +137,28 @@ export function panelTabsForSearch(
 export const defaultPanelBreakdowns: Breakdown[] = breakdownPanels.map(
   (panel) => breakdownKey(panel.tabs[0]!)
 )
+
+export const aiPanels: BreakdownPanelConfig[] = [
+  {
+    id: "actors",
+    title: "Actors",
+    tabs: [
+      { key: "actor_type", label: "Type", filterKey: "actor", view: "donut" },
+      { key: "actor_provider", label: "Provider", filterKey: "actor_provider" },
+      { key: "actor_purpose", label: "Purpose", filterKey: "actor_purpose" },
+      { key: "http_status", label: "Status", filterKey: "http_status" },
+    ],
+  },
+  {
+    id: "ai-pages",
+    title: "AI traffic by page",
+    tabs: [
+      {
+        key: "ai_funnel",
+        label: "AI funnel",
+        filterKey: "path",
+        view: "ai_funnel",
+      },
+    ],
+  },
+]

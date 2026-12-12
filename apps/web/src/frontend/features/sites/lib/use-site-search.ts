@@ -39,7 +39,7 @@ export function useSiteSearch() {
       patchSearch({
         ...dependentFilters(key),
         actor:
-          value === "all" || search.actor === value
+          search.actor === value
             ? undefined
             : (value as SiteSearch["actor"]),
       })

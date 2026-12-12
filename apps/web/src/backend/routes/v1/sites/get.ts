@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator"
-import { and, asc, desc, eq, gte, notLike, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, lt, notLike, sql } from "drizzle-orm"
 import { Hono } from "hono"
 import { z } from "zod"
 
@@ -7,14 +7,10 @@ import {
   analyticsSession,
   event,
   eventProp,
-  sessionRecording,
   site,
   visitor,
 } from "../../../db/schema"
-import {
-  humanTrafficCondition,
-  liveEventCondition,
-} from "../../../lib/actor"
+import { humanTrafficCondition, liveEventCondition } from "../../../lib/actor"
 import { createDb } from "../../../lib/db"
 import { sourceFor } from "../../../lib/source"
 import { requireSession } from "../../../middleware/session"
@@ -28,11 +24,12 @@ import {
   getConversionDefinition,
   goalVisitorCondition,
   goalVisitorExcludedCondition,
+  goalVisitorIncludedCondition,
   listConversionDefinitions,
   loadGoalSeries,
   loadTrafficGoals,
+  visitorAudience,
 } from "./lib/conversions"
-import { parseFilterValues } from "./lib/filters"
 import { listFunnels, loadFunnelReport } from "./lib/funnels"
 import { loadSite } from "./lib/load"
 import { eventRangeWhere } from "./lib/range"
@@ -43,15 +40,12 @@ import { loadSiteSummaries } from "./lib/summary"
 import {
   actorCondition,
   asNumber,
-  averageVisitDurationMs,
-  filterConditions,
   hasAutomatedActorFilter,
   loadBreakdownRows,
   loadBucketActors,
   loadChartRates,
   parseRange,
   pointLimit,
-  propFilterConditions,
   propFilterExistsCondition,
   siteWhere,
   sourceCondition,
@@ -178,13 +172,15 @@ export const get = new Hono<AppEnv>()
       return c.json({ error: "not_found" as const }, 404)
     }
 
+    const now = Date.now()
     const [row] = await db
       .select({ online: sql<number>`count(distinct ${event.visitorId})` })
       .from(event)
       .where(
         and(
           eq(event.siteId, matched.id),
-          gte(event.timestamp, Date.now() - onlineWindowMs),
+          gte(event.timestamp, now - onlineWindowMs),
+          lt(event.timestamp, now),
           humanTrafficCondition(),
           liveEventCondition()
         )
@@ -221,15 +217,7 @@ export const get = new Hono<AppEnv>()
       const range = parsed.range
       const extra = []
       if (query.source) {
-        extra.push(
-          await sourceCondition(
-            db,
-            matched.id,
-            range,
-            query.source,
-            query.source_op ?? "is"
-          )
-        )
+        extra.push(sourceCondition(query.source, query.source_op))
       }
       let goalMatch: ReturnType<typeof conversionMatchCondition> = undefined
       if (query.goal) {
@@ -250,62 +238,40 @@ export const get = new Hono<AppEnv>()
         hasAutomatedFilter: hasAutomatedActorFilter(query),
       })
       const baseGoalScope = and(eventRangeWhere(matched.id, range), actorClause)
-      const hasAudienceFilters =
-        extra.length > 0 ||
-        filterConditions(query).length > 0 ||
-        propExists !== undefined
-      const goalScope = hasAudienceFilters
-        ? and(
-            baseGoalScope,
-            sql`${event.visitorId} in (select distinct ${event.visitorId} from ${event} where ${openWhere})`
-          )
-        : baseGoalScope
       const goalExcludes = query.goal_op === "is_not"
       const scopedWhere = query.goal
         ? and(
             where,
             goalMatch
               ? goalExcludes
-                ? goalVisitorExcludedCondition(baseGoalScope, goalMatch)
+                ? goalVisitorExcludedCondition(
+                    and(baseGoalScope, visitorAudience(openWhere)),
+                    goalMatch
+                  )
                 : goalVisitorCondition(baseGoalScope, goalMatch)
               : sql`1 = 0`
           )
         : where
-      const propFilters = propFilterConditions(query)
-      const joinProps =
-        propFilters.length > 0 ||
-        query.breakdown === "prop_key" ||
-        query.breakdown === "prop_value"
-      const views = sql<number>`count(distinct ${event.id})`
+      const views = sql<number>`count(*)`
       const visitors = sql<number>`count(distinct ${event.visitorId})`
       const sessions = sql<number>`count(distinct ${event.sessionKind} || ':' || ${event.sessionId})`
-      const totalsWhere = propExists ? and(scopedWhere, propExists) : scopedWhere
+      const totalsWhere = propExists
+        ? and(scopedWhere, propExists)
+        : scopedWhere
 
       const totalsPromise = db
         .select({ views, visitors, sessions })
         .from(event)
         .where(totalsWhere)
 
-      const allActorsBaseWhere = siteWhere(
-        matched.id,
-        range,
-        {
-          ...query,
-          actor: "all",
-          actor_provider: undefined,
-          actor_purpose: undefined,
-          http_status: undefined,
-        },
-        extra
+      const goalScope = and(
+        baseGoalScope,
+        visitorAudience(goalExcludes ? totalsWhere : openWhere)
       )
-      const allActorsWhere = propExists
-        ? and(allActorsBaseWhere, propExists)
-        : allActorsBaseWhere
 
       const [
         [totals],
         [seen],
-        averageDurationMs,
         rows,
         chartRates,
         bucketActors,
@@ -318,17 +284,15 @@ export const get = new Hono<AppEnv>()
           .from(event)
           .where(and(eq(event.siteId, matched.id), liveEventCondition()))
           .limit(1),
-        averageVisitDurationMs(db, matched.id, range, totalsWhere),
         loadBreakdownRows(db, {
           breakdown: query.breakdown,
           where:
             goalMatch &&
             !goalExcludes &&
-            (query.breakdown === "prop_key" ||
-              query.breakdown === "prop_value")
+            (query.breakdown === "prop_key" || query.breakdown === "prop_value")
               ? and(where, goalMatch)
               : scopedWhere,
-          grain: range.grain,
+          range,
           timeZone: query.tz,
           filters: query,
         }),
@@ -336,14 +300,14 @@ export const get = new Hono<AppEnv>()
           ? loadChartRates(db, matched.id, range, totalsWhere, query.tz)
           : Promise.resolve(null),
         query.breakdown === undefined &&
-        (query.actor === undefined || query.actor === "all") &&
+        query.actor === "all" &&
         (!query.goal || goalExcludes)
-          ? loadBucketActors(db, allActorsWhere, range.grain, query.tz)
+          ? loadBucketActors(db, totalsWhere, range, query.tz)
           : Promise.resolve(null),
         query.breakdown === undefined && goalMatch && !goalExcludes
           ? loadGoalSeries(db, goalScope, range, goalMatch, query.tz)
           : Promise.resolve(undefined),
-        query.goal && !goalExcludes
+        !query.breakdown && query.goal && !goalExcludes
           ? db
               .select({ visitors })
               .from(event)
@@ -360,26 +324,6 @@ export const get = new Hono<AppEnv>()
           ? 0
           : Math.round((totalViews / totalSessions) * 100) / 100
 
-      let bounceRate = 0
-      if (
-        parseFilterValues(query.event).length === 0 &&
-        !joinProps &&
-        totalSessions > 0
-      ) {
-        const bounced = db
-          .select({ sessionId: event.sessionId })
-          .from(event)
-          .where(totalsWhere)
-          .groupBy(event.sessionId)
-          .having(sql`count(*) = 1`)
-          .as("bounced")
-        const [row] = await db
-          .select({ count: sql<number>`count(*)` })
-          .from(bounced)
-        bounceRate =
-          Math.round((asNumber(row?.count) / totalSessions) * 1000) / 10
-      }
-
       const goals =
         query.breakdown === undefined
           ? await loadTrafficGoals(
@@ -390,43 +334,49 @@ export const get = new Hono<AppEnv>()
             )
           : undefined
 
-      const mappedPoints = rows.map((row) => {
-        const bucket = "bucket" in row ? asNumber(row.bucket) : null
-        const actors =
-          bucketActors && bucket !== null ? bucketActors.get(bucket) : undefined
-        return {
-          bucket,
-          series: typeof row.series === "string" ? row.series : "",
-          views: asNumber(row.views),
-          visitors: asNumber(row.visitors),
-          sessions: asNumber(row.sessions),
-          ...("verified" in row ? { verified: asNumber(row.verified) } : {}),
-          ...("aiFetches" in row &&
-          "aiReferrals" in row &&
-          "humanVisitors" in row
-            ? {
-                aiFetches: asNumber(row.aiFetches),
-                aiReferrals: asNumber(row.aiReferrals),
-                humanVisitors: asNumber(row.humanVisitors),
-              }
-            : {}),
-          ...(chartRates && bucket !== null
-            ? {
-                bounceRate: chartRates.bounce.get(bucket) ?? 0,
-                durationMs: chartRates.duration.get(bucket) ?? 0,
-              }
-            : {}),
-          ...(actors
-            ? {
-                actorTotal: actors.total,
-                actorHuman: actors.human,
-                actorAgent: actors.agent,
-                actorCrawler: actors.crawler,
-                actorBot: actors.bot,
-              }
-            : {}),
+      const truncated =
+        query.breakdown !== undefined && rows.length > pointLimit
+      const mappedPoints = (truncated ? rows.slice(0, pointLimit) : rows).map(
+        (row) => {
+          const bucket = "bucket" in row ? asNumber(row.bucket) : null
+          const actors =
+            bucketActors && bucket !== null
+              ? bucketActors.get(bucket)
+              : undefined
+          return {
+            bucket,
+            series: typeof row.series === "string" ? row.series : "",
+            views: asNumber(row.views),
+            visitors: asNumber(row.visitors),
+            sessions: asNumber(row.sessions),
+            ...("verified" in row ? { verified: asNumber(row.verified) } : {}),
+            ...("aiFetches" in row &&
+            "aiReferrals" in row &&
+            "humanVisitors" in row
+              ? {
+                  aiFetches: asNumber(row.aiFetches),
+                  aiReferrals: asNumber(row.aiReferrals),
+                  humanVisitors: asNumber(row.humanVisitors),
+                }
+              : {}),
+            ...(chartRates && bucket !== null
+              ? {
+                  bounceRate: chartRates.bounce.get(bucket) ?? null,
+                  durationMs: chartRates.duration.get(bucket) ?? null,
+                }
+              : {}),
+            ...(actors
+              ? {
+                  actorTotal: actors.total,
+                  actorHuman: actors.human,
+                  actorAgent: actors.agent,
+                  actorCrawler: actors.crawler,
+                  actorBot: actors.bot,
+                }
+              : {}),
+          }
         }
-      })
+      )
 
       if (bucketActors && query.breakdown === undefined) {
         const seenBuckets = new Set(
@@ -444,8 +394,8 @@ export const get = new Hono<AppEnv>()
             sessions: 0,
             ...(chartRates
               ? {
-                  bounceRate: chartRates.bounce.get(bucket) ?? 0,
-                  durationMs: chartRates.duration.get(bucket) ?? 0,
+                  bounceRate: chartRates.bounce.get(bucket) ?? null,
+                  durationMs: chartRates.duration.get(bucket) ?? null,
                 }
               : {}),
             actorTotal: actors.total,
@@ -469,11 +419,11 @@ export const get = new Hono<AppEnv>()
           views: totalViews,
           visitors: totalVisitors,
           sessions: totalSessions,
-          bounceRate,
+          bounceRate: chartRates?.bounceRate ?? null,
           viewsPerVisit,
-          averageDurationMs,
+          averageDurationMs: chartRates?.averageDurationMs ?? null,
           hasEvents: seen !== undefined,
-          truncated: rows.length >= pointLimit,
+          truncated,
           points: mappedPoints,
           ...(conversionPoints ? { conversionPoints } : {}),
           ...(goals ? { goals } : {}),
@@ -556,36 +506,41 @@ export const get = new Hono<AppEnv>()
       )
     }
   )
-  .get("/:siteId/funnels", requireSession, requireWorkspaceMember, async (c) => {
-    const current = workspaceFromContext(c.var)
-    const db = createDb(c.env)
-    const matched = await loadSite(
-      db,
-      current.workspace.id,
-      c.req.param("siteId")
-    )
-    if (!matched) {
-      return c.json({ error: "not_found" as const }, 404)
-    }
+  .get(
+    "/:siteId/funnels",
+    requireSession,
+    requireWorkspaceMember,
+    async (c) => {
+      const current = workspaceFromContext(c.var)
+      const db = createDb(c.env)
+      const matched = await loadSite(
+        db,
+        current.workspace.id,
+        c.req.param("siteId")
+      )
+      if (!matched) {
+        return c.json({ error: "not_found" as const }, 404)
+      }
 
-    const funnels = await listFunnels(db, matched.id)
-    return c.json(
-      {
-        funnels: funnels.map((funnel) => ({
-          id: funnel.id,
-          name: funnel.name,
-          createdAt: funnel.createdAt,
-          steps: funnel.steps.map((step) => ({
-            position: step.position,
-            conversionId: step.conversionId,
-            label: step.label,
-            kind: step.kind,
+      const funnels = await listFunnels(db, matched.id)
+      return c.json(
+        {
+          funnels: funnels.map((funnel) => ({
+            id: funnel.id,
+            name: funnel.name,
+            createdAt: funnel.createdAt,
+            steps: funnel.steps.map((step) => ({
+              position: step.position,
+              conversionId: step.conversionId,
+              label: step.label,
+              kind: step.kind,
+            })),
           })),
-        })),
-      },
-      200
-    )
-  })
+        },
+        200
+      )
+    }
+  )
   .get(
     "/:siteId/funnels/:funnelId/stats",
     requireSession,
@@ -621,15 +576,7 @@ export const get = new Hono<AppEnv>()
       const range = parsed.range
       const extra = []
       if (query.source) {
-        extra.push(
-          await sourceCondition(
-            db,
-            matched.id,
-            range,
-            query.source,
-            query.source_op ?? "is"
-          )
-        )
+        extra.push(sourceCondition(query.source, query.source_op))
       }
       let goalMatch: ReturnType<typeof conversionMatchCondition> = undefined
       if (query.goal) {
@@ -642,22 +589,24 @@ export const get = new Hono<AppEnv>()
           ? conversionMatchCondition([definition])
           : undefined
       }
-      const where = siteWhere(matched.id, range, query, extra, {
-        allEvents: true,
-      })
+      const audience = and(
+        siteWhere(matched.id, range, query, extra),
+        propFilterExistsCondition(query)
+      )
       const actorClause = actorCondition({
         actor: query.actor,
         hasAutomatedFilter: hasAutomatedActorFilter(query),
       })
       const baseGoalScope = and(eventRangeWhere(matched.id, range), actorClause)
+      const where = and(baseGoalScope, visitorAudience(audience))
       const goalExcludes = query.goal_op === "is_not"
       const scopedWhere = query.goal
         ? and(
             where,
             goalMatch
               ? goalExcludes
-                ? goalVisitorExcludedCondition(baseGoalScope, goalMatch)
-                : goalVisitorCondition(baseGoalScope, goalMatch)
+                ? goalVisitorExcludedCondition(where, goalMatch)
+                : goalVisitorIncludedCondition(where, goalMatch)
               : sql`1 = 0`
           )
         : where
@@ -743,42 +692,25 @@ export const get = new Hono<AppEnv>()
       const last = eventRows[eventRows.length - 1]
       const visitorId = sessionRow?.visitorId || first?.visitorId || ""
 
-      const [[visitorRow], [recordingRow]] = await Promise.all([
-        visitorId
-          ? db
-              .select({
-                userId: visitor.userId,
-                email: visitor.email,
-                firstPath: visitor.firstPath,
-                firstReferrerHost: visitor.firstReferrerHost,
-                firstUtmSource: visitor.firstUtmSource,
-                firstSeenAt: visitor.firstSeenAt,
-              })
-              .from(visitor)
-              .where(
-                and(
-                  eq(visitor.siteId, matched.id),
-                  eq(visitor.anonymousId, visitorId)
-                )
+      const [visitorRow] = visitorId
+        ? await db
+            .select({
+              userId: visitor.userId,
+              email: visitor.email,
+              firstPath: visitor.firstPath,
+              firstReferrerHost: visitor.firstReferrerHost,
+              firstUtmSource: visitor.firstUtmSource,
+              firstSeenAt: visitor.firstSeenAt,
+            })
+            .from(visitor)
+            .where(
+              and(
+                eq(visitor.siteId, matched.id),
+                eq(visitor.anonymousId, visitorId)
               )
-              .limit(1)
-          : Promise.resolve([undefined]),
-        db
-          .select({
-            id: sessionRecording.id,
-            status: sessionRecording.status,
-            durationMs: sessionRecording.durationMs,
-          })
-          .from(sessionRecording)
-          .where(
-            and(
-              eq(sessionRecording.siteId, matched.id),
-              eq(sessionRecording.sessionId, sessionId)
             )
-          )
-          .orderBy(desc(sessionRecording.startedAt))
-          .limit(1),
-      ])
+            .limit(1)
+        : []
 
       const startedAt = sessionRow?.startedAt ?? first?.at ?? 0
       const endedAt = sessionRow?.endedAt ?? last?.at ?? startedAt
@@ -806,7 +738,6 @@ export const get = new Hono<AppEnv>()
             source: first
               ? sourceFor(first.utmSource, first.referrerHost)
               : "direct",
-            recordingId: recordingRow?.id ?? null,
           },
           visitor: visitorRow
             ? {

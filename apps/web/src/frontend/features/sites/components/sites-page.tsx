@@ -39,7 +39,6 @@ import { Input } from "@components/ui/input"
 import { Skeleton } from "@components/ui/skeleton"
 
 import {
-  changePercent,
   deleteSite,
   revokeSite,
   sitesQueryOptions,
@@ -48,6 +47,7 @@ import {
   type SiteSummary,
   type SummaryRange,
 } from "@features/sites/api"
+import { changePercent } from "@features/sites/lib/metrics"
 import { SitesPageSkeleton } from "@features/sites/components/skeletons"
 import { workspaceQueryOptions } from "@features/workspaces/api"
 import {

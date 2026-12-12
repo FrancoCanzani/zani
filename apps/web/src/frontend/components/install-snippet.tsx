@@ -21,7 +21,7 @@ type Token = {
 
 function scriptSource(
   writeKey: string,
-  options: { outbound: boolean; replay: boolean }
+  options: { outbound: boolean }
 ) {
   const src = `${window.location.origin}/script.js`
   return [
@@ -29,7 +29,6 @@ function scriptSource(
     "  defer",
     `  data-key="${writeKey}"`,
     ...(options.outbound ? ['  data-track-outbound="true"'] : []),
-    ...(options.replay ? ['  data-replay="true"'] : []),
     `  src="${src}"`,
     "></script>",
   ].join("\n")
@@ -37,7 +36,7 @@ function scriptSource(
 
 function nextSource(
   writeKey: string,
-  options: { outbound: boolean; replay: boolean }
+  options: { outbound: boolean }
 ) {
   const src = `${window.location.origin}/script.js`
   return [
@@ -47,7 +46,6 @@ function nextSource(
     "<Script",
     `  data-key="${writeKey}"`,
     ...(options.outbound ? ['  data-track-outbound="true"'] : []),
-    ...(options.replay ? ['  data-replay="true"'] : []),
     `  src="${src}"`,
     '  strategy="afterInteractive"',
     "/>",
@@ -64,7 +62,6 @@ const frameworkLabels: Record<Framework, string> = {
 export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
   const [framework, setFramework] = useState<Framework>("html")
   const [outbound, setOutbound] = useState(true)
-  const [replay, setReplay] = useState(false)
 
   return (
     <section className="space-y-3 text-sm">
@@ -88,23 +85,15 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
           />
           Outbound links
         </label>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch
-            size="sm"
-            checked={replay}
-            onCheckedChange={setReplay}
-          />
-          Session replay
-        </label>
       </div>
       {framework === "html" ? (
         <ScriptBlock
-          source={scriptSource(writeKey, { outbound, replay })}
+          source={scriptSource(writeKey, { outbound })}
         />
       ) : (
         <PlainBlock
           language="tsx"
-          source={nextSource(writeKey, { outbound, replay })}
+          source={nextSource(writeKey, { outbound })}
         />
       )}
       <p className="text-muted-foreground">

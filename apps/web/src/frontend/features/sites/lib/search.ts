@@ -1,4 +1,10 @@
 import { z } from "zod"
+import {
+  dayMs,
+  validTimeZone,
+  zonedDateUtcMs,
+  zonedParts,
+} from "../../../../backend/lib/calendar"
 
 export const rangePresets = [
   "1d",
@@ -120,7 +126,7 @@ export const siteSearchSchema = z.object({
   touch: z.enum(touches).default("first"),
   from: z.string().optional(),
   to: z.string().optional(),
-  tz: z.string().default("UTC"),
+  tz: z.string().refine(validTimeZone).catch("UTC").default("UTC"),
   compare: z
     .union([
       z.enum(compareModes),
@@ -193,60 +199,7 @@ export function statsSearch(search: SiteSearch): StatsSearch {
   return { range, from, to, tz, ...filtersFromSearch(search) }
 }
 
-export const hourMs = 60 * 60 * 1000
-export const dayMs = 24 * hourMs
-
-export function zonedParts(ms: number, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ms))
-  const read = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value ?? NaN)
-  return {
-    year: read("year"),
-    month: read("month"),
-    day: read("day"),
-    hour: read("hour"),
-    minute: read("minute"),
-    second: read("second"),
-  }
-}
-
-export function zonedOffsetMs(ms: number, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    timeZoneName: "shortOffset",
-    hour: "2-digit",
-  }).formatToParts(new Date(ms))
-  const raw = parts.find((part) => part.type === "timeZoneName")?.value
-  if (!raw || raw === "GMT" || raw === "UTC") return 0
-  const match = raw.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/)
-  if (!match) return 0
-  const sign = match[1] === "-" ? -1 : 1
-  const hours = Number(match[2] ?? 0)
-  const minutes = Number(match[3] ?? 0)
-  return sign * (hours * hourMs + minutes * 60_000)
-}
-
-function zonedDateUtcMs(
-  timeZone: string,
-  year: number,
-  month: number,
-  day: number,
-  hour = 0,
-  minute = 0,
-  second = 0
-) {
-  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, second)
-  return utcGuess - zonedOffsetMs(utcGuess, timeZone)
-}
+export { dayMs, hourMs, zonedParts } from "../../../../backend/lib/calendar"
 
 function grainFor(durationMs: number): Grain {
   if (durationMs <= dayMs) return "hour"
@@ -294,59 +247,34 @@ export function rangeFromSearch(search: StatsSearch): {
             to.minute,
             0
           ) + 60_000
-        : zonedDateUtcMs(timeZone, to.year, to.month, to.day, 0, 0, 0) + dayMs
+        : zonedDateUtcMs(timeZone, to.year, to.month, to.day + 1)
       return {
         start: new Date(startMs).toISOString(),
         end: new Date(endMs).toISOString(),
-        grain: grainFor(endMs - startMs),
+        grain: grainFor(
+          !from.hasTime && !to.hasTime
+            ? Math.round((endMs - startMs) / dayMs) * dayMs
+            : endMs - startMs
+        ),
       }
     }
   }
 
   const now = Date.now()
   const parts = zonedParts(now, timeZone)
-  if (search.range === "yesterday") {
-    const endMs = zonedDateUtcMs(
-      timeZone,
-      parts.year,
-      parts.month,
-      parts.day,
-      0,
-      0,
-      0
-    )
-    const startMs = endMs - dayMs
-    return {
-      start: new Date(startMs).toISOString(),
-      end: new Date(endMs).toISOString(),
-      grain: grainFor(dayMs),
-    }
-  }
-
-  const endMs =
-    search.range === "1d"
-      ? zonedDateUtcMs(
-          timeZone,
-          parts.year,
-          parts.month,
-          parts.day,
-          parts.hour + 1,
-          0,
-          0
-        )
-      : zonedDateUtcMs(
-          timeZone,
-          parts.year,
-          parts.month,
-          parts.day + 1,
-          0,
-          0,
-          0
-        )
-  const days = presetDays[search.range === "custom" ? "30d" : search.range]
+  const days =
+    search.range === "yesterday"
+      ? 1
+      : presetDays[search.range === "custom" ? "30d" : search.range]
+  const endDay = parts.day + (search.range === "yesterday" ? 0 : 1)
+  const end = zonedDateUtcMs(timeZone, parts.year, parts.month, endDay)
+  const start =
+    search.range === "12m"
+      ? shiftYear(end, -1, timeZone)
+      : zonedDateUtcMs(timeZone, parts.year, parts.month, endDay - days)
   return {
-    start: new Date(endMs - days * dayMs).toISOString(),
-    end: new Date(endMs).toISOString(),
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
     grain: grainFor(days * dayMs),
   }
 }
@@ -411,9 +339,15 @@ export function operatorFromSearch(
   return search[operatorKey(key)] ?? "is"
 }
 
+export function defaultActor(search: StatsSearch): ActorFilterValue {
+  return search.actor_provider || search.actor_purpose || search.http_status
+    ? "all"
+    : "human"
+}
+
 export function filtersFromSearch(search: StatsSearch): StatsFilters {
   const filters: StatsFilters = {}
-  if (search.actor !== undefined) filters.actor = search.actor
+  filters.actor = search.actor ?? defaultActor(search)
   if (search.goal !== undefined) {
     filters.goal = search.goal
     if (search.goal_op === "is_not") filters.goal_op = "is_not"
@@ -584,18 +518,9 @@ export const rangeLabels: Record<RangePreset, string> = {
 }
 
 export type TrafficMetric =
-  | "visitors"
-  | "sessions"
-  | "views"
-  | "bounce"
-  | "views_per_visit"
-  | "duration"
+  "visitors" | "sessions" | "views" | "bounce" | "views_per_visit" | "duration"
 export type ChartTrafficMetric =
-  | "visitors"
-  | "sessions"
-  | "views"
-  | "bounce"
-  | "duration"
+  "visitors" | "sessions" | "views" | "bounce" | "duration"
 
 export function trafficMetricFromSearch(metric: Metric): TrafficMetric {
   switch (metric) {
@@ -634,36 +559,56 @@ export function chartMetricFromTraffic(
   }
 }
 
+function shiftYear(ms: number, years: number, timeZone: string) {
+  const { year, month, day, hour, minute, second } = zonedParts(ms, timeZone)
+  const target = year + years
+  const lastDay = new Date(Date.UTC(target, month, 0)).getUTCDate()
+  return zonedDateUtcMs(
+    timeZone,
+    target,
+    month,
+    Math.min(day, lastDay),
+    hour,
+    minute,
+    second
+  )
+}
+
 function shiftRangeByYears(
   range: { start: string; end: string; grain: Grain },
   years: number,
   timeZone: string
 ) {
-  const startMs = Date.parse(range.start)
-  const endMs = Date.parse(range.end)
-  const startParts = zonedParts(startMs, timeZone)
-  const endParts = zonedParts(endMs, timeZone)
-  const nextStart = zonedDateUtcMs(
-    timeZone,
-    startParts.year + years,
-    startParts.month,
-    startParts.day,
-    startParts.hour,
-    startParts.minute,
-    startParts.second
-  )
-  const nextEnd = zonedDateUtcMs(
-    timeZone,
-    endParts.year + years,
-    endParts.month,
-    endParts.day,
-    endParts.hour,
-    endParts.minute,
-    endParts.second
-  )
+  const start = Date.parse(range.start)
+  const end = Date.parse(range.end)
+  const nextStart = shiftYear(start, years, timeZone)
+  const nextEnd = shiftYear(end, years, timeZone)
   return {
     start: new Date(nextStart).toISOString(),
-    end: new Date(nextEnd).toISOString(),
+    end: new Date(
+      nextEnd > nextStart ? nextEnd : nextStart + (end - start)
+    ).toISOString(),
+    grain: range.grain,
+  }
+}
+
+export function previousPeriod(
+  range: { start: string; end: string; grain: Grain },
+  timeZone = "UTC"
+) {
+  const start = Date.parse(range.start)
+  const end = Date.parse(range.end)
+  const first = zonedParts(start, timeZone)
+  const last = zonedParts(end, timeZone)
+  const midnight = (p: typeof first) => !p.hour && !p.minute && !p.second
+  const days = Math.round((end - start) / dayMs)
+  const previous =
+    midnight(first) && midnight(last) && days > 0
+      ? zonedDateUtcMs(timeZone, first.year, first.month, first.day - days)
+      : start - (end - start)
+  return {
+    start: new Date(previous).toISOString(),
+    end: range.start,
     grain: range.grain,
   }
 }
@@ -676,15 +621,9 @@ export function comparisonRangeFromSearch(
   const mode = search.compare ?? "off"
   switch (mode) {
     case "off":
+      return null
     case "previous": {
-      const startMs = Date.parse(primary.start)
-      const endMs = Date.parse(primary.end)
-      const duration = Math.max(0, endMs - startMs)
-      return {
-        start: new Date(startMs - duration).toISOString(),
-        end: new Date(startMs).toISOString(),
-        grain: primary.grain,
-      }
+      return previousPeriod(primary, timeZone)
     }
     case "yoy":
       return shiftRangeByYears(primary, -1, timeZone)

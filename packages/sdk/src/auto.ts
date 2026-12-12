@@ -1,11 +1,9 @@
-import { createBaseClient, type RecorderInstaller } from "./base-client"
+import { createBaseClient } from "./base-client"
 import type { AutoTrackOptions } from "./auto-track"
-import type { RecordOptions } from "./record/types"
 
 declare global {
   interface Window {
     zani?: ReturnType<typeof createBaseClient>
-    __zaniReplay?: RecorderInstaller
   }
 }
 
@@ -88,38 +86,6 @@ function autoTrackFromScript(el: HTMLScriptElement): AutoTrackOptions | undefine
   return enabled ? options : undefined
 }
 
-function recordFromScript(el: HTMLScriptElement): RecordOptions | undefined {
-  if (!truthy(el.getAttribute("data-replay"))) return
-  return {
-    enabled: true,
-    blockSelector: el.getAttribute("data-replay-block") || undefined,
-    maskTextSelector: el.getAttribute("data-replay-mask") || undefined,
-    maskAllInputs: !truthy(el.getAttribute("data-replay-unmask-inputs")),
-  }
-}
-
-function lazyRecorder(replayUrl: URL): RecorderInstaller {
-  return (input) => {
-    if (typeof window.__zaniReplay === "function") {
-      return window.__zaniReplay(input)
-    }
-    let stopped = false
-    let stop: (() => void) | undefined
-    const script = document.createElement("script")
-    script.async = true
-    script.src = replayUrl.toString()
-    script.onload = () => {
-      if (stopped || typeof window.__zaniReplay !== "function") return
-      stop = window.__zaniReplay(input)
-    }
-    ;(document.head || document.documentElement).appendChild(script)
-    return () => {
-      stopped = true
-      stop?.()
-    }
-  }
-}
-
 ;(() => {
   const el = document.currentScript
   if (!(el instanceof HTMLScriptElement)) return
@@ -127,18 +93,10 @@ function lazyRecorder(replayUrl: URL): RecorderInstaller {
   const key = el.getAttribute("data-key")
   if (!key) return
   const collectUrl = new URL("/api/v1/collect", el.src)
-  const recordingsUrl = new URL("/api/v1/recordings", el.src)
-  const record = recordFromScript(el)
-  const replayUrl = new URL("/replay.js", el.src)
-  window.zani = createBaseClient(
-    {
-      writeKey: key,
-      collectUrl,
-      recordingsUrl,
-      autoPageviews: true,
-      autoTrack: autoTrackFromScript(el),
-      record,
-    },
-    record?.enabled ? lazyRecorder(replayUrl) : undefined
-  )
+  window.zani = createBaseClient({
+    writeKey: key,
+    collectUrl,
+    autoPageviews: true,
+    autoTrack: autoTrackFromScript(el),
+  })
 })()

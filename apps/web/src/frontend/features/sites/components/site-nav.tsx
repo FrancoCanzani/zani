@@ -1,7 +1,6 @@
 import { Link, useMatchRoute } from "@tanstack/react-router"
 import {
   ChartColumnIcon,
-  PlayIcon,
   Rows3Icon,
   SettingsIcon,
   SparklesIcon,
@@ -32,12 +31,6 @@ const tabs = [
     to: "/$slug/$siteId/activity",
     label: "Activity",
     icon: Rows3Icon,
-    dashboard: true,
-  },
-  {
-    to: "/$slug/$siteId/replay",
-    label: "Replay",
-    icon: PlayIcon,
     dashboard: true,
   },
   {

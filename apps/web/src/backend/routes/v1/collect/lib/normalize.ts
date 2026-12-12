@@ -1,3 +1,4 @@
+import { originAllowed } from "./origin"
 import type { CollectBody } from "./schema"
 
 const namePattern = /^[a-z0-9_-]{1,32}$/
@@ -127,7 +128,7 @@ export function normalizePath(input: string): string | null {
   return path
 }
 
-function referrerParts(
+export function referrerParts(
   input: string | undefined,
   siteDomain: string | null
 ): { host: string; path: string } {
@@ -136,7 +137,7 @@ function referrerParts(
     const url = new URL(input.trim())
     const host = url.hostname.toLowerCase().replace(/\.$/, "")
     if (!host) return { host: "", path: "" }
-    if (siteDomain && host === siteDomain.toLowerCase()) {
+    if (siteDomain && originAllowed(host, siteDomain)) {
       return { host: "", path: "" }
     }
     let path = url.pathname || "/"
@@ -148,7 +149,7 @@ function referrerParts(
   }
 }
 
-function normalizeUtm(input: string | undefined): string {
+export function normalizeUtm(input: string | undefined): string {
   if (!input) return ""
   const value = input.trim().slice(0, 80)
   for (const char of value) {

@@ -1,7 +1,6 @@
-import type { ClientIdentity, FirstTouchSnapshot } from "@zani-analytics/shared"
+import type { FirstTouchSnapshot } from "@zani-analytics/shared"
 
 import { installAutoTracking } from "./auto-track"
-import type { RecordIdentity, RecordOptions } from "./record/types"
 import type {
   AgentIdentifyInput,
   PropMap,
@@ -13,6 +12,7 @@ import {
   aidKey,
   browserSessionTimeoutMs,
   ftKey,
+  ltKey,
   namePattern,
   newId,
   normalizeProps,
@@ -24,13 +24,6 @@ import {
   uuidPattern,
 } from "./utils"
 
-export type RecorderInstaller = (input: {
-  writeKey: string
-  recordingsUrl: URL
-  options?: RecordOptions
-  getIdentity: () => RecordIdentity
-}) => () => void
-
 type Utms = {
   utmSource: string
   utmMedium: string
@@ -39,65 +32,87 @@ type Utms = {
   utmTerm: string
 }
 
-function loadAnonymousId(): string | undefined {
-  try {
-    const existing = localStorage.getItem(aidKey)
-    if (existing && uuidPattern.test(existing)) return existing
-    const id = newId()
-    localStorage.setItem(aidKey, id)
-    return id
-  } catch {
-    return undefined
+function storage() {
+  const memory = new Map<string, string>()
+  let persistent = true
+  return {
+    get(key: string) {
+      if (persistent) {
+        try {
+          return localStorage.getItem(key)
+        } catch {
+          persistent = false
+        }
+      }
+      return memory.get(key) ?? null
+    },
+    set(key: string, value: string) {
+      memory.set(key, value)
+      if (!persistent) return
+      try {
+        localStorage.setItem(key, value)
+      } catch {
+        persistent = false
+      }
+    },
   }
 }
 
-function loadBrowserSessionId(): string | undefined {
+function readTouch(raw: string | null, visitor: string, session?: string) {
+  if (!raw) return
   try {
-    const existing = localStorage.getItem(sidKey)
-    const atRaw = localStorage.getItem(sidAtKey)
-    const at = atRaw ? Number(atRaw) : NaN
-    const fresh =
-      existing &&
-      uuidPattern.test(existing) &&
-      Number.isFinite(at) &&
-      Date.now() - at < browserSessionTimeoutMs
-    if (fresh) {
-      localStorage.setItem(sidAtKey, String(Date.now()))
-      return existing
+    const value = JSON.parse(raw)
+    if (
+      !value ||
+      typeof value.path !== "string" ||
+      !value.path ||
+      value.path.length > 1024
+    )
+      return
+    if (value.visitor && value.visitor !== visitor) return
+    if (session && value.session !== session) return
+    if (typeof value.referrer !== "string" || value.referrer.length > 2048)
+      return
+    for (const key of [
+      "utmSource",
+      "utmMedium",
+      "utmCampaign",
+      "utmContent",
+      "utmTerm",
+    ]) {
+      if (typeof value[key] !== "string" || value[key].length > 80) return
     }
-    const id = newId()
-    localStorage.setItem(sidKey, id)
-    localStorage.setItem(sidAtKey, String(Date.now()))
-    return id
-  } catch {
-    return undefined
-  }
-}
-
-function readFirstTouch(): FirstTouchSnapshot | undefined {
-  try {
-    const raw = localStorage.getItem(ftKey)
-    if (!raw) return
-    const parsed = JSON.parse(raw) as FirstTouchSnapshot
-    if (!parsed || typeof parsed !== "object") return
-    return parsed
+    return value as FirstTouchSnapshot
   } catch {
     return
   }
 }
 
-function writeFirstTouch(value: FirstTouchSnapshot) {
+function externalReferrer() {
   try {
-    localStorage.setItem(ftKey, JSON.stringify(value))
+    const url = new URL(document.referrer)
+    if (
+      url.hostname.replace(/^www\./, "") ===
+      location.hostname.replace(/^www\./, "")
+    )
+      return ""
+    return (url.origin + url.pathname).slice(0, 2048)
   } catch {
-    // ignore quota / private mode
+    return ""
   }
 }
 
-export function createBaseClient(
-  options: ZaniClientOptions,
-  installRecorder?: RecorderInstaller
-): ZaniPublicApi {
+function currentUtms(): Utms {
+  return {
+    utmSource: readUtm("utm_source"),
+    utmMedium: readUtm("utm_medium"),
+    utmCampaign: readUtm("utm_campaign"),
+    utmContent: readUtm("utm_content"),
+    utmTerm: readUtm("utm_term"),
+  }
+}
+
+export function createBaseClient(options: ZaniClientOptions): ZaniPublicApi {
   const writeKey = options.writeKey.trim()
   if (!writeKey) {
     throw new Error("zani: writeKey is required")
@@ -107,15 +122,70 @@ export function createBaseClient(
   const autoPageviews = options.autoPageviews !== false
 
   let path = ""
-  let utms: Utms = {
-    utmSource: "",
-    utmMedium: "",
-    utmCampaign: "",
-    utmContent: "",
-    utmTerm: "",
-  }
   let warnedOrigin = false
-  const anonymousId = loadAnonymousId()
+  const store = storage()
+  const storedId = store.get(aidKey)
+  const returning = storedId && uuidPattern.test(storedId)
+  const anonymousId = returning ? storedId : newId()
+  if (!returning) store.set(aidKey, anonymousId)
+  const initialReferrer = externalReferrer()
+  const firstTouch = (returning &&
+    readTouch(store.get(ftKey), anonymousId)) || {
+    path: pagePath().slice(0, 1024),
+    referrer: initialReferrer,
+    ...currentUtms(),
+    at: Date.now(),
+  }
+  store.set(ftKey, JSON.stringify({ ...firstTouch, visitor: anonymousId }))
+  let initial = true
+  let previousSearch = ""
+  const currentVisit = () => {
+    const now = Date.now()
+    const saved = store.get(sidKey)
+    const last = Number(store.get(sidAtKey))
+    const fresh =
+      (!initial || returning) &&
+      saved &&
+      uuidPattern.test(saved) &&
+      last > 0 &&
+      last <= now &&
+      now - last < browserSessionTimeoutMs
+    const sessionId = fresh ? saved : newId()
+    const campaign = currentUtms()
+    const tagged =
+      (initial || previousSearch !== location.search) &&
+      Object.values(campaign).some(Boolean)
+    const external = initial ? initialReferrer : ""
+    const previous =
+      fresh && !external && !tagged
+        ? readTouch(store.get(ltKey), anonymousId, sessionId)
+        : undefined
+    const touch = previous ?? {
+      path: pagePath().slice(0, 1024),
+      referrer: external,
+      ...(tagged
+        ? campaign
+        : {
+            utmSource: "",
+            utmMedium: "",
+            utmCampaign: "",
+            utmContent: "",
+            utmTerm: "",
+          }),
+      at: now,
+    }
+    initial = false
+    previousSearch = location.search
+    store.set(sidKey, sessionId)
+    store.set(sidAtKey, String(now))
+    if (!previous)
+      store.set(
+        ltKey,
+        JSON.stringify({ ...touch, session: sessionId, visitor: anonymousId })
+      )
+    return { sessionId, touch }
+  }
+
   type AgentSession = {
     type: "agent"
     provider?: string
@@ -144,76 +214,48 @@ export function createBaseClient(
     }
   }
 
-  const currentSessionId = () => loadBrowserSessionId()
-
-  const captureUtms = () => {
-    const next: Utms = {
-      utmSource: readUtm("utm_source"),
-      utmMedium: readUtm("utm_medium"),
-      utmCampaign: readUtm("utm_campaign"),
-      utmContent: readUtm("utm_content"),
-      utmTerm: readUtm("utm_term"),
-    }
-    if (Object.values(next).some(Boolean)) utms = next
-  }
-
-  const firstTouch = (() => {
-    const existing = readFirstTouch()
-    if (existing && typeof existing.path === "string") return existing
-    captureUtms()
-    const value: FirstTouchSnapshot = {
-      path: pagePath(),
-      referrer: document.referrer || "",
-      utmSource: utms.utmSource,
-      utmMedium: utms.utmMedium,
-      utmCampaign: utms.utmCampaign,
-      utmContent: utms.utmContent,
-      utmTerm: utms.utmTerm,
-      at: Date.now(),
-    }
-    writeFirstTouch(value)
-    return value
-  })()
-
-  const post = (url: URL, body: Record<string, unknown>) => {
-    fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-write-key": writeKey,
-      },
-      body: JSON.stringify(body),
-      keepalive: true,
-    })
-      .then((response) => {
-        if (response.status !== 403 || warnedOrigin) return
-        warnedOrigin = true
-        return response.json().then((result: { domain?: string }) => {
-          console.warn(
-            `zani: ignored a pageview from ${location.hostname}. This write key only records ${result.domain || "its own domain"}.`
-          )
+  const post = (body: Record<string, unknown>) => {
+    const payload = JSON.stringify({ ...body, eventId: newId() })
+    const deliver = async (retry: boolean) => {
+      try {
+        const response = await fetch(collectUrl, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-write-key": writeKey,
+          },
+          body: payload,
+          keepalive: true,
         })
-      })
-      .catch(() => {})
+        if (response.status === 403 && !warnedOrigin) {
+          warnedOrigin = true
+          console.warn(
+            `zani: ignored an event from ${location.hostname}. Check the site's domain.`
+          )
+        }
+        if (response.status < 500) return
+      } catch {
+        // A lost response can follow a committed event. Reuse its id on retry.
+      }
+      if (retry) setTimeout(() => void deliver(false), 500)
+    }
+    void deliver(true)
   }
 
-  const send = (
-    name: string,
-    referrer: string,
-    props?: PropMap,
-    identity?: ClientIdentity
-  ) => {
-    captureUtms()
+  const send = (name: string, props?: PropMap) => {
+    const { sessionId, touch } = currentVisit()
     const body: Record<string, unknown> = {
       name,
-      path: path || pagePath(),
-      referrer,
+      path: pagePath(),
+      referrer: touch.referrer,
+      anonymousId,
+      sessionId,
       screen: screenSize(),
-      utmSource: utms.utmSource || undefined,
-      utmMedium: utms.utmMedium || undefined,
-      utmCampaign: utms.utmCampaign || undefined,
-      utmContent: utms.utmContent || undefined,
-      utmTerm: utms.utmTerm || undefined,
+      utmSource: touch.utmSource || undefined,
+      utmMedium: touch.utmMedium || undefined,
+      utmCampaign: touch.utmCampaign || undefined,
+      utmContent: touch.utmContent || undefined,
+      utmTerm: touch.utmTerm || undefined,
       firstPath: firstTouch.path || undefined,
       firstReferrer: firstTouch.referrer || undefined,
       firstUtmSource: firstTouch.utmSource || undefined,
@@ -222,21 +264,15 @@ export function createBaseClient(
       firstUtmContent: firstTouch.utmContent || undefined,
       firstUtmTerm: firstTouch.utmTerm || undefined,
     }
-    if (anonymousId) body.anonymousId = anonymousId
-    const sessionId = currentSessionId()
-    if (sessionId) body.sessionId = sessionId
-    if (identity?.userId) body.userId = identity.userId
-    if (identity?.email) body.email = identity.email
     if (props) body.props = props
     if (agentSession) body.actor = agentSession
-    post(collectUrl, body)
+    post(body)
   }
 
   let navSource = "load"
   const trackPage = (source?: string) => {
     const next = pagePath()
     if (next === path) return
-    const referrer = path ? location.origin + path : document.referrer
     path = next
     const from = source || navSource
     navSource = "load"
@@ -254,7 +290,10 @@ export function createBaseClient(
           if (Number.isFinite(nav.responseStart)) {
             props.ttfb = Math.round(nav.responseStart)
           }
-          if (typeof nav.responseStatus === "number" && nav.responseStatus > 0) {
+          if (
+            typeof nav.responseStatus === "number" &&
+            nav.responseStatus > 0
+          ) {
             responseStatus = nav.responseStatus
           }
         }
@@ -262,9 +301,9 @@ export function createBaseClient(
         // ignore
       }
     }
-    send("pageview", referrer, normalizeProps(props))
+    send("pageview", normalizeProps(props))
     if (responseStatus === 404) {
-      send("not_found", referrer, normalizeProps({ path }))
+      send("not_found", normalizeProps({ path }))
     }
   }
 
@@ -278,14 +317,15 @@ export function createBaseClient(
     ) {
       return
     }
-    if (!path) path = pagePath()
-    send(trimmed, document.referrer, normalizeProps(props))
+    send(trimmed, normalizeProps(props))
   }
 
   const identifyAgent = (input: AgentIdentifyInput) => {
     if (!input || typeof input !== "object" || Array.isArray(input)) return
     const provider =
-      typeof input.provider === "string" ? input.provider.trim().slice(0, 64) : ""
+      typeof input.provider === "string"
+        ? input.provider.trim().slice(0, 64)
+        : ""
     const agent =
       typeof input.agent === "string" ? input.agent.trim().slice(0, 128) : ""
     const runtime =
@@ -293,7 +333,6 @@ export function createBaseClient(
     const taskId =
       typeof input.taskId === "string" ? input.taskId.trim().slice(0, 128) : ""
     if (!provider && !agent) return
-    if (!path) path = pagePath()
     const actor = {
       type: "agent" as const,
       provider: provider || undefined,
@@ -307,16 +346,7 @@ export function createBaseClient(
       ...(runtime ? { runtime } : {}),
       ...(taskId ? { task_id: taskId } : {}),
     })
-    post(collectUrl, {
-      name: "agent_identify",
-      path: path || pagePath(),
-      referrer: document.referrer || "",
-      screen: screenSize(),
-      actor,
-      anonymousId: anonymousId || undefined,
-      sessionId: currentSessionId() || undefined,
-      props,
-    })
+    send("agent_identify", props)
   }
 
   if (autoPageviews) {
@@ -336,41 +366,14 @@ export function createBaseClient(
     }
     addEventListener("popstate", () => trackPage("popstate"))
     addEventListener("hashchange", () => trackPage("hashchange"))
-    captureUtms()
     trackPage("load")
   }
 
   const stopAutoTrack = installAutoTracking(track, options.autoTrack)
 
-  const recordingsUrl = options.recordingsUrl
-    ? new URL(options.recordingsUrl)
-    : new URL("/api/v1/recordings", collectUrl)
-  const stopRecording =
-    installRecorder && options.record?.enabled
-      ? installRecorder({
-          writeKey,
-          recordingsUrl,
-          options: options.record,
-          getIdentity: () => ({
-            anonymousId,
-            sessionId: currentSessionId(),
-            actor: agentSession
-              ? {
-                  type: "agent",
-                  provider: agentSession.provider,
-                  agent: agentSession.agent,
-                  runtime: agentSession.runtime,
-                  taskId: agentSession.taskId,
-                }
-              : undefined,
-          }),
-        })
-      : undefined
-
   return {
     track,
     agent: { identify: identifyAgent },
     stopAutoTrack,
-    stopRecording,
   }
 }

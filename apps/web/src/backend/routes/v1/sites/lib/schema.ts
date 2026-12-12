@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { validTimeZone } from "../../../../lib/calendar"
 
 const hostnamePattern =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/
@@ -135,7 +136,7 @@ export const statsQuerySchema = z.object({
   end: z.string().trim().min(1),
   grain: z.enum(grains).optional(),
   breakdown: z.enum(breakdowns).optional(),
-  tz: z.string().trim().min(1).max(64).optional(),
+  tz: z.string().trim().min(1).max(64).refine(validTimeZone).optional(),
   actor: z.enum(actorFilterValues).optional(),
   actor_provider: filterValue.optional(),
   actor_purpose: filterValue.optional(),

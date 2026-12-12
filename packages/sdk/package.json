@@ -19,21 +19,17 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
+  "files": ["dist"],
   "scripts": {
-    "build": "bun run build:esm && bun run build:iife && bun run build:replay && bun run build:browser-script && bun run build:types",
+    "build": "bun run build:esm && bun run build:iife && bun run build:browser-script && bun run build:types",
     "build:esm": "bun build ./src/index.ts --outdir=dist --format=esm --target=browser --sourcemap=external",
     "build:iife": "bun build ./src/auto.ts --outfile=dist/zani.js --format=iife --target=browser --minify",
-    "build:replay": "bun build ./src/replay-auto.ts --outfile=dist/zani-replay.js --format=iife --target=browser --minify",
     "build:browser-script": "bun run ./scripts/emit-browser-script.ts",
     "build:types": "tsc -p tsconfig.json --emitDeclarationOnly",
     "check-types": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@rrweb/record": "^2.3.1",
-    "@rrweb/types": "^2.3.1",
-    "@zani-analytics/shared": "workspace:*",
-    "rrweb": "^2.3.1"
+    "@zani-analytics/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~6"

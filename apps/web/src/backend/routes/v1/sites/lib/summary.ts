@@ -1,7 +1,10 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm"
+import { and, eq, exists, gte, lt, sql } from "drizzle-orm"
 
 import { event, site } from "../../../../db/schema"
-import { humanTrafficCondition, liveEventCondition } from "../../../../lib/actor"
+import {
+  humanTrafficCondition,
+  liveEventCondition,
+} from "../../../../lib/actor"
 import type { Database } from "../../../../lib/db"
 
 import { asNumber, trafficConditions } from "./stats"
@@ -41,10 +44,8 @@ export async function loadSiteSummaries(
   const windowStart = now - windowMs
   const previousStart = windowStart - windowMs
   const onlineSince = now - onlineWindowMs
-  const lastBucket = Math.floor(now / stepMs) * stepMs
-  const firstBucket = lastBucket - (buckets - 1) * stepMs
-  // D1 binds numbers as floats, so divide-then-multiply needs an explicit floor.
-  const bucket = sql<number>`cast((${event.timestamp} / ${stepMs}) as integer) * ${stepMs}`
+  const bucket = sql<number>`cast(((${event.timestamp} - ${windowStart}) / ${stepMs}) as integer)`
+  const currentPage = sql`${event.timestamp} >= ${windowStart} and ${event.name} = 'pageview'`
   const conditions = trafficConditions({
     breakdown: undefined,
     eventFilter: undefined,
@@ -52,16 +53,24 @@ export async function loadSiteSummaries(
 
   const [sites, traffic, series] = await Promise.all([
     db
-      .select({ id: site.id })
+      .select({
+        id: site.id,
+        hasEvents: exists(
+          db
+            .select({ id: event.id })
+            .from(event)
+            .where(and(eq(event.siteId, site.id), liveEventCondition()))
+        ),
+      })
       .from(site)
       .where(eq(site.workspaceId, workspaceId)),
     db
       .select({
         siteId: event.siteId,
-        visitors: sql<number>`count(distinct case when ${event.timestamp} >= ${windowStart} then ${event.visitorId} end)`,
-        previousVisitors: sql<number>`count(distinct case when ${event.timestamp} < ${windowStart} then ${event.visitorId} end)`,
-        views: sql<number>`coalesce(sum(case when ${event.timestamp} >= ${windowStart} then 1 else 0 end), 0)`,
-        online: sql<number>`count(distinct case when ${event.timestamp} >= ${onlineSince} and ${humanTrafficCondition()} then ${event.visitorId} end)`,
+        visitors: sql<number>`count(distinct case when ${currentPage} then ${event.visitorId} end)`,
+        previousVisitors: sql<number>`count(distinct case when ${event.timestamp} < ${windowStart} and ${event.name} = 'pageview' then ${event.visitorId} end)`,
+        views: sql<number>`coalesce(sum(case when ${currentPage} then 1 else 0 end), 0)`,
+        online: sql<number>`count(distinct case when ${event.timestamp} >= ${onlineSince} then ${event.visitorId} end)`,
       })
       .from(event)
       .innerJoin(site, eq(site.id, event.siteId))
@@ -70,7 +79,8 @@ export async function loadSiteSummaries(
           eq(site.workspaceId, workspaceId),
           gte(event.timestamp, previousStart),
           lt(event.timestamp, now),
-          ...conditions
+          humanTrafficCondition(),
+          liveEventCondition()
         )
       )
       .groupBy(event.siteId),
@@ -85,7 +95,7 @@ export async function loadSiteSummaries(
       .where(
         and(
           eq(site.workspaceId, workspaceId),
-          gte(event.timestamp, firstBucket),
+          gte(event.timestamp, windowStart),
           lt(event.timestamp, now),
           ...conditions
         )
@@ -104,33 +114,7 @@ export async function loadSiteSummaries(
     perBucket.set(asNumber(row.bucket), asNumber(row.visitors))
   }
 
-  const quietSiteIds = sites
-    .map(({ id }) => id)
-    .filter((id) => {
-      const row = trafficBySite.get(id)
-      return (
-        asNumber(row?.visitors) === 0 &&
-        asNumber(row?.previousVisitors) === 0 &&
-        asNumber(row?.views) === 0
-      )
-    })
-
-  const seenQuietSites = new Set(
-    (
-      await Promise.all(
-        quietSiteIds.map(async (id) => {
-          const [row] = await db
-            .select({ id: event.id })
-            .from(event)
-            .where(and(eq(event.siteId, id), liveEventCondition()))
-            .limit(1)
-          return row ? id : null
-        })
-      )
-    ).filter((id): id is string => id !== null)
-  )
-
-  return sites.map(({ id }) => {
+  return sites.map(({ id, hasEvents }) => {
     const row = trafficBySite.get(id)
     const perBucket = seriesBySite.get(id)
     const visitors = asNumber(row?.visitors)
@@ -138,7 +122,7 @@ export async function loadSiteSummaries(
     const views = asNumber(row?.views)
     const points = Array.from(
       { length: buckets },
-      (_, index) => perBucket?.get(firstBucket + index * stepMs) ?? 0
+      (_, index) => perBucket?.get(index) ?? 0
     )
     return {
       siteId: id,
@@ -146,11 +130,7 @@ export async function loadSiteSummaries(
       previousVisitors,
       views,
       online: asNumber(row?.online),
-      hasEvents:
-        visitors > 0 ||
-        previousVisitors > 0 ||
-        views > 0 ||
-        seenQuietSites.has(id),
+      hasEvents: Boolean(hasEvents),
       points,
     }
   })

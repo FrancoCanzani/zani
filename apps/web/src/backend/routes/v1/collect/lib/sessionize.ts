@@ -1,4 +1,8 @@
-import type { ActorType, IngestChannel, SessionKind } from "@zani-analytics/shared"
+import type {
+  ActorType,
+  IngestChannel,
+  SessionKind,
+} from "@zani-analytics/shared"
 
 import { sha256Hex } from "../../../../lib/utils"
 
@@ -6,10 +10,6 @@ import { privacyIds } from "./identity"
 
 const crawlerVisitMs = 15 * 60 * 1000
 const dayMs = 24 * 60 * 60 * 1000
-export const browserSessionTimeoutMs = 30 * 60 * 1000
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export type SessionizeInput = {
   secret: string
@@ -47,10 +47,6 @@ function normalizeTaskId(value: string | undefined): string {
   return value.trim().slice(0, 128)
 }
 
-function isUuid(value: string | undefined): value is string {
-  return Boolean(value && uuidPattern.test(value))
-}
-
 export async function sessionize(
   input: SessionizeInput
 ): Promise<SessionizeResult> {
@@ -67,12 +63,16 @@ export async function sessionize(
       "task",
       taskId,
     ])
-    const visitorId = isUuid(input.anonymousId)
-      ? input.anonymousId
-      : await digestId(input.secret, [input.siteId, "task-visitor", taskId])
+    const visitorId =
+      input.anonymousId ??
+      (await digestId(input.secret, [input.siteId, "task-visitor", taskId]))
     return {
       visitorId,
-      sessionId: journeyId,
+      sessionId: await digestId(input.secret, [
+        journeyId,
+        input.ingestChannel,
+        visitorId,
+      ]),
       journeyId,
       sessionKind:
         input.ingestChannel === "server" ? "server_task" : "browser_agent",
@@ -106,37 +106,24 @@ export async function sessionize(
     }
   }
 
-  const fallback = await privacyIds({
-    secret: input.secret,
-    siteId: input.siteId,
-    ip: input.ip,
-    userAgent: input.userAgent,
-    now: input.now,
-  })
-
-  const visitorId = isUuid(input.anonymousId)
-    ? input.anonymousId
-    : fallback.visitorId
-
-  const sessionId = isUuid(input.clientSessionId)
-    ? input.clientSessionId
-    : fallback.sessionId
-
-  if (input.ingestChannel === "server") {
-    return {
-      visitorId,
-      sessionId,
-      journeyId: sessionId,
-      sessionKind: "server_activity",
-      taskId: "",
-    }
-  }
-
-  return {
+  const fallback =
+    input.anonymousId && input.clientSessionId
+      ? { visitorId: input.anonymousId, sessionId: input.clientSessionId }
+      : await privacyIds(input)
+  const visitorId = input.anonymousId ?? fallback.visitorId
+  const sessionKind =
+    input.ingestChannel === "server"
+      ? "server_activity"
+      : isAgent
+        ? "browser_agent"
+        : "browser_human"
+  const sessionId = await digestId(input.secret, [
+    input.siteId,
+    sessionKind,
+    input.actorType,
     visitorId,
-    sessionId,
-    journeyId: sessionId,
-    sessionKind: isAgent ? "browser_agent" : "browser_human",
-    taskId: "",
-  }
+    input.clientSessionId ?? fallback.sessionId,
+  ])
+
+  return { visitorId, sessionId, journeyId: sessionId, sessionKind, taskId: "" }
 }

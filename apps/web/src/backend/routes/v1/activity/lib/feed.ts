@@ -1,9 +1,8 @@
-import { and, desc, eq, gte, inArray, lt, ne, type SQL } from "drizzle-orm"
+import { and, desc, eq, gte, lt, ne, type SQL } from "drizzle-orm"
 
 import {
   analyticsSession,
   event,
-  sessionRecording,
   visitor,
 } from "../../../../db/schema"
 import { liveEventCondition } from "../../../../lib/actor"
@@ -27,7 +26,6 @@ export type ActivityItem =
       kind: "pageview" | "event"
       id: string
       sessionId: string
-      recordingId: string | null
       at: number
       name: string
       path: string
@@ -45,7 +43,6 @@ export type ActivityItem =
       kind: "signup"
       id: string
       sessionId: string
-      recordingId: string | null
       at: number
       firstSource: string
       lastSource: string
@@ -75,11 +72,16 @@ async function loadTraffic(
   })
   if (actorClause) conditions.push(actorClause)
   conditions.push(liveEventCondition())
-  if (query.event === undefined) conditions.push(ne(event.name, "identify"))
+  if (query.type === "pageviews") {
+    conditions.push(eq(event.name, "pageview"))
+  } else {
+    conditions.push(ne(event.name, "signup"))
+    if (query.event === undefined) {
+      conditions.push(ne(event.name, "identify"), ne(event.name, "agent_identify"))
+    }
+  }
   if (query.source) {
-    conditions.push(
-      await sourceCondition(db, siteId, range, query.source, query.source_op ?? "is")
-    )
+    conditions.push(sourceCondition(query.source, query.source_op))
   }
   const propExists = propFilterExistsCondition(query)
   if (propExists) conditions.push(propExists)
@@ -110,7 +112,6 @@ async function loadTraffic(
     kind: row.name === "pageview" ? ("pageview" as const) : ("event" as const),
     id: row.id,
     sessionId: row.sessionId,
-    recordingId: null,
     at: row.at,
     name: row.name,
     path: row.path,
@@ -146,9 +147,7 @@ async function loadSignups(
   if (actorClause) conditions.push(actorClause)
   conditions.push(liveEventCondition())
   if (query.source) {
-    conditions.push(
-      await sourceCondition(db, siteId, range, query.source, query.source_op ?? "is")
-    )
+    conditions.push(sourceCondition(query.source, query.source_op))
   }
   const propExists = propFilterExistsCondition(query)
   if (propExists) conditions.push(propExists)
@@ -190,11 +189,10 @@ async function loadSignups(
     kind: "signup" as const,
     id: row.id,
     sessionId: row.sessionId,
-    recordingId: null,
     at: row.at,
     firstSource: sourceFor(
-      row.firstUtmSource || row.utmSource,
-      row.firstReferrerHost || row.referrerHost
+      row.firstUtmSource ?? row.utmSource,
+      row.firstReferrerHost ?? row.referrerHost
     ),
     lastSource: sourceFor(row.utmSource, row.referrerHost),
     landing: row.landingPath || "/",
@@ -232,35 +230,7 @@ export async function loadActivity(
     .sort((a, b) => b.at - a.at)
     .slice(0, activityLimit)
 
-  const sessionIds = [
-    ...new Set(items.map((item) => item.sessionId).filter(Boolean)),
-  ]
-  if (sessionIds.length > 0) {
-    const recordings = await db
-      .select({
-        id: sessionRecording.id,
-        sessionId: sessionRecording.sessionId,
-      })
-      .from(sessionRecording)
-      .where(
-        and(
-          eq(sessionRecording.siteId, siteId),
-          inArray(sessionRecording.sessionId, sessionIds)
-        )
-      )
-      .orderBy(desc(sessionRecording.startedAt))
-    const bySession = new Map<string, string>()
-    for (const row of recordings) {
-      if (!bySession.has(row.sessionId)) {
-        bySession.set(row.sessionId, row.id)
-      }
-    }
-    for (const item of items) {
-      item.recordingId = bySession.get(item.sessionId) ?? null
-    }
-  }
-
-  const hasMore = groups.some((group) => group.length === activityLimit)
+  const hasMore = items.length === activityLimit
   return {
     items,
     nextBefore:

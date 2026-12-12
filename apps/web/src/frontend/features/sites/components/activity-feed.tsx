@@ -3,8 +3,7 @@ import {
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
-import { BadgeCheckIcon, DownloadIcon, PlayIcon } from "lucide-react"
+import { BadgeCheckIcon, DownloadIcon } from "lucide-react"
 import { Suspense, useCallback, useState } from "react"
 
 import { Segmented } from "@components/segmented"
@@ -191,18 +190,6 @@ function SessionDrawer({
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
-                {session.recordingId ? (
-                  <Button asChild size="xs">
-                    <Link
-                      to="/$slug/$siteId/replay"
-                      params={{ slug, siteId }}
-                      search={{ recordingId: session.recordingId }}
-                    >
-                      <PlayIcon data-icon="inline-start" />
-                      Watch replay
-                    </Link>
-                  </Button>
-                ) : null}
                 <Button
                   type="button"
                   size="xs"
@@ -375,12 +362,6 @@ function FeedList({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <ItemBody item={item} />
               </span>
-              {item.recordingId ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                  <PlayIcon className="size-2.5 fill-current" />
-                  Replay
-                </span>
-              ) : null}
               <time
                 dateTime={new Date(item.at).toISOString()}
                 title={new Date(item.at).toLocaleString()}

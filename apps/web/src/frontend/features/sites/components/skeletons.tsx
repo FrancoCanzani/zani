@@ -297,57 +297,6 @@ export function ActivityPageSkeleton() {
   )
 }
 
-export function ReplayStageSkeleton() {
-  return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-      <div className="flex min-h-80 aspect-video w-full items-center justify-center bg-muted/30 p-6">
-        <Skeleton className="size-12 rounded-full" />
-      </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2">
-        <Skeleton className="size-6 rounded-md" />
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-6 w-24 rounded-md" />
-        <Skeleton className="ml-auto h-6 w-14 rounded-md" />
-      </div>
-      <div className="px-3 pb-3">
-        <Skeleton className="h-2 w-full rounded-full" />
-      </div>
-    </section>
-  )
-}
-
-export function ReplayPageSkeleton() {
-  return (
-    <div className="grid gap-3 pb-24 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
-      <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-card p-4">
-        <h2 className="text-[15px] font-normal tracking-tight">Sessions</h2>
-        <div className="mt-3 mb-1 flex h-6 items-center justify-between gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
-          <span className="flex-1" />
-          <span className="w-16 text-right">Length</span>
-        </div>
-        <div className="space-y-1">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between gap-3 px-2 py-1.5"
-            >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <Skeleton
-                  className="h-4"
-                  style={{ width: `${72 - (index % 3) * 14}%` }}
-                />
-                <Skeleton className="h-3 w-28" />
-              </div>
-              <Skeleton className="h-3.5 w-10 shrink-0" />
-            </div>
-          ))}
-        </div>
-      </section>
-      <ReplayStageSkeleton />
-    </div>
-  )
-}
-
 export function SettingsSectionSkeleton({
   title,
   rows = 3,

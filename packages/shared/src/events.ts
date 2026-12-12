@@ -12,6 +12,7 @@ export type AnalyticsEventName =
   | (string & {})
 
 export type CollectEventPayload = {
+  eventId?: string
   name?: AnalyticsEventName
   path: string
   referrer?: string

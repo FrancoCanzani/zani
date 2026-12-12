@@ -1,8 +1,5 @@
-import {
-  changePercent,
-  type SiteStats,
-  type TrafficGoalRow,
-} from "../api"
+import { changePercent, formatRate } from "../lib/metrics"
+import type { SiteStats, TrafficGoalRow } from "../api"
 import {
   formatDurationMs,
   metricLabels,
@@ -18,11 +15,6 @@ type Kpi = {
   delta: number | null
   invert?: boolean
   graphable: boolean
-}
-
-function formatRate(value: number | null) {
-  if (value == null) return "—"
-  return `${Math.round(value * 1000) / 10}%`
 }
 
 function DeltaBadge({ value, invert }: { value: number; invert?: boolean }) {
@@ -52,6 +44,7 @@ export function KpiCards({
   goal,
   previousGoal,
   showDeltas = true,
+  events = false,
 }: {
   totals: SiteStats
   previousTotals: SiteStats
@@ -60,6 +53,7 @@ export function KpiCards({
   goal?: TrafficGoalRow
   previousGoal?: TrafficGoalRow
   showDeltas?: boolean
+  events?: boolean
 }) {
   const kpis: Kpi[] = goal
     ? [
@@ -88,10 +82,7 @@ export function KpiCards({
           delta:
             previousGoal?.conversionRate == null || goal.conversionRate == null
               ? null
-              : changePercent(
-                  goal.conversionRate,
-                  previousGoal.conversionRate
-                ),
+              : changePercent(goal.conversionRate, previousGoal.conversionRate),
           graphable: false,
         },
       ]
@@ -112,7 +103,7 @@ export function KpiCards({
         },
         {
           metric: "views",
-          label: metricLabels.views,
+          label: events ? "Events" : metricLabels.views,
           value: totals.views.toLocaleString(),
           delta: changePercent(totals.views, previousTotals.views),
           graphable: true,
@@ -120,8 +111,11 @@ export function KpiCards({
         {
           metric: "bounce",
           label: metricLabels.bounce,
-          value: `${totals.bounceRate}%`,
-          delta: changePercent(totals.bounceRate, previousTotals.bounceRate),
+          value: totals.bounceRate == null ? "—" : `${totals.bounceRate}%`,
+          delta:
+            totals.bounceRate == null || previousTotals.bounceRate == null
+              ? null
+              : changePercent(totals.bounceRate, previousTotals.bounceRate),
           invert: true,
           graphable: true,
         },

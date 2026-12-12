@@ -196,7 +196,7 @@ export async function ingestServerEvent(
     props.push(prop)
   }
 
-  await db.insert(event).values({
+  const insertEvent = db.insert(event).values({
     id: eventId,
     siteId: matched.id,
     timestamp,
@@ -211,7 +211,7 @@ export async function ingestServerEvent(
     simulationId: "",
   })
 
-  await touchAnalyticsSession(db, {
+  const touch = touchAnalyticsSession(db, {
     siteId: matched.id,
     session,
     actorType: actorFields.actorType,
@@ -225,7 +225,7 @@ export async function ingestServerEvent(
   })
 
   if (props.length > 0) {
-    await db.insert(eventProp).values(
+    const insertProps = db.insert(eventProp).values(
       props.map((prop) => ({
         id: newId(),
         eventId,
@@ -235,6 +235,9 @@ export async function ingestServerEvent(
         value: prop.value,
       }))
     )
+    await db.batch([insertEvent, touch, insertProps])
+  } else {
+    await db.batch([insertEvent, touch])
   }
 
   return { ok: true, eventId, path: dims.path, name: dims.name }

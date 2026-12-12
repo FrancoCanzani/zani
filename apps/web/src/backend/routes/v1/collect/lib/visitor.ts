@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 
 import { visitor } from "../../../../db/schema"
 import { createDb } from "../../../../lib/db"
@@ -17,7 +17,7 @@ export type FirstTouch = {
   firstUtmTerm: string
 }
 
-export async function upsertVisitor(
+export function upsertVisitor(
   db: Db,
   input: {
     siteId: string
@@ -28,65 +28,33 @@ export async function upsertVisitor(
     email?: string
   }
 ) {
-  let [existing] = await db
-    .select()
-    .from(visitor)
-    .where(
-      and(
-        eq(visitor.siteId, input.siteId),
-        eq(visitor.anonymousId, input.anonymousId)
-      )
-    )
-    .limit(1)
-
   const userId = input.userId?.trim() ?? ""
   const email = input.email?.trim().toLowerCase() ?? ""
   const identifying = Boolean(userId || email)
-
-  if (!existing) {
-    try {
-      await db.insert(visitor).values({
-        id: newId(),
-        siteId: input.siteId,
-        anonymousId: input.anonymousId,
-        userId,
-        email,
-        ...input.firstTouch,
-        firstSeenAt: input.now,
-        lastSeenAt: input.now,
-        identifiedAt: identifying ? input.now : null,
-      })
-      return
-    } catch {
-      // Concurrent first-touch inserts race on visitor_site_anonymous_idx.
-      const [raced] = await db
-        .select()
-        .from(visitor)
-        .where(
-          and(
-            eq(visitor.siteId, input.siteId),
-            eq(visitor.anonymousId, input.anonymousId)
-          )
-        )
-        .limit(1)
-      if (!raced) throw new Error("visitor upsert race missed existing row")
-      existing = raced
-    }
-  }
-
-  const patch: {
-    lastSeenAt: number
-    userId?: string
-    email?: string
-    identifiedAt?: number
-  } = {
-    lastSeenAt: input.now,
-  }
-  if (userId) patch.userId = userId
-  if (email) patch.email = email
-  if (identifying && existing.identifiedAt === null) {
-    patch.identifiedAt = input.now
-  }
-
-  await db.update(visitor).set(patch).where(eq(visitor.id, existing.id))
+  return db
+    .insert(visitor)
+    .values({
+      id: newId(),
+      siteId: input.siteId,
+      anonymousId: input.anonymousId,
+      userId,
+      email,
+      ...input.firstTouch,
+      firstSeenAt: input.now,
+      lastSeenAt: input.now,
+      identifiedAt: identifying ? input.now : null,
+    })
+    .onConflictDoUpdate({
+      target: [visitor.siteId, visitor.anonymousId],
+      set: {
+        lastSeenAt: sql`max(${visitor.lastSeenAt}, ${input.now})`,
+        ...(userId ? { userId } : {}),
+        ...(email ? { email } : {}),
+        ...(identifying
+          ? {
+              identifiedAt: sql`coalesce(${visitor.identifiedAt}, ${input.now})`,
+            }
+          : {}),
+      },
+    })
 }

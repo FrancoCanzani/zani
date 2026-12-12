@@ -13,6 +13,7 @@ const anonymousIdSchema = z
   .uuid()
 
 export const collectBodySchema = z.object({
+  eventId: z.uuid().optional(),
   name: z.string().trim().max(32).optional(),
   path: z.string().trim().min(1).max(2048),
   referrer: z.string().trim().max(2048).optional(),

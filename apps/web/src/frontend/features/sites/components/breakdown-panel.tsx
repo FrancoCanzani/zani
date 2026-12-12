@@ -1,11 +1,9 @@
-import {
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query"
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { cn } from "cn"
-import { BadgeCheckIcon, DownloadIcon } from "lucide-react"
+import { BadgeCheckIcon, DownloadIcon, InfoIcon } from "lucide-react"
 import { Suspense, lazy, useMemo, useState } from "react"
 
+import { Tooltip, TooltipTrigger, TooltipContent } from "@components/ui/tooltip"
 import { Segmented } from "@components/segmented"
 import { Button } from "@components/ui/button"
 import {
@@ -17,6 +15,7 @@ import {
   SheetTrigger,
 } from "@components/ui/sheet"
 
+import { formatShare } from "../lib/metrics"
 import {
   siteStatsQueryOptions,
   type StatsFilters,
@@ -47,8 +46,7 @@ const visibleRows = 8
 
 // Same height as the list header, rows, and view-all button.
 function listSlotHeight(rowCount: number) {
-  const shown =
-    rowCount === 0 ? visibleRows : Math.min(rowCount, visibleRows)
+  const shown = rowCount === 0 ? visibleRows : Math.min(rowCount, visibleRows)
   const header = 40
   const rows = shown * 30 + Math.max(0, shown - 1) * 2
   const viewAll = rowCount > visibleRows ? 28 : 0
@@ -75,14 +73,6 @@ function statusTone(dimension: Breakdown, value: string) {
   }
   if (value === "404") return "text-[#b38748] dark:text-[#deb06c]"
   return ""
-}
-
-function formatShare(count: number, total: number) {
-  if (total <= 0 || count <= 0) return "0%"
-  const pct = Math.min(100, (count / total) * 100)
-  if (pct >= 0.1) return `${Math.round(pct * 10) / 10}%`
-  if (pct >= 0.01) return `${Math.round(pct * 100) / 100}%`
-  return "<0.01%"
 }
 
 const actorColors: Record<string, string> = {
@@ -138,9 +128,7 @@ function ActorDonut({
   const slices = useMemo(() => {
     if (total <= 0 || nonZero.length === 0) return []
     const minSweep = nonZero.length > 1 ? 0.04 : 0
-    const rawSweeps = nonZero.map(
-      (row) => (row.count / total) * Math.PI * 2
-    )
+    const rawSweeps = nonZero.map((row) => (row.count / total) * Math.PI * 2)
     const adjusted = rawSweeps.map((sweep) => Math.max(sweep, minSweep))
     const adjustedSum = adjusted.reduce((sum, sweep) => sum + sweep, 0)
     const scale = (Math.PI * 2) / adjustedSum
@@ -183,8 +171,7 @@ function ActorDonut({
             />
           ) : (
             slices.map((slice) => {
-              const dimmed =
-                hovered !== null && hovered !== slice.row.value
+              const dimmed = hovered !== null && hovered !== slice.row.value
               return (
                 <path
                   key={slice.row.value || "(none)"}
@@ -275,7 +262,6 @@ function RowList({
   total,
   activeValue,
   valueLabel,
-  alwaysShowShare = false,
   onSelect,
 }: {
   dimension: Breakdown
@@ -284,7 +270,6 @@ function RowList({
   total: number
   activeValue: string | undefined
   valueLabel: string
-  alwaysShowShare?: boolean
   onSelect: (key: FilterKey, value: string) => void
 }) {
   const max = Math.max(1, ...rows.map((row) => row.count))
@@ -295,6 +280,7 @@ function RowList({
       <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
         <span className="text-right">{valueLabel}</span>
+        <span className="w-16 text-right">Share</span>
       </div>
       <ul className="space-y-0.5">
         {rows.map((row) => {
@@ -329,14 +315,7 @@ function RowList({
                   <span className="text-right text-muted-foreground">
                     {row.count.toLocaleString()}
                   </span>
-                  <span
-                    className={cn(
-                      "overflow-hidden text-right text-xs text-tertiary-foreground transition-all duration-150",
-                      alwaysShowShare
-                        ? "ml-2 w-11 opacity-100"
-                        : "ml-0 w-0 opacity-0 can-hover:group-hover/panel:ml-2 can-hover:group-hover/panel:w-11 can-hover:group-hover/panel:opacity-100"
-                    )}
-                  >
+                  <span className="ml-3 w-16 text-right text-xs text-tertiary-foreground">
                     {formatShare(row.count, total)}
                   </span>
                 </span>
@@ -549,7 +528,8 @@ function BreakdownBody({
               variant="ghost"
               className="w-full text-muted-foreground"
             >
-              View all {rows.length.toLocaleString()}
+              {data.truncated ? "Top" : "View all"}{" "}
+              {rows.length.toLocaleString()}
             </Button>
           </SheetTrigger>
           <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
@@ -582,12 +562,7 @@ function BreakdownBody({
                   onSelect={onSelect}
                 />
               ) : (
-                <RowList
-                  {...listProps}
-                  rows={rows}
-                  alwaysShowShare
-                  onSelect={onSelect}
-                />
+                <RowList {...listProps} rows={rows} onSelect={onSelect} />
               )}
             </div>
           </SheetContent>
@@ -641,6 +616,15 @@ export function BreakdownPanel({
           ? `Events · ${search.event}`
           : panel.title
 
+  const explanation =
+    tab.key === "entry" || tab.key === "exit"
+      ? `The ${tab.key === "entry" ? "first" : "last"} page of each matching visit can fall outside this period. Selecting a page filters by path anywhere in a visit.`
+      : panel.id === "sources" && valueLabel === "Visitors"
+        ? search.goal && search.goal_op !== "is_not"
+          ? "A source gets credit if the visitor reached the goal at or after visiting from that source. Several sources can get credit for the same visitor."
+          : "Each visitor counts once per source. Visitors can appear in several rows, so shares can add up to more than 100%."
+        : null
+
   function prefetch(breakdown: Breakdown) {
     void queryClient
       .query(siteStatsQueryOptions(slug, siteId, breakdown, range, filters))
@@ -650,7 +634,25 @@ export function BreakdownPanel({
   return (
     <section className="group/panel flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-normal tracking-tight">{title}</h2>
+        <h2 className="text-[15px] font-normal tracking-tight">
+          {title}
+          {explanation && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`How ${tab.label} is counted`}
+                  className="ml-1 inline-flex align-middle text-muted-foreground"
+                >
+                  <InfoIcon className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                {explanation}
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </h2>
         {showTabs ? (
           <Segmented
             label={`${title} breakdown`}

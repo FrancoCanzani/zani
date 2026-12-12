@@ -7,7 +7,6 @@ import { remove } from "./delete"
 import { get } from "./get"
 import { patch } from "./patch"
 import { post } from "./post"
-import { siteRecordings } from "./recordings"
 
 export const sites = new Hono<AppEnv>()
   .route("/", get)
@@ -15,4 +14,3 @@ export const sites = new Hono<AppEnv>()
   .route("/", patch)
   .route("/", remove)
   .route("/:siteId/activity", activity)
-  .route("/:siteId/recordings", siteRecordings)

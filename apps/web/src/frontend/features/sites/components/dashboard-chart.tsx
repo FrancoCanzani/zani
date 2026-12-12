@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import {
   Area,
   Bar,
@@ -17,13 +17,12 @@ import {
 
 import { formatCount } from "@lib/utils"
 
+import { formatShare } from "../lib/metrics"
+import { bucketStarts } from "../../../../backend/lib/calendar"
 import type { StatsPoint, StatsRange } from "../api"
 import {
-  dayMs,
   formatDurationMs,
-  hourMs,
   metricLabels,
-  zonedOffsetMs,
   type Grain,
   type ChartTrafficMetric,
 } from "../lib/search"
@@ -36,23 +35,6 @@ const actorSeries = [
   { key: "actorCrawler", label: "Crawler", color: "#deb06c", opacity: 0.8 },
   { key: "actorBot", label: "Bot", color: "#a4a6b0", opacity: 0.72 },
 ] as const
-
-function bucketSize(grain: Grain) {
-  switch (grain) {
-    case "minute":
-      return 60_000
-    case "hour":
-      return hourMs
-    case "day":
-      return dayMs
-    case "week":
-      return 7 * dayMs
-    default: {
-      const exhaustive: never = grain
-      return exhaustive
-    }
-  }
-}
 
 function formatTick(ms: number, grain: Grain, timeZone: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -77,6 +59,7 @@ function formatBucket(ms: number, grain: Grain, timeZone: string) {
         month: "short",
         day: "numeric",
         hour: "numeric",
+        timeZoneName: "shortOffset",
       })
     case "day":
       return format(ms, { weekday: "short", month: "short", day: "numeric" })
@@ -110,22 +93,14 @@ function pointValue(point: StatsPoint, metric: ChartTrafficMetric) {
     case "views":
       return point.views
     case "bounce":
-      return point.bounceRate ?? 0
+      return point.bounceRate ?? null
     case "duration":
-      return point.durationMs ?? 0
+      return point.durationMs ?? null
     default: {
       const exhaustive: never = metric
       return exhaustive
     }
   }
-}
-
-function formatShare(count: number, total: number) {
-  if (total <= 0 || count <= 0) return "0%"
-  const pct = Math.min(100, (count / total) * 100)
-  if (pct >= 0.1) return `${Math.round(pct * 10) / 10}%`
-  if (pct >= 0.01) return `${Math.round(pct * 100) / 100}%`
-  return "<0.01%"
 }
 
 function formatChartValue(metric: ChartTrafficMetric, value: number) {
@@ -152,6 +127,7 @@ export function DashboardChart({
   framed = true,
   label,
   actor,
+  now,
   showActorShare = true,
 }: {
   points: StatsPoint[]
@@ -165,17 +141,14 @@ export function DashboardChart({
   framed?: boolean
   label?: string
   actor?: string
+  now: number
   showActorShare?: boolean
 }) {
   const grain = range.grain
-  const [now] = useState(() => Date.now())
-  const rows = useMemo<ChartRow[]>(() => {
-    const size = bucketSize(grain)
-    const offset = zonedOffsetMs(now, timeZone)
-    const bucketOf = (ms: number, step = size) =>
-      Math.floor((ms + offset) / step) * step - offset
+  const { rows, aligned } = useMemo(() => {
     const startMs = Date.parse(range.start)
     const endMs = Date.parse(range.end)
+    const starts = bucketStarts(startMs, endMs, grain, timeZone)
     const pointByBucket = new Map(
       points
         .filter((point) => point.bucket !== null)
@@ -186,27 +159,26 @@ export function DashboardChart({
         .filter((point) => point.bucket !== null)
         .map((point) => [point.bucket as number, pointValue(point, metric)])
     )
-    const prevSize = bucketSize(previousRange?.grain ?? grain)
-    const prevStartMs = previousRange
-      ? Date.parse(previousRange.start)
-      : startMs - (endMs - startMs)
-    const prevEndMs = previousRange ? Date.parse(previousRange.end) : startMs
-    const firstPrevious = bucketOf(prevStartMs, prevSize)
+    const previousStarts = previousRange
+      ? bucketStarts(
+          Date.parse(previousRange.start),
+          Date.parse(previousRange.end),
+          previousRange.grain,
+          timeZone
+        )
+      : []
+    const empty = metric === "bounce" || metric === "duration" ? null : 0
     const result: ChartRow[] = []
-    for (
-      let bucket = bucketOf(startMs), index = 0;
-      bucket < endMs;
-      bucket += size, index += 1
-    ) {
-      const prevBucket = firstPrevious + index * prevSize
+    for (const [index, bucket] of starts.entries()) {
+      const prevBucket = previousStarts[index]
       const point = pointByBucket.get(bucket)
       const future = bucket > now
       result.push({
         bucket,
-        value: future ? null : point ? pointValue(point, metric) : 0,
+        value: future ? null : point ? pointValue(point, metric) : empty,
         previous: compare
-          ? prevBucket < prevEndMs
-            ? (previousByBucket.get(prevBucket) ?? 0)
+          ? prevBucket !== undefined
+            ? (previousByBucket.get(prevBucket) ?? empty)
             : null
           : null,
         actorTotal: point?.actorTotal ?? 0,
@@ -214,10 +186,15 @@ export function DashboardChart({
         actorAgent: future ? null : (point?.actorAgent ?? 0),
         actorCrawler: future ? null : (point?.actorCrawler ?? 0),
         actorBot: future ? null : (point?.actorBot ?? 0),
-        partial: bucket + size > now,
+        partial: (starts[index + 1] ?? endMs) > now,
       })
     }
-    return result
+    return {
+      rows: result,
+      aligned:
+        previousRange?.grain === grain &&
+        previousStarts.length === starts.length,
+    }
   }, [
     points,
     previousPoints,
@@ -259,7 +236,16 @@ export function DashboardChart({
     metric === "visitors" &&
     showActorShare &&
     (actor === undefined || actor === "all") &&
-    actorTotals.sum > 0
+    actorTotals.sum > 0 &&
+    rows.every(
+      (row) =>
+        row.value === null ||
+        row.value ===
+          (row.actorHuman ?? 0) +
+            (row.actorAgent ?? 0) +
+            (row.actorCrawler ?? 0) +
+            (row.actorBot ?? 0)
+    )
   const seriesLabel = label ?? metricLabels[metric]
 
   const chartConfig = {
@@ -280,10 +266,17 @@ export function DashboardChart({
     return rows[rowIndex]?.bucket ?? 0
   })
 
-  const showLegend = showActorBars || compare
+  const showComparison = compare && aligned
+  const showLegend = showActorBars || showComparison
 
   const chart = (
     <>
+      {compare && !aligned ? (
+        <p className="mb-2 text-center text-xs text-muted-foreground">
+          Only totals are compared because the periods use different chart
+          intervals.
+        </p>
+      ) : null}
       {showLegend ? (
         <div className="mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
@@ -309,7 +302,7 @@ export function DashboardChart({
                 </span>
               ))
             : null}
-          {compare ? (
+          {showComparison ? (
             <span className="flex items-center gap-1.5">
               <span
                 aria-hidden
@@ -410,11 +403,15 @@ export function DashboardChart({
                   <dl className="space-y-1">
                     <TooltipRow
                       label={seriesLabel}
-                      value={formatChartValue(metric, row.value ?? 0)}
+                      value={
+                        row.value === null
+                          ? "—"
+                          : formatChartValue(metric, row.value)
+                      }
                     />
-                    {compare && row.previous !== null ? (
+                    {showComparison && row.previous !== null ? (
                       <TooltipRow
-                        label="Previous"
+                        label={compareLabel}
                         value={formatChartValue(metric, row.previous)}
                         muted
                       />
@@ -467,7 +464,7 @@ export function DashboardChart({
                 />
               ))
             : null}
-          {compare ? (
+          {showComparison ? (
             <Line
               dataKey="previous"
               type="monotone"

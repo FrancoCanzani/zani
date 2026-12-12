@@ -300,7 +300,7 @@ export function FilterMenu({
               slug={slug}
               siteId={siteId}
               range={range}
-              filters={filters}
+              filters={panel.category.id === "actor" && !search.actor ? { ...filters, actor: "all" } : filters}
               option={panel.option}
               selected={parseFilterValues(search[panel.option.filterKey])}
               operator={operatorFromSearch(search, panel.option.filterKey)}

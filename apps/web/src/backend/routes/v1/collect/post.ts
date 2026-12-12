@@ -1,4 +1,5 @@
 import { zValidator } from "@hono/zod-validator"
+import type { BatchItem } from "drizzle-orm/batch"
 import { eq } from "drizzle-orm"
 import { Hono } from "hono"
 
@@ -23,69 +24,41 @@ import {
   normalizeEvent,
   normalizePath,
   normalizeProps,
+  normalizeUtm,
+  referrerParts,
 } from "./lib/normalize"
 import { originAllowed, originHost } from "./lib/origin"
-import { collectBodySchema } from "./lib/schema"
+import { collectBodySchema, type CollectBody } from "./lib/schema"
 import { sessionize } from "./lib/sessionize"
 import { touchAnalyticsSession } from "./lib/touch-session"
 import { upsertVisitor, type FirstTouch } from "./lib/visitor"
 
-function firstTouchFromBody(
-  body: {
-    firstPath?: string
-    firstReferrer?: string
-    firstUtmSource?: string
-    firstUtmMedium?: string
-    firstUtmCampaign?: string
-    firstUtmContent?: string
-    firstUtmTerm?: string
-    path: string
-    referrer?: string
-    utmSource?: string
-    utmMedium?: string
-    utmCampaign?: string
-    utmContent?: string
-    utmTerm?: string
-  },
+export function firstTouchFromBody(
+  body: CollectBody,
   siteDomain: string
 ): FirstTouch {
-  const path = normalizePath(body.firstPath ?? body.path) ?? ""
-  const referrerRaw = body.firstReferrer ?? body.referrer
-  let firstReferrerHost = ""
-  let firstReferrerPath = ""
-  if (referrerRaw?.trim()) {
-    try {
-      const url = new URL(referrerRaw.trim())
-      const host = url.hostname.toLowerCase().replace(/\.$/, "")
-      if (host && host !== siteDomain.toLowerCase()) {
-        firstReferrerHost = host
-        let referrerPath = url.pathname || "/"
-        if (!referrerPath.startsWith("/")) referrerPath = `/${referrerPath}`
-        if (referrerPath.length > 1024)
-          referrerPath = referrerPath.slice(0, 1024)
-        firstReferrerPath = referrerPath
-      }
-    } catch {
-      // ignore malformed first referrer
-    }
-  }
-  const utm = (value: string | undefined) => {
-    if (!value) return ""
-    const trimmed = value.trim().slice(0, 80)
-    for (const char of trimmed) {
-      if (char.charCodeAt(0) < 32) return ""
-    }
-    return trimmed
-  }
+  const snapshot = body.firstPath !== undefined
+  const referrer = referrerParts(
+    snapshot ? body.firstReferrer : body.referrer,
+    siteDomain
+  )
   return {
-    firstPath: path,
-    firstReferrerHost,
-    firstReferrerPath,
-    firstUtmSource: utm(body.firstUtmSource ?? body.utmSource),
-    firstUtmMedium: utm(body.firstUtmMedium ?? body.utmMedium),
-    firstUtmCampaign: utm(body.firstUtmCampaign ?? body.utmCampaign),
-    firstUtmContent: utm(body.firstUtmContent ?? body.utmContent),
-    firstUtmTerm: utm(body.firstUtmTerm ?? body.utmTerm),
+    firstPath: normalizePath(body.firstPath ?? body.path) ?? "",
+    firstReferrerHost: referrer.host,
+    firstReferrerPath: referrer.path,
+    firstUtmSource: normalizeUtm(
+      snapshot ? body.firstUtmSource : body.utmSource
+    ),
+    firstUtmMedium: normalizeUtm(
+      snapshot ? body.firstUtmMedium : body.utmMedium
+    ),
+    firstUtmCampaign: normalizeUtm(
+      snapshot ? body.firstUtmCampaign : body.utmCampaign
+    ),
+    firstUtmContent: normalizeUtm(
+      snapshot ? body.firstUtmContent : body.utmContent
+    ),
+    firstUtmTerm: normalizeUtm(snapshot ? body.firstUtmTerm : body.utmTerm),
   }
 }
 
@@ -117,17 +90,6 @@ export const post = new Hono<AppEnv>().post(
     const userAgent = c.req.header("user-agent") ?? ""
     const now = Date.now()
 
-    if (body.anonymousId) {
-      await upsertVisitor(db, {
-        siteId: matched.id,
-        anonymousId: body.anonymousId,
-        now,
-        firstTouch: firstTouchFromBody(body, matched.domain),
-        userId: body.userId,
-        email: body.email,
-      })
-    }
-
     const dims = normalizeEvent(body, {
       siteDomain: matched.domain,
       userAgent,
@@ -138,7 +100,9 @@ export const post = new Hono<AppEnv>().post(
       return c.json({ error: "invalid_event" as const }, 400)
     }
 
-    const eventId = newId()
+    const eventId = body.eventId
+      ? await sha256Hex(matched.id + "\0" + body.eventId)
+      : newId()
     const props = normalizeProps(dims.name, body.props)
     const selfReported = sanitizeSelfReportedActor({
       type: body.actor?.type,
@@ -213,7 +177,7 @@ export const post = new Hono<AppEnv>().post(
       mergedProps.push(prop)
     }
 
-    await db.insert(event).values({
+    const insertEvent = db.insert(event).values({
       id: eventId,
       siteId: matched.id,
       timestamp: now,
@@ -228,7 +192,7 @@ export const post = new Hono<AppEnv>().post(
       simulationId: "",
     })
 
-    await touchAnalyticsSession(db, {
+    const touch = touchAnalyticsSession(db, {
       siteId: matched.id,
       session,
       actorType: actorFields.actorType,
@@ -241,17 +205,45 @@ export const post = new Hono<AppEnv>().post(
       simulationId: "",
     })
 
-    if (mergedProps.length > 0) {
-      await db.insert(eventProp).values(
-        mergedProps.map((prop) => ({
-          id: newId(),
-          eventId,
+    const writes: BatchItem<"sqlite">[] = [touch]
+    if (body.anonymousId) {
+      writes.push(
+        upsertVisitor(db, {
           siteId: matched.id,
-          timestamp: now,
-          key: prop.key,
-          value: prop.value,
-        }))
+          anonymousId: body.anonymousId,
+          now,
+          firstTouch: firstTouchFromBody(body, matched.domain),
+          userId: body.userId,
+          email: body.email,
+        })
       )
+    }
+
+    if (mergedProps.length > 0) {
+      writes.push(
+        db.insert(eventProp).values(
+          mergedProps.map((prop) => ({
+            id: newId(),
+            eventId,
+            siteId: matched.id,
+            timestamp: now,
+            key: prop.key,
+            value: prop.value,
+          }))
+        )
+      )
+    }
+
+    try {
+      await db.batch([insertEvent, ...writes])
+    } catch (error) {
+      if (!body.eventId) throw error
+      const [stored] = await db
+        .select({ siteId: event.siteId })
+        .from(event)
+        .where(eq(event.id, eventId))
+      if (stored?.siteId !== matched.id) throw error
+      return c.body(null, 204)
     }
 
     if (dims.name === "pageview" && isHumanActor(actor.type)) {

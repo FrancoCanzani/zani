@@ -46,8 +46,8 @@ export type StatsPoint = {
   aiFetches?: number
   aiReferrals?: number
   humanVisitors?: number
-  bounceRate?: number
-  durationMs?: number
+  bounceRate?: number | null
+  durationMs?: number | null
   actorTotal?: number
   actorHuman?: number
   actorAgent?: number
@@ -75,7 +75,7 @@ export type SiteStats = {
   views: number
   visitors: number
   sessions: number
-  bounceRate: number
+  bounceRate: number | null
   viewsPerVisit: number
   averageDurationMs: number | null
   hasEvents: boolean
@@ -618,28 +618,6 @@ export function statsQueryFromSearch(search: StatsSearch): StatsQuery {
   }
 }
 
-export function previousStatsRange(range: StatsRange): StatsRange {
-  const startMs = Date.parse(range.start)
-  const endMs = Date.parse(range.end)
-  const duration = Math.max(0, endMs - startMs)
-  return {
-    start: new Date(startMs - duration).toISOString(),
-    end: new Date(startMs).toISOString(),
-    grain: range.grain,
-    tz: range.tz,
-  }
-}
-
-
-export function changePercent(
-  current: number,
-  previous: number
-): number | null {
-  if (!Number.isFinite(current) || !Number.isFinite(previous)) return null
-  if (previous === 0) return current === 0 ? 0 : null
-  if (previous < 0) return null
-  return Math.round(((current - previous) / previous) * 100)
-}
 
 export type PreloadStatsSearch = StatsSearch &
   Pick<SiteSearch, "compare" | "compareFrom" | "compareTo">
@@ -653,19 +631,18 @@ export function prefetchSiteStats(
 ) {
   const { range, filters } = statsQueryFromSearch(search)
   const comparison = comparisonRangeFromSearch(search as SiteSearch, range)
-  const previous = {
-    ...(comparison ?? previousStatsRange(range)),
-    tz: range.tz,
-  }
   const swallow = () => undefined
 
   void queryClient
     .query(siteStatsQueryOptions(slug, siteId, undefined, range, filters))
     .catch(swallow)
 
-  void queryClient
-    .query(siteStatsQueryOptions(slug, siteId, undefined, previous, filters))
-    .catch(swallow)
+  if (comparison) {
+    const previous = { ...comparison, tz: range.tz }
+    void queryClient
+      .query(siteStatsQueryOptions(slug, siteId, undefined, previous, filters))
+      .catch(swallow)
+  }
 
   if (!options?.includeBreakdowns) return
 
@@ -700,7 +677,6 @@ export type ActivityItem =
       kind: "pageview" | "event"
       id: string
       sessionId: string
-      recordingId: string | null
       at: number
       name: string
       path: string
@@ -718,7 +694,6 @@ export type ActivityItem =
       kind: "signup"
       id: string
       sessionId: string
-      recordingId: string | null
       at: number
       firstSource: string
       lastSource: string
@@ -779,7 +754,6 @@ export type SessionDetail = {
     device: string
     os: string
     source: string
-    recordingId: string | null
   }
   visitor: {
     userId: string | null
@@ -816,147 +790,6 @@ export function sessionDetailQueryOptions(
     enabled: Boolean(sessionId),
     staleTime: statsStaleMs,
   })
-}
-
-export type SessionRecording = {
-  id: string
-  sessionId: string
-  visitorId?: string
-  journeyId?: string
-  actorType: string
-  actorProvider?: string
-  sessionKind: string
-  simulationId?: string
-  status: "recording" | "completed" | "incomplete" | "failed"
-  startedAt: number
-  endedAt?: number
-  durationMs: number
-  chunkCount: number
-  byteSize: number
-  entryPath?: string
-  retentionDays: number
-}
-
-export type SessionRecordingList = {
-  recordings: SessionRecording[]
-  nextCursor?: string
-}
-
-export function recordingsQueryOptions(
-  slug: string,
-  siteId: string,
-  filters?: {
-    sessionId?: string
-    journeyId?: string
-    path?: string
-    actorType?: "human" | "agent" | "crawler" | "bot" | "unknown"
-  }
-) {
-  return infiniteQueryOptions({
-    queryKey: ["recordings", slug, siteId, filters ?? {}] as const,
-    queryFn: async ({ pageParam }) =>
-      requireJson<SessionRecordingList>(
-        await api.workspaces[":slug"].sites[":siteId"].recordings.$get({
-          param: { slug, siteId },
-          query: {
-            ...(filters?.sessionId ? { sessionId: filters.sessionId } : {}),
-            ...(filters?.journeyId ? { journeyId: filters.journeyId } : {}),
-            ...(filters?.path ? { path: filters.path } : {}),
-            ...(filters?.actorType ? { actorType: filters.actorType } : {}),
-            ...(pageParam ? { cursor: pageParam } : {}),
-            limit: "20",
-          },
-        }),
-        "recordings"
-      ),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page) => page.nextCursor,
-    staleTime: statsStaleMs,
-  })
-}
-
-export function recordingDetailQueryOptions(
-  slug: string,
-  siteId: string,
-  recordingId: string
-) {
-  return queryOptions({
-    queryKey: ["recording", slug, siteId, recordingId] as const,
-    queryFn: async () =>
-      requireJson<{
-        recording: SessionRecording
-        chunks: Array<{
-          seq: number
-          byteSize: number
-          eventCount: number
-          startedAt: number
-          endedAt: number
-        }>
-      }>(
-        await api.workspaces[":slug"].sites[":siteId"].recordings[
-          ":recordingId"
-        ].$get({
-          param: { slug, siteId, recordingId },
-        }),
-        "recording"
-      ),
-    staleTime: statsStaleMs,
-  })
-}
-
-export async function fetchRecordingEvents(
-  slug: string,
-  siteId: string,
-  recordingId: string
-) {
-  const events: unknown[] = []
-  let fromSeq = 0
-  for (let i = 0; i < 100; i += 1) {
-    const page = await requireJson<{
-      events: unknown[]
-      nextSeq?: number
-      complete: boolean
-    }>(
-      await api.workspaces[":slug"].sites[":siteId"].recordings[
-        ":recordingId"
-      ].events.$get({
-        param: { slug, siteId, recordingId },
-        query: { fromSeq: String(fromSeq), limit: "20" },
-      }),
-      "events"
-    )
-    events.push(...page.events)
-    if (page.complete || page.nextSeq === undefined) break
-    fromSeq = page.nextSeq
-  }
-  return events
-}
-
-export function recordingEventsQueryOptions(
-  slug: string,
-  siteId: string,
-  recordingId: string,
-  completed = false
-) {
-  return queryOptions({
-    queryKey: ["recording-events", slug, siteId, recordingId] as const,
-    queryFn: () => fetchRecordingEvents(slug, siteId, recordingId),
-    staleTime: completed ? Infinity : statsStaleMs,
-  })
-}
-
-export async function deleteRecording(
-  slug: string,
-  siteId: string,
-  recordingId: string
-) {
-  const response = await api.workspaces[":slug"].sites[":siteId"].recordings[
-    ":recordingId"
-  ].$delete({
-    param: { slug, siteId, recordingId },
-  })
-  if (!response.ok) throw new Error("Could not delete recording.")
-  return requireJson<{ ok: true }>(response, "ok")
 }
 
 export type AiReport = {
@@ -1014,7 +847,6 @@ export type AiReport = {
     durationMs: number
     pageviewCount: number
     converted: boolean
-    recordingId: string | null
   }>
 }
 

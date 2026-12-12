@@ -1,4 +1,4 @@
-import { browserScript, replayScript } from "@zani-analytics/sdk/browser-script"
+import { browserScript } from "@zani-analytics/sdk/browser-script"
 
 const headers = {
   "content-type": "text/javascript; charset=utf-8",
@@ -7,8 +7,4 @@ const headers = {
 
 export function scriptResponse() {
   return new Response(browserScript, { headers })
-}
-
-export function replayScriptResponse() {
-  return new Response(replayScript, { headers })
 }

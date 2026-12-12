@@ -99,12 +99,13 @@ export function LiveDashboard() {
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
-        <Stat label="Online now" value={online.data?.online ?? 0} />
+        <Stat label="Humans online" value={online.data?.online ?? 0} />
         <Stat label="Visitors · 30 min" value={totals.data.visitors} />
-        <Stat label="Pageviews · 30 min" value={totals.data.views} />
+        <Stat label={search.event ? "Events · 30 min" : "Pageviews · 30 min"} value={totals.data.views} />
       </div>
 
       <DashboardChart
+        now={now}
         points={
           goalNarrowsToConversions(search)
             ? (totals.data.conversionPoints ?? [])
@@ -117,6 +118,7 @@ export function LiveDashboard() {
           goalNarrowsToConversions(search) ? "Unique conversions" : undefined
         }
         compare={false}
+        showActorShare={!search.goal && filters.actor === "all"}
         timeZone={timeZone}
       />
 

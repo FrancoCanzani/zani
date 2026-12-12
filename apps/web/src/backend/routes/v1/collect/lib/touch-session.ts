@@ -6,7 +6,7 @@ import type { SessionizeResult } from "./sessionize"
 
 type Db = ReturnType<typeof createDb>
 
-export async function touchAnalyticsSession(
+export function touchAnalyticsSession(
   db: Db,
   input: {
     siteId: string
@@ -24,7 +24,7 @@ export async function touchAnalyticsSession(
   const isPageview = input.eventName === "pageview"
   const simulationId = input.simulationId?.trim() || ""
   const actorVerified = input.actorVerified ? 1 : 0
-  await db
+  return db
     .insert(analyticsSession)
     .values({
       id: input.session.sessionId,
@@ -49,14 +49,16 @@ export async function touchAnalyticsSession(
     .onConflictDoUpdate({
       target: analyticsSession.id,
       set: {
+        startedAt: sql`min(${analyticsSession.startedAt}, ${input.timestamp})`,
+        entryPath: sql`case when ${input.timestamp} < ${analyticsSession.startedAt} then ${input.path} else ${analyticsSession.entryPath} end`,
         endedAt: sql`max(${analyticsSession.endedAt}, ${input.timestamp})`,
         eventCount: sql`${analyticsSession.eventCount} + 1`,
         pageviewCount: isPageview
           ? sql`${analyticsSession.pageviewCount} + 1`
           : sql`${analyticsSession.pageviewCount}`,
-        exitPath: input.path,
+        exitPath: sql`case when ${input.timestamp} >= ${analyticsSession.endedAt} then ${input.path} else ${analyticsSession.exitPath} end`,
         landingPath: isPageview
-          ? sql`case when ${analyticsSession.landingPath} = '' then ${input.path} else ${analyticsSession.landingPath} end`
+          ? sql`case when ${analyticsSession.landingPath} = '' or ${input.timestamp} < ${analyticsSession.startedAt} then ${input.path} else ${analyticsSession.landingPath} end`
           : sql`${analyticsSession.landingPath}`,
         actorType: input.actorType,
         actorProvider: input.actorProvider,

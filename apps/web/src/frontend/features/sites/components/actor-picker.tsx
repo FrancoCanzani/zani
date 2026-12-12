@@ -29,7 +29,7 @@ export function ActorPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={value === "all" ? "outline" : "secondary"}
+          variant={value === "human" ? "outline" : "secondary"}
           size="xs"
           className="gap-1.5"
           aria-label="Actor"
@@ -50,7 +50,7 @@ export function ActorPicker({
             key={id}
             type="button"
             className={cn(
-              "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-7 pl-2 text-xs outline-none select-none hover:bg-accent hover:text-accent-foreground",
+              "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-7 pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring select-none hover:bg-accent hover:text-accent-foreground",
               value === id && "bg-accent text-accent-foreground"
             )}
             onClick={() => {

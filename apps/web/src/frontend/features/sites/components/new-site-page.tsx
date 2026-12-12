@@ -39,7 +39,7 @@ function agentPrompt(site: CreatedSite) {
     "",
     `<script defer data-key="${site.writeKey}" data-track-outbound="true" src="${origin}/script.js"></script>`,
     "",
-    `Add that once before </body>. On Next.js, put it in the root layout. Otherwise put it in the main HTML file. It records pageviews and outbound links for ${site.domain} only. Add data-replay="true" to also enable session replay.`,
+    `Add that once before </body>. On Next.js, put it in the root layout. Otherwise put it in the main HTML file. It records pageviews and outbound links for ${site.domain} only.`,
     "",
     'After signup, call zani.track("signup", { plan: "free" }) or define a conversion in site settings.',
     "",

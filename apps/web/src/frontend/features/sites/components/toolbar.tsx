@@ -12,6 +12,7 @@ import { RangePicker } from "./range-picker"
 import {
   activeFilterChips,
   clearFilterPatch,
+  defaultActor,
   filterKeys,
   filterLabels,
   filterOperatorLabels,
@@ -22,8 +23,8 @@ import {
   type SiteSearch,
 } from "../lib/search"
 
-function dateInputValue(iso: string, timeZone: string) {
-  const { year, month, day } = zonedParts(Date.parse(iso), timeZone)
+function dateInputValue(ms: number, timeZone: string) {
+  const { year, month, day } = zonedParts(ms, timeZone)
   if ([year, month, day].some(Number.isNaN)) return ""
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
 }
@@ -76,7 +77,6 @@ type ToolbarSurface =
   | "traffic"
   | "ai"
   | "activity"
-  | "replay"
   | "other"
 
 function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
@@ -101,16 +101,6 @@ function useToolbarSurface(slug: string, siteId: string): ToolbarSurface {
     })
   ) {
     return "activity"
-  }
-  if (
-    matchRoute({
-      to: "/$slug/$siteId/replay",
-      params,
-      fuzzy: false,
-      includeSearch: false,
-    })
-  ) {
-    return "replay"
   }
   if (
     matchRoute({
@@ -144,7 +134,7 @@ export function Toolbar({
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
   const showFilter = surface === "traffic" || surface === "activity"
   const showActor =
-    surface === "traffic" || surface === "activity" || surface === "replay"
+    surface === "traffic" || surface === "activity"
   const showRange =
     surface === "traffic" || surface === "ai" || surface === "activity"
   return (
@@ -173,10 +163,10 @@ export function Toolbar({
 
       {showActor && !search.live ? (
         <ActorPicker
-          value={search.actor ?? "all"}
+          value={search.actor ?? defaultActor(search)}
           onChange={(next) =>
             patchSearch({
-              actor: next === "all" ? undefined : next,
+              actor: next === defaultActor(search) ? undefined : next,
             })
           }
         />
@@ -186,8 +176,8 @@ export function Toolbar({
         <>
           <RangePicker
             range={search.range}
-            from={search.from ?? dateInputValue(range.start, timeZone)}
-            to={search.to ?? dateInputValue(range.end, timeZone)}
+            from={search.from ?? dateInputValue(Date.parse(range.start), timeZone)}
+            to={search.to ?? dateInputValue(Date.parse(range.end) - 1, timeZone)}
             timeZone={timeZone}
             localTz={localTz}
             label={rangeTriggerLabel(search)}

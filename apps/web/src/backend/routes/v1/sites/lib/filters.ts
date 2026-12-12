@@ -1,5 +1,5 @@
 import type { AnyColumn, SQL } from "drizzle-orm"
-import { and, eq, inArray, notInArray, or, sql } from "drizzle-orm"
+import { and, eq, or, sql } from "drizzle-orm"
 
 import { event, eventProp } from "../../../../db/schema"
 
@@ -23,9 +23,7 @@ export function joinFilterValues(values: string[]): string | undefined {
   return cleaned.join(multiValueSeparator)
 }
 
-export function parseFilterOperator(
-  value: string | undefined
-): FilterOperator {
+export function parseFilterOperator(value: string | undefined): FilterOperator {
   if (value && filterOperators.includes(value as FilterOperator)) {
     return value as FilterOperator
   }
@@ -43,7 +41,7 @@ export function pathPatternToLike(pattern: string) {
 }
 
 export function columnMatch(
-  column: AnyColumn,
+  column: AnyColumn | SQL<string>,
   operator: FilterOperator,
   values: string[]
 ): SQL | undefined {
@@ -51,12 +49,12 @@ export function columnMatch(
   switch (operator) {
     case "is":
       return values.length === 1
-        ? eq(column, values[0]!)
-        : inArray(column, values)
+        ? sql`${column} = ${values[0]!}`
+        : sql`${column} in ${values}`
     case "is_not":
       return values.length === 1
         ? sql`${column} != ${values[0]!}`
-        : notInArray(column, values)
+        : sql`${column} not in ${values}`
     case "contains": {
       const parts = values.map(
         (value) =>
@@ -79,9 +77,7 @@ export function columnMatch(
 }
 
 export type FilterQuery = Partial<Record<FilterKey, string | undefined>> &
-  Partial<
-    Record<`${Exclude<FilterKey, "actor">}_op`, string | undefined>
-  > & {
+  Partial<Record<`${Exclude<FilterKey, "actor">}_op`, string | undefined>> & {
     goal?: string
   }
 
@@ -116,25 +112,24 @@ const stringFilterKeys = [
   >
 >
 
-const dimensionColumns: Record<(typeof stringFilterKeys)[number], AnyColumn> =
-  {
-    actor_provider: event.actorProvider,
-    path: event.path,
-    referrer: event.referrerHost,
-    referrer_path: event.referrerPath,
-    country: event.country,
-    city: event.city,
-    browser: event.browser,
-    device: event.device,
-    os: event.os,
-    screen: event.screen,
-    event: event.name,
-    utm_source: event.utmSource,
-    utm_medium: event.utmMedium,
-    utm_campaign: event.utmCampaign,
-    utm_content: event.utmContent,
-    utm_term: event.utmTerm,
-  }
+const dimensionColumns: Record<(typeof stringFilterKeys)[number], AnyColumn> = {
+  actor_provider: event.actorProvider,
+  path: event.path,
+  referrer: event.referrerHost,
+  referrer_path: event.referrerPath,
+  country: event.country,
+  city: event.city,
+  browser: event.browser,
+  device: event.device,
+  os: event.os,
+  screen: event.screen,
+  event: event.name,
+  utm_source: event.utmSource,
+  utm_medium: event.utmMedium,
+  utm_campaign: event.utmCampaign,
+  utm_content: event.utmContent,
+  utm_term: event.utmTerm,
+}
 
 export function stringFilterConditions(query: FilterQuery): SQL[] {
   const conditions: SQL[] = []
@@ -172,15 +167,6 @@ export function propFilterConditions(query: FilterQuery): SQL[] {
     if (match) conditions.push(match)
   }
   return conditions
-}
-
-export function hasPropFilters(query: FilterQuery) {
-  return (
-    parseFilterValues(query.prop).length > 0 ||
-    parseFilterValues(query.prop_value).length > 0 ||
-    parseFilterValues(query.actor_purpose).length > 0 ||
-    parseFilterValues(query.http_status).length > 0
-  )
 }
 
 export function propFilterExistsCondition(query: FilterQuery): SQL | undefined {

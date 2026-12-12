@@ -22,12 +22,16 @@ export function isReservedConversionName(name: string) {
   return (systemEventNames as readonly string[]).includes(name)
 }
 
-export function parseConversionKind(value: string | null | undefined): ConversionKind {
+export function parseConversionKind(
+  value: string | null | undefined
+): ConversionKind {
   return value === "page" ? "page" : "event"
 }
 
 export function conversionMatchCondition(
-  definitions: Array<Pick<ConversionDefinition, "kind" | "eventName" | "pathPattern">>
+  definitions: Array<
+    Pick<ConversionDefinition, "kind" | "eventName" | "pathPattern">
+  >
 ): SQL | undefined {
   const parts: SQL[] = []
   const eventNames = definitions
@@ -96,6 +100,16 @@ export type TrafficGoalRow = {
   conversionRate: number | null
 }
 
+export function visitorAudience(where: SQL | undefined) {
+  return sql`exists (
+    select 1 from (
+      select ${event.visitorId} as who, min(${event.timestamp}) as first_at
+      from ${event} where ${where} group by ${event.visitorId}
+    ) as audience
+    where audience.who = ${event.visitorId} and audience.first_at <= ${event.timestamp}
+  )`
+}
+
 export async function loadTrafficGoals(
   db: Database,
   siteId: string,
@@ -105,33 +119,21 @@ export async function loadTrafficGoals(
   const definitions = await listConversionDefinitions(db, siteId)
   if (definitions.length === 0) return []
 
-  const rows = await Promise.all(
-    definitions.map(async (definition) => {
-      const match = conversionMatchCondition([definition])
-      if (!match) {
-        return {
-          id: definition.id,
-          kind: definition.kind,
-          label: definition.label,
-          match:
-            definition.kind === "page"
-              ? definition.pathPattern
-              : definition.eventName,
-          uniques: 0,
-          total: 0,
-          conversionRate: null as number | null,
-        }
-      }
-      const [totals] = await db
-        .select({
-          total: sql<number>`count(*)`,
-          uniques: sql<number>`count(distinct ${event.visitorId})`,
-        })
-        .from(event)
-        .where(and(goalScope, match))
-      const total = asNumber(totals?.total)
-      const uniques = asNumber(totals?.uniques)
-      return {
+  const rows: TrafficGoalRow[] = []
+  // Limit bound parameters while sharing the audience scan across goals.
+  for (let offset = 0; offset < definitions.length; offset += 10) {
+    const group = definitions.slice(offset, offset + 10)
+    const fields: Record<string, SQL<number>> = {}
+    for (const [index, definition] of group.entries()) {
+      const match = conversionMatchCondition([definition]) ?? sql`0`
+      fields[`total${index}`] = sql<number>`count(*) filter (where ${match})`
+      fields[`unique${index}`] =
+        sql<number>`count(distinct ${event.visitorId}) filter (where ${match})`
+    }
+    const [counts] = await db.select(fields).from(event).where(goalScope)
+    for (const [index, definition] of group.entries()) {
+      const uniques = asNumber(counts?.[`unique${index}`])
+      rows.push({
         id: definition.id,
         kind: definition.kind,
         label: definition.label,
@@ -140,13 +142,15 @@ export async function loadTrafficGoals(
             ? definition.pathPattern
             : definition.eventName,
         uniques,
-        total,
-        conversionRate: visitors > 0 ? Math.min(1, uniques / visitors) : null,
-      }
-    })
-  )
+        total: asNumber(counts?.[`total${index}`]),
+        conversionRate: visitors > 0 ? uniques / visitors : null,
+      })
+    }
+  }
 
-  return rows.sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+  return rows.sort(
+    (a, b) => b.total - a.total || a.label.localeCompare(b.label)
+  )
 }
 
 export async function loadGoalSeries(
@@ -156,7 +160,7 @@ export async function loadGoalSeries(
   match: SQL,
   timeZone?: string
 ) {
-  const bucket = bucketSql(range.grain, timeZone)
+  const bucket = bucketSql(range, timeZone)
   const rows = await db
     .select({
       bucket,
@@ -186,6 +190,19 @@ function goalVisitorSelect(goalScope: SQL | undefined, match: SQL) {
 }
 
 export function goalVisitorCondition(
+  goalScope: SQL | undefined,
+  match: SQL
+): SQL {
+  return sql`exists (
+    select 1 from (
+      select ${event.visitorId} as who, max(${event.timestamp}) as last_at
+      from ${event} where ${and(goalScope, match)} group by ${event.visitorId}
+    ) as conversions
+    where conversions.who = ${event.visitorId} and conversions.last_at >= ${event.timestamp}
+  )`
+}
+
+export function goalVisitorIncludedCondition(
   goalScope: SQL | undefined,
   match: SQL
 ): SQL {

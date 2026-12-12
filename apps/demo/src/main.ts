@@ -128,8 +128,6 @@ function installSdk(): Promise<void> {
     script.dataset.key = writeKey
     script.dataset.zaniSdk = "1"
     script.dataset.interactions = "all"
-    script.dataset.replay = "true"
-    script.dataset.replayBlock = "[data-zani-ignore]"
     script.addEventListener("load", () => resolve(), { once: true })
     script.addEventListener("error", () => resolve(), { once: true })
     document.head.appendChild(script)

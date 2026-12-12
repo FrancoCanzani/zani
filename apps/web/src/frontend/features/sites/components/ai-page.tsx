@@ -1,12 +1,11 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { cn } from "cn"
 import {
   AlertTriangleIcon,
   BadgeCheckIcon,
   CheckCircle2Icon,
   DownloadIcon,
-  PlayIcon,
   RefreshCwIcon,
   ShieldAlertIcon,
 } from "lucide-react"
@@ -24,6 +23,7 @@ import {
 } from "@components/ui/sheet"
 import { formatRelative } from "@lib/utils"
 
+import { formatShare } from "../lib/metrics"
 import {
   siteAiAuditQueryOptions,
   siteAiQueryOptions,
@@ -33,6 +33,8 @@ import {
 import { downloadCsv } from "../lib/csv"
 import { dimensionLabel } from "../lib/dimension-labels"
 import { useSiteSearch } from "../lib/use-site-search"
+import { aiPanels } from "../lib/panels"
+import { BreakdownPanel } from "./breakdown-panel"
 import { DimensionIcon } from "./dimension-icon"
 
 const visibleRows = 8
@@ -40,7 +42,7 @@ const visibleRows = 8
 const platformModes = ["clicks", "citations", "indexed"] as const
 type PlatformMode = (typeof platformModes)[number]
 const platformModeLabels: Record<PlatformMode, string> = {
-  clicks: "Clicks",
+  clicks: "Visitors",
   citations: "Live fetches",
   indexed: "Indexed",
 }
@@ -49,21 +51,13 @@ const pageModes = ["cited", "clicks", "no_clicks", "discovery"] as const
 type PageMode = (typeof pageModes)[number]
 const pageModeLabels: Record<PageMode, string> = {
   cited: "Fetched",
-  clicks: "Clicks",
-  no_clicks: "No clicks",
+  clicks: "Visitors",
+  no_clicks: "No visitors",
   discovery: "Discovery",
 }
 
 const accessModes = ["errors", "robots"] as const
 type AccessMode = (typeof accessModes)[number]
-
-function formatShare(count: number, total: number) {
-  if (total <= 0 || count <= 0) return "0%"
-  const pct = Math.min(100, (count / total) * 100)
-  if (pct >= 0.1) return `${Math.round(pct * 10) / 10}%`
-  if (pct >= 0.01) return `${Math.round(pct * 100) / 100}%`
-  return "<0.01%"
-}
 
 function statusClass(status: string) {
   if (status === "403" || status === "429" || status.startsWith("5")) {
@@ -82,7 +76,7 @@ function SummaryStrip({ report }: { report: AiReport }) {
       value: summary.liveCitations.toLocaleString(),
     },
     {
-      label: "AI clicks",
+      label: "AI visitors",
       value: summary.aiReferrals.toLocaleString(),
     },
     {
@@ -252,7 +246,7 @@ function pageColumnLabel(mode: PageMode) {
     case "no_clicks":
       return "Fetches"
     case "clicks":
-      return "Clicks"
+      return "Visitors"
     case "discovery":
       return "Fetches"
   }
@@ -401,7 +395,7 @@ function PagesCard({
       {rows.length === 0 ? (
         <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
           {mode === "no_clicks"
-            ? "No fetched pages without clicks."
+            ? "No fetched pages without AI visitors."
             : mode === "discovery"
               ? "No fetches for /llms.txt, /robots.txt, or /sitemap.xml yet."
               : "No data in this range."}
@@ -789,13 +783,9 @@ function AccessCard({
 }
 
 function RecentVisitsCard({
-  slug,
-  siteId,
   sessions,
   now,
 }: {
-  slug: string
-  siteId: string
   sessions: AiReport["recentSessions"]
   now: number
 }) {
@@ -805,11 +795,6 @@ function RecentVisitsCard({
         <h2 className="text-[15px] font-normal tracking-tight">
           Recent visits
         </h2>
-        <Button asChild size="xs" variant="ghost" className="text-muted-foreground">
-          <Link to="/$slug/$siteId/replay" params={{ slug, siteId }}>
-            Replays
-          </Link>
-        </Button>
       </div>
 
       {sessions.length === 0 ? (
@@ -842,17 +827,6 @@ function RecentVisitsCard({
                 >
                   {formatRelative(row.startedAt, now)}
                 </time>
-                {row.recordingId ? (
-                  <Link
-                    to="/$slug/$siteId/replay"
-                    params={{ slug, siteId }}
-                    search={{ recordingId: row.recordingId }}
-                    aria-label="Watch replay"
-                    className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <PlayIcon className="size-3" />
-                  </Link>
-                ) : null}
               </li>
             ))}
           </ul>
@@ -864,6 +838,9 @@ function RecentVisitsCard({
 
 export function AiPage() {
   const { slug, siteId, range, search } = useSiteSearch()
+  const navigate = useNavigate()
+  const { range: preset, from, to, tz } = search
+  const period = { range: preset, from, to, tz }
   const [now] = useState(Date.now)
   const { data: report } = useSuspenseQuery(
     siteAiQueryOptions(slug, siteId, range, search.goal)
@@ -894,11 +871,27 @@ export function AiPage() {
           now={now}
         />
         <RecentVisitsCard
-          slug={slug}
-          siteId={siteId}
           sessions={report.recentSessions}
           now={now}
         />
+        {aiPanels.map((panel) => (
+          <BreakdownPanel
+            key={panel.id}
+            panel={panel}
+            slug={slug}
+            siteId={siteId}
+            range={range}
+            filters={{ actor: "all" }}
+            search={{ ...search, actor: "all" }}
+            onSelect={(key, value) => {
+              void navigate({
+                to: "/$slug/$siteId",
+                params: { slug, siteId },
+                search: { ...period, actor: "all", [key]: value },
+              })
+            }}
+          />
+        ))}
       </div>
     </div>
   )

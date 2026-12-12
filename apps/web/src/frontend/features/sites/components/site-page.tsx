@@ -1,7 +1,7 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { Suspense } from "react"
 
-import { previousStatsRange, siteStatsQueryOptions } from "../api"
+import { siteStatsQueryOptions } from "../api"
 import { breakdownPanels } from "../lib/panels"
 import {
   chartMetricFromTraffic,
@@ -34,32 +34,30 @@ export function SitePage() {
 }
 
 function HeroStats() {
-  const {
-    slug,
-    siteId,
-    search,
-    range,
-    filters,
-    timeZone,
-    patchSearch,
-  } = useSiteSearch()
+  const { slug, siteId, search, range, filters, timeZone, patchSearch } =
+    useSiteSearch()
   const comparison = comparisonRangeFromSearch(search, range)
-  const previousRange = {
-    ...(comparison ?? previousStatsRange(range)),
-    tz: range.tz,
-  }
-  const { data: totals } = useSuspenseQuery(
+  const previousRange = comparison ? { ...comparison, tz: range.tz } : undefined
+  const previous = useQuery({
+    ...siteStatsQueryOptions(
+      slug,
+      siteId,
+      undefined,
+      previousRange ?? range,
+      filters
+    ),
+    enabled: Boolean(previousRange),
+  })
+  const { data: totals, dataUpdatedAt } = useSuspenseQuery(
     siteStatsQueryOptions(slug, siteId, undefined, range, filters)
   )
-  const { data: previousTotals } = useSuspenseQuery(
-    siteStatsQueryOptions(slug, siteId, undefined, previousRange, filters)
-  )
+  const previousTotals = previousRange ? previous.data : undefined
   const rawMetric = trafficMetricFromSearch(search.metric)
   const conversionGoal = goalNarrowsToConversions(search)
     ? search.goal
     : undefined
   const goal = totals.goals?.find((row) => row.id === conversionGoal)
-  const previousGoal = previousTotals.goals?.find(
+  const previousGoal = previousTotals?.goals?.find(
     (row) => row.id === conversionGoal
   )
   const metric = goal
@@ -70,30 +68,43 @@ function HeroStats() {
       ? "visitors"
       : rawMetric
   const chartMetric = chartMetricFromTraffic(metric)
-  const compareEnabled = search.compare !== "off"
+  const compareEnabled = Boolean(previousTotals)
   const chartLabel = goal
     ? chartMetric === "views"
       ? "Total conversions"
       : "Unique conversions"
-    : undefined
+    : search.event && chartMetric === "views"
+      ? "Events"
+      : undefined
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <KpiCards
         totals={totals}
-        previousTotals={previousTotals}
+        events={Boolean(search.event)}
+        previousTotals={previousTotals ?? totals}
+        showDeltas={compareEnabled}
         selected={metric}
         goal={goal}
         previousGoal={previousGoal}
         onSelect={(next) => patchSearch({ metric: next })}
       />
       <div className="px-3 pt-1 pb-3 sm:px-4">
+        {previousRange && previous.isError ? (
+          <p
+            role="status"
+            className="text-center text-xs text-muted-foreground"
+          >
+            Could not load the comparison period.
+          </p>
+        ) : null}
         <DashboardChart
+          now={dataUpdatedAt}
           points={goal ? (totals.conversionPoints ?? []) : totals.points}
           previousPoints={
             goal
-              ? (previousTotals.conversionPoints ?? [])
-              : previousTotals.points
+              ? (previousTotals?.conversionPoints ?? [])
+              : (previousTotals?.points ?? [])
           }
           range={range}
           previousRange={previousRange}
@@ -102,10 +113,8 @@ function HeroStats() {
           compare={compareEnabled}
           compareLabel={compareModeLabels[search.compare]}
           timeZone={timeZone}
-          actor={search.actor}
-          showActorShare={
-            !goal && (search.actor === undefined || search.actor === "all")
-          }
+          actor={filters.actor}
+          showActorShare={!goal && filters.actor === "all"}
           framed={false}
         />
       </div>
@@ -114,15 +123,8 @@ function HeroStats() {
 }
 
 function Dashboard() {
-  const {
-    slug,
-    siteId,
-    search,
-    range,
-    filters,
-    patchSearch,
-    toggleFilter,
-  } = useSiteSearch()
+  const { slug, siteId, search, range, filters, patchSearch, toggleFilter } =
+    useSiteSearch()
   const conversionGoal = goalNarrowsToConversions(search)
     ? search.goal
     : undefined
@@ -143,11 +145,6 @@ function Dashboard() {
             range={range}
             filters={filters}
             search={search}
-            valueLabel={
-              panel.id === "events" && conversionGoal
-                ? "Conversions"
-                : "Visitors"
-            }
             onSelect={toggleFilter}
           />
         ))}
