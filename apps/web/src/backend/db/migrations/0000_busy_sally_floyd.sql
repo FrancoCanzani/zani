@@ -24,6 +24,7 @@ CREATE TABLE `analytics_session` (
 	`session_kind` text DEFAULT 'browser_human' NOT NULL,
 	`actor_type` text DEFAULT 'human' NOT NULL,
 	`actor_provider` text DEFAULT '' NOT NULL,
+	`actor_verified` integer DEFAULT 0 NOT NULL,
 	`ingest_channel` text DEFAULT 'browser' NOT NULL,
 	`task_id` text DEFAULT '' NOT NULL,
 	`simulation_id` text DEFAULT '' NOT NULL,
@@ -63,6 +64,7 @@ CREATE TABLE `event` (
 	`screen` text DEFAULT '' NOT NULL,
 	`actor_type` text DEFAULT 'human' NOT NULL,
 	`actor_provider` text DEFAULT '' NOT NULL,
+	`actor_verified` integer DEFAULT 0 NOT NULL,
 	`ingest_channel` text DEFAULT 'browser' NOT NULL,
 	`simulation_id` text DEFAULT '' NOT NULL,
 	`utm_source` text DEFAULT '' NOT NULL,
@@ -169,14 +171,39 @@ CREATE INDEX `site_workspaceId_idx` ON `site` (`workspace_id`);--> statement-bre
 CREATE TABLE `site_conversion` (
 	`id` text PRIMARY KEY NOT NULL,
 	`site_id` text NOT NULL,
-	`event_name` text NOT NULL,
+	`kind` text DEFAULT 'event' NOT NULL,
+	`event_name` text DEFAULT '' NOT NULL,
+	`path_pattern` text DEFAULT '' NOT NULL,
 	`label` text NOT NULL,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`site_id`) REFERENCES `site`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `site_conversion_site_event_idx` ON `site_conversion` (`site_id`,`event_name`);--> statement-breakpoint
+CREATE UNIQUE INDEX `site_conversion_site_kind_match_idx` ON `site_conversion` (`site_id`,`kind`,`event_name`,`path_pattern`);--> statement-breakpoint
 CREATE INDEX `site_conversion_site_created_idx` ON `site_conversion` (`site_id`,`created_at`);--> statement-breakpoint
+CREATE TABLE `site_funnel` (
+	`id` text PRIMARY KEY NOT NULL,
+	`site_id` text NOT NULL,
+	`name` text NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`site_id`) REFERENCES `site`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `site_funnel_site_name_idx` ON `site_funnel` (`site_id`,`name`);--> statement-breakpoint
+CREATE INDEX `site_funnel_site_created_idx` ON `site_funnel` (`site_id`,`created_at`);--> statement-breakpoint
+CREATE TABLE `site_funnel_step` (
+	`id` text PRIMARY KEY NOT NULL,
+	`funnel_id` text NOT NULL,
+	`site_id` text NOT NULL,
+	`conversion_id` text NOT NULL,
+	`position` integer NOT NULL,
+	FOREIGN KEY (`funnel_id`) REFERENCES `site_funnel`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`site_id`) REFERENCES `site`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`conversion_id`) REFERENCES `site_conversion`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `site_funnel_step_funnel_position_idx` ON `site_funnel_step` (`funnel_id`,`position`);--> statement-breakpoint
+CREATE INDEX `site_funnel_step_conversion_idx` ON `site_funnel_step` (`conversion_id`);--> statement-breakpoint
 CREATE TABLE `user` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

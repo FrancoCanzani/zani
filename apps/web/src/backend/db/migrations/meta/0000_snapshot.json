@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7c0c417f-2ebf-43d4-ad51-9359ccaf152e",
+  "id": "fe8fabe7-b20a-4fdf-abcc-dded7fd070e8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -182,6 +182,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "''"
+        },
+        "actor_verified": {
+          "name": "actor_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "ingest_channel": {
           "name": "ingest_channel",
@@ -480,6 +488,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "''"
+        },
+        "actor_verified": {
+          "name": "actor_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "ingest_channel": {
           "name": "ingest_channel",
@@ -1259,12 +1275,29 @@
           "notNull": true,
           "autoincrement": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'event'"
+        },
         "event_name": {
           "name": "event_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
+          "autoincrement": false,
+          "default": "''"
+        },
+        "path_pattern": {
+          "name": "path_pattern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
         },
         "label": {
           "name": "label",
@@ -1282,11 +1315,13 @@
         }
       },
       "indexes": {
-        "site_conversion_site_event_idx": {
-          "name": "site_conversion_site_event_idx",
+        "site_conversion_site_kind_match_idx": {
+          "name": "site_conversion_site_kind_match_idx",
           "columns": [
             "site_id",
-            "event_name"
+            "kind",
+            "event_name",
+            "path_pattern"
           ],
           "isUnique": true
         },
@@ -1306,6 +1341,176 @@
           "tableTo": "site",
           "columnsFrom": [
             "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "site_funnel": {
+      "name": "site_funnel",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "site_funnel_site_name_idx": {
+          "name": "site_funnel_site_name_idx",
+          "columns": [
+            "site_id",
+            "name"
+          ],
+          "isUnique": true
+        },
+        "site_funnel_site_created_idx": {
+          "name": "site_funnel_site_created_idx",
+          "columns": [
+            "site_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "site_funnel_site_id_site_id_fk": {
+          "name": "site_funnel_site_id_site_id_fk",
+          "tableFrom": "site_funnel",
+          "tableTo": "site",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "site_funnel_step": {
+      "name": "site_funnel_step",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "funnel_id": {
+          "name": "funnel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversion_id": {
+          "name": "conversion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "site_funnel_step_funnel_position_idx": {
+          "name": "site_funnel_step_funnel_position_idx",
+          "columns": [
+            "funnel_id",
+            "position"
+          ],
+          "isUnique": true
+        },
+        "site_funnel_step_conversion_idx": {
+          "name": "site_funnel_step_conversion_idx",
+          "columns": [
+            "conversion_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "site_funnel_step_funnel_id_site_funnel_id_fk": {
+          "name": "site_funnel_step_funnel_id_site_funnel_id_fk",
+          "tableFrom": "site_funnel_step",
+          "tableTo": "site_funnel",
+          "columnsFrom": [
+            "funnel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "site_funnel_step_site_id_site_id_fk": {
+          "name": "site_funnel_step_site_id_site_id_fk",
+          "tableFrom": "site_funnel_step",
+          "tableTo": "site",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "site_funnel_step_conversion_id_site_conversion_id_fk": {
+          "name": "site_funnel_step_conversion_id_site_conversion_id_fk",
+          "tableFrom": "site_funnel_step",
+          "tableTo": "site_conversion",
+          "columnsFrom": [
+            "conversion_id"
           ],
           "columnsTo": [
             "id"
