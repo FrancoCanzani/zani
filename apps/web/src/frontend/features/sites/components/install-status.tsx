@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect } from "react"
 
-import { StepStatus } from "@components/setup-step"
 import { formatRelative } from "@lib/utils"
 
 import { siteSetupQueryOptions } from "../api"
+import { SettingsEmpty } from "./settings-section"
 
 const pollMs = 4_000
 
@@ -18,7 +18,7 @@ export function InstallStatus({
   domain: string
 }) {
   const queryClient = useQueryClient()
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     ...siteSetupQueryOptions(slug, siteId),
     refetchInterval: (query) =>
       query.state.data?.setup.firstPageviewAt ? false : pollMs,
@@ -33,44 +33,32 @@ export function InstallStatus({
     })
   }, [installed, queryClient, slug, siteId])
 
-  if (setup?.firstPageviewAt) {
+  if (!setup) {
     return (
-      <div className="flex items-start gap-3 rounded-md border border-[#cfe3d8] bg-[#eef6f1] px-3 py-2.5 text-sm dark:border-[#2a4035] dark:bg-[#192620]">
-        <div className="min-w-0 flex-1 leading-relaxed">
-          <p className="text-foreground">Script installed</p>
-          <p className="text-muted-foreground">
-            First pageview {formatRelative(setup.firstPageviewAt)}
-            {setup.firstPageviewPath ? (
-              <>
-                {" "}
-                on{" "}
-                <span className="text-xs text-foreground">
-                  {setup.firstPageviewPath}
-                </span>
-              </>
-            ) : null}
-            {setup.lastPageviewAt &&
-            setup.lastPageviewAt !== setup.firstPageviewAt
-              ? `, latest ${formatRelative(setup.lastPageviewAt)}`
-              : ""}
-            .
-          </p>
-        </div>
-        <StepStatus state="done" label="Receiving" />
-      </div>
+      <SettingsEmpty>
+        {isError ? "Could not check installation." : "Checking for pageviews…"}
+      </SettingsEmpty>
+    )
+  }
+
+  if (!setup.firstPageviewAt) {
+    return (
+      <SettingsEmpty>
+        Visit {domain} after installing the script to record your first
+        pageview.
+      </SettingsEmpty>
     )
   }
 
   return (
-    <div className="flex items-start gap-3 rounded-md border border-dashed border-border px-3 py-2.5 text-sm">
-      <div className="min-w-0 flex-1 leading-relaxed">
-        <p className="text-foreground">No pageviews yet</p>
-        <p className="text-muted-foreground">
-          Paste the script on {domain} and load any page. This checks every few
-          seconds.
-        </p>
-      </div>
-      <StepStatus state="waiting" label="Listening" />
-    </div>
+    <p className="mt-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      Last pageview{" "}
+      {formatRelative(setup.lastPageviewAt ?? setup.firstPageviewAt)}
+      {setup.firstPageviewPath && (
+        <span className="block">
+          First pageview on {setup.firstPageviewPath}
+        </span>
+      )}
+    </p>
   )
 }

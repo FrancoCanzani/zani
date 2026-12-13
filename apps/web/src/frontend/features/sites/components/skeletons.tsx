@@ -100,7 +100,13 @@ export function HeroStatsSkeleton({ goal = false }: { goal?: boolean }) {
   )
 }
 
-export function BreakdownBodySkeleton({ rows = 8 }: { rows?: number }) {
+export function BreakdownBodySkeleton({
+  rows = 8,
+  showTotal = true,
+}: {
+  rows?: number
+  showTotal?: boolean
+}) {
   return (
     <div>
       <div className="mt-3 mb-1 flex h-6 items-center justify-between gap-3 border-b border-border/60 px-2 pb-1">
@@ -134,14 +140,20 @@ export function BreakdownBodySkeleton({ rows = 8 }: { rows?: number }) {
           )
         })}
       </div>
+      {showTotal && (
+        <div className="mt-1 flex h-7 items-center justify-between border-t border-border/60 px-2">
+          <Skeleton className="h-3.5 w-8" />
+          <Skeleton className="h-3.5 w-12" />
+        </div>
+      )}
     </div>
   )
 }
 
-export function MapSkeleton({ height = 294 }: { height?: number }) {
+export function MapSkeleton({ height = 326 }: { height?: number }) {
   return (
     <div
-      className="relative mt-3 flex w-full items-center justify-center overflow-hidden rounded-md bg-muted/35"
+      className="relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted/35"
       style={{ height }}
     >
       <div className="flex flex-col items-center gap-2 opacity-60">
@@ -160,9 +172,11 @@ export function MapSkeleton({ height = 294 }: { height?: number }) {
 export function BreakdownCardSkeleton({
   title,
   map = false,
+  showTotal = true,
 }: {
   title?: string
   map?: boolean
+  showTotal?: boolean
 }) {
   return (
     <section className="flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border dark:shadow-card p-4">
@@ -174,7 +188,7 @@ export function BreakdownCardSkeleton({
         )}
         <Skeleton className="h-6 w-28 rounded-md" />
       </div>
-      {map ? <MapSkeleton /> : <BreakdownBodySkeleton />}
+      {map ? <MapSkeleton /> : <BreakdownBodySkeleton showTotal={showTotal} />}
     </section>
   )
 }
@@ -186,7 +200,7 @@ export function GoalsPanelSkeleton() {
         <h2 className="text-[15px] font-normal tracking-tight">Goals</h2>
         <Skeleton className="h-6 w-16 rounded-md" />
       </div>
-      <BreakdownBodySkeleton rows={4} />
+      <BreakdownBodySkeleton rows={4} showTotal={false} />
     </section>
   )
 }
@@ -297,40 +311,12 @@ export function ActivityPageSkeleton() {
   )
 }
 
-export function SettingsSectionSkeleton({
-  title,
-  rows = 3,
-}: {
-  title?: string
-  rows?: number
-}) {
+export function SettingsSectionSkeleton({ title }: { title: string }) {
   return (
-    <section className="rounded-2xl border border-border bg-card shadow-card p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          {title ? (
-            <h2 className="text-[15px] font-normal tracking-tight">{title}</h2>
-          ) : (
-            <Skeleton className="h-5 w-24" />
-          )}
-          <Skeleton className="h-3.5 w-60" />
-        </div>
-        <Skeleton className="h-7 w-20 rounded-md" />
-      </div>
-      <div className="mt-4 divide-y divide-border/60">
-        {Array.from({ length: rows }, (_, index) => (
-          <div
-            key={index}
-            className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-          >
-            <div className="min-w-0 space-y-1.5">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-44" />
-            </div>
-            <Skeleton className="h-7 w-16 rounded-md" />
-          </div>
-        ))}
-      </div>
+    <section className="min-w-0 rounded-xl bg-panel p-4 dark:border dark:shadow-card">
+      <h2 className="text-[15px] font-normal tracking-tight">{title}</h2>
+      <Skeleton className="mt-4 h-4 w-48 max-w-full" />
+      <Skeleton className="mt-2 h-4 w-32 max-w-full" />
     </section>
   )
 }
@@ -353,8 +339,8 @@ export function AiPageSkeleton() {
         <BreakdownCardSkeleton title="Pages" />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <BreakdownCardSkeleton title="Access" />
-        <BreakdownCardSkeleton title="Recent visits" />
+        <BreakdownCardSkeleton title="Access" showTotal={false} />
+        <BreakdownCardSkeleton title="Recent visits" showTotal={false} />
       </div>
     </div>
   )
@@ -362,26 +348,28 @@ export function AiPageSkeleton() {
 
 export function SiteSettingsPageSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="space-y-3">
-        <Skeleton className="h-4 w-10" />
-        <div className="space-y-1.5">
-          <Skeleton className="h-8 w-28" />
-          <Skeleton className="h-4 w-36" />
-        </div>
-      </div>
-
-      <div className="grid items-start gap-6 md:grid-cols-[10.5rem_minmax(0,1fr)]">
-        <div className="flex gap-1 md:flex-col">
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-8 w-20 rounded-md md:w-full" />
+    <div className="flex flex-col gap-4 pt-4">
+      <Skeleton className="h-7 w-44" />
+      <div className="grid min-w-0 items-start gap-2 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-9">
+        <div className="flex gap-1 overflow-hidden py-2 md:flex-col md:py-0">
+          {Array.from({ length: 7 }, (_, index) => (
+            <Skeleton key={index} className="h-7.5 w-24 shrink-0 rounded-md" />
           ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <SettingsSectionSkeleton title="General" rows={2} />
-          <SettingsSectionSkeleton title="Goals" rows={3} />
-          <SettingsSectionSkeleton title="Funnels" rows={2} />
-          <SettingsSectionSkeleton title="Properties" rows={3} />
+        <div className="grid min-w-0 gap-5">
+          <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 sm:flex-row sm:items-end sm:gap-4">
+            {["Site name", "Domain"].map((label) => (
+              <div key={label} className="flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-8 w-full rounded-md" />
+              </div>
+            ))}
+            <Skeleton className="h-8 w-14 self-end rounded-md" />
+          </div>
+          <SettingsSectionSkeleton title="Browser script" />
+          <SettingsSectionSkeleton title="Server tracking" />
+          <SettingsSectionSkeleton title="Goals" />
+          <SettingsSectionSkeleton title="Funnels" />
         </div>
       </div>
     </div>

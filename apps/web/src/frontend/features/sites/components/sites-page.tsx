@@ -74,7 +74,7 @@ function DeltaBadge({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "font-mono text-xs tabular-nums",
+        "text-xs tabular-nums",
         value > 0 && "text-[#4f8b70] dark:text-[#7ec2a5]",
         value < 0 && "text-[#b86262] dark:text-[#d47a7a]",
         value === 0 && "text-muted-foreground"
@@ -274,7 +274,7 @@ function SiteCard({
         <div className="relative z-10 flex shrink-0 items-center gap-1.5">
           {summary && summary.online > 0 ? (
             <span
-              className="inline-flex items-center gap-1.5 px-1 font-mono text-xs text-muted-foreground tabular-nums"
+              className="inline-flex items-center gap-1.5 px-1 text-xs text-muted-foreground tabular-nums"
               title={`${summary.online.toLocaleString()} online now`}
             >
               <span aria-hidden className="relative flex size-1.5">
@@ -318,7 +318,7 @@ function SiteCard({
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pt-3 pb-1">
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-xl font-normal tracking-tight tabular-nums">
+              <span className="text-xl font-normal tracking-tight tabular-nums">
                 {(summary?.visitors ?? 0).toLocaleString()}
               </span>
               <span className="text-xs text-muted-foreground">visitors</span>
@@ -327,7 +327,7 @@ function SiteCard({
               ) : null}
             </div>
             <span className="text-xs text-muted-foreground">
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {(summary?.views ?? 0).toLocaleString()}
               </span>{" "}
               views

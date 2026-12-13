@@ -5,11 +5,9 @@ import { Suspense, lazy, useMemo, useState } from "react"
 
 import { Tooltip, TooltipTrigger, TooltipContent } from "@components/ui/tooltip"
 import { Segmented } from "@components/segmented"
-import { Button } from "@components/ui/button"
-import { Sheet, SheetContent, SheetTrigger } from "@components/ui/sheet"
 
-import { ShareColumn } from "./share-column"
-import { ExportSheetHeader } from "./export-sheet-header"
+import { BreakdownTotal, ShareColumn } from "./share-column"
+import { BreakdownDialog } from "./breakdown-dialog"
 import { formatShare } from "../lib/metrics"
 import {
   siteStatsQueryOptions,
@@ -39,13 +37,12 @@ const CountriesMap = lazy(() =>
 
 const visibleRows = 8
 
-// Same height as the list header, rows, and view-all button.
 function listSlotHeight(rowCount: number) {
   const shown = rowCount === 0 ? visibleRows : Math.min(rowCount, visibleRows)
   const header = 40
   const rows = shown * 30 + Math.max(0, shown - 1) * 2
-  const viewAll = rowCount > visibleRows ? 28 : 0
-  return header + rows + viewAll
+  const footer = 32
+  return header + rows + footer
 }
 
 type Row = {
@@ -148,7 +145,7 @@ function ActorDonut({
     : undefined
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 pt-5 pb-2 sm:flex-row sm:items-center sm:px-2">
+    <div className="col-span-full flex flex-col items-center justify-center gap-6 pt-5 pb-2 sm:flex-row sm:items-center sm:px-2">
       <div className="relative flex size-40 shrink-0 items-center justify-center">
         <svg viewBox="0 0 180 180" className="size-full overflow-visible">
           {slices.length === 1 ? (
@@ -188,7 +185,7 @@ function ActorDonut({
           )}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-lg font-normal tracking-tight tabular-nums">
+          <span className="text-lg font-normal tracking-tight tabular-nums">
             {hoveredRow
               ? formatShare(hoveredRow.count, total)
               : total.toLocaleString()}
@@ -235,7 +232,7 @@ function ActorDonut({
                     />
                   ) : null}
                 </span>
-                <span className="flex shrink-0 items-center font-mono text-muted-foreground tabular-nums">
+                <span className="flex shrink-0 items-center text-muted-foreground tabular-nums">
                   {row.count.toLocaleString()}
                   <ShareColumn>{formatShare(row.count, total)}</ShareColumn>
                 </span>
@@ -270,7 +267,7 @@ function RowList({
 
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
         <span className="flex items-center justify-end">
           {valueLabel}
@@ -295,7 +292,7 @@ function RowList({
                 <span className="relative flex min-w-0 flex-1 items-center gap-2">
                   <DimensionIcon dimension={dimension} value={row.value} />
                   <span
-                    className={`truncate ${row.value ? statusTone(dimension, row.value) : "text-muted-foreground"} ${dimension === "http_status" ? "font-mono tabular-nums" : ""}`}
+                    className={`truncate ${row.value ? statusTone(dimension, row.value) : "text-muted-foreground"} ${dimension === "http_status" ? "tabular-nums" : ""}`}
                   >
                     {dimensionLabel(dimension, row.value)}
                   </span>
@@ -306,7 +303,7 @@ function RowList({
                     />
                   ) : null}
                 </span>
-                <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+                <span className="relative flex shrink-0 items-center justify-end tabular-nums">
                   <span className="text-right text-muted-foreground">
                     {row.count.toLocaleString()}
                   </span>
@@ -338,7 +335,7 @@ function AiFunnelList({
 
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1">Page</span>
         <span className="w-16 text-right">AI fetch</span>
         <span className="w-16 text-right">AI ref</span>
@@ -363,13 +360,13 @@ function AiFunnelList({
                 <span className="relative min-w-0 flex-1 truncate">
                   {row.value || "/"}
                 </span>
-                <span className="relative w-16 text-right font-mono text-muted-foreground tabular-nums">
+                <span className="relative w-16 text-right text-muted-foreground tabular-nums">
                   {(row.aiFetches ?? 0).toLocaleString()}
                 </span>
-                <span className="relative w-16 text-right font-mono tabular-nums">
+                <span className="relative w-16 text-right tabular-nums">
                   {(row.aiReferrals ?? 0).toLocaleString()}
                 </span>
-                <span className="relative w-16 text-right font-mono text-muted-foreground tabular-nums">
+                <span className="relative w-16 text-right text-muted-foreground tabular-nums">
                   {(row.humanVisitors ?? 0).toLocaleString()}
                 </span>
               </button>
@@ -422,12 +419,12 @@ function BreakdownBody({
     [data.points, dataKey]
   )
 
-  function exportRows() {
+  function exportRows(items: Row[]) {
     if (tab.view === "ai_funnel") {
       downloadCsv(
         `${siteId}-ai-funnel.csv`,
         ["path", "ai_fetches", "ai_referrals", "human_visitors"],
-        rows.map((row) => [
+        items.map((row) => [
           row.value,
           row.aiFetches ?? 0,
           row.aiReferrals ?? 0,
@@ -439,14 +436,14 @@ function BreakdownBody({
     downloadCsv(
       `${siteId}-${dataKey}.csv`,
       [dataKey, resolvedLabel.toLowerCase()],
-      rows.map((row) => [dimensionLabel(dataKey, row.value), row.count])
+      items.map((row) => [dimensionLabel(dataKey, row.value), row.count])
     )
   }
 
   if (tab.view === "map") {
     const height = listSlotHeight(rows.length)
     return (
-      <div className="w-full" style={{ height }}>
+      <div className="col-span-full w-full" style={{ height }}>
         <Suspense fallback={<MapSkeleton height={height} />}>
           <CountriesMap
             points={rows.map((row) => ({
@@ -464,7 +461,7 @@ function BreakdownBody({
 
   if (rows.length === 0) {
     return (
-      <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
+      <p className="col-span-full flex items-center justify-center py-8 text-center text-xs text-muted-foreground">
         No data in this range
       </p>
     )
@@ -497,67 +494,51 @@ function BreakdownBody({
     )
   }
 
+  function renderList(items: Row[]) {
+    return tab.view === "ai_funnel" ? (
+      <AiFunnelList rows={items} activeValue={search.path} onSelect={onSelect} />
+    ) : (
+      <RowList {...listProps} rows={items} onSelect={onSelect} />
+    )
+  }
+
+  const total = tab.view === "ai_funnel" ? undefined : shareTotal
+
   return (
-    <div className="space-y-1">
-      {tab.view === "ai_funnel" ? (
-        <AiFunnelList
-          rows={rows.slice(0, visibleRows)}
-          activeValue={search.path}
-          onSelect={onSelect}
-        />
-      ) : (
-        <RowList
-          {...listProps}
-          rows={rows.slice(0, visibleRows)}
-          onSelect={onSelect}
-        />
+    <>
+      {rows.length > visibleRows && (
+        <BreakdownDialog
+          title={title === tab.label ? title : `${title} · ${tab.label}`}
+          description={
+            tab.view === "ai_funnel"
+              ? "Pages fetched by AI crawlers/agents alongside human AI referrals."
+              : `${resolvedLabel} in the selected range.`
+          }
+          rows={rows}
+          searchText={({ value }) =>
+            tab.view === "ai_funnel"
+              ? value || "/"
+              : `${dimensionLabel(dataKey, value)} ${value}`
+          }
+          truncated={data.truncated}
+          total={total}
+          onExport={exportRows}
+        >
+          {renderList}
+        </BreakdownDialog>
       )}
-      {rows.length > visibleRows ? (
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              className="w-full text-muted-foreground"
-            >
-              {data.truncated ? "Top" : "View all"}{" "}
-              {rows.length.toLocaleString()}
-            </Button>
-          </SheetTrigger>
-          <SheetContent
-            showCloseButton={false}
-            className="data-[side=right]:w-full overflow-y-auto data-[side=right]:sm:max-w-lg"
-          >
-            <ExportSheetHeader
-              title={`${title} · ${tab.label}`}
-              description={
-                tab.view === "ai_funnel"
-                  ? "Pages fetched by AI crawlers/agents alongside human AI referrals."
-                  : `${resolvedLabel} in the selected range.`
-              }
-              onExport={exportRows}
-            />
-            <div className="px-4 pb-6">
-              {tab.view === "ai_funnel" ? (
-                <AiFunnelList
-                  rows={rows}
-                  activeValue={search.path}
-                  onSelect={onSelect}
-                />
-              ) : (
-                <RowList {...listProps} rows={rows} onSelect={onSelect} />
-              )}
-            </div>
-          </SheetContent>
-        </Sheet>
-      ) : null}
-      {data.truncated ? (
-        <p className="px-2 text-xs text-muted-foreground">
-          Showing the top {data.points.length}.
-        </p>
-      ) : null}
-    </div>
+      <div className="col-span-full flex min-w-0 flex-col">
+        <div className="flex-1">
+          {renderList(rows.slice(0, visibleRows))}
+          {data.truncated && (
+            <p className="mt-1 px-2 text-xs text-muted-foreground">
+              Showing the top {data.points.length}.
+            </p>
+          )}
+        </div>
+        {total !== undefined && <BreakdownTotal total={total} />}
+      </div>
+    </>
   )
 }
 
@@ -616,7 +597,7 @@ export function BreakdownPanel({
   }
 
   return (
-    <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
+    <section className="group/panel grid min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="min-w-0 text-[15px] font-normal tracking-tight [overflow-wrap:anywhere]">
           {title}
@@ -653,7 +634,13 @@ export function BreakdownPanel({
       </div>
       <Suspense
         fallback={
-          tab.view === "map" ? <MapSkeleton /> : <BreakdownBodySkeleton />
+          <div className="col-span-full">
+            {tab.view === "map" ? (
+              <MapSkeleton />
+            ) : (
+              <BreakdownBodySkeleton showTotal={tab.view !== "ai_funnel"} />
+            )}
+          </div>
         }
       >
         <BreakdownBody

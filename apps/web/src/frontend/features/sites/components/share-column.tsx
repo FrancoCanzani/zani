@@ -7,3 +7,19 @@ export function ShareColumn({ children }: { children: ReactNode }) {
     </span>
   )
 }
+
+export function BreakdownTotal({
+  total,
+  label = "Total",
+}: {
+  total: number
+  label?: string
+}) {
+  return (
+    <div className="mt-1 flex shrink-0 items-center border-t border-border/60 px-2 pt-2 text-[13px] font-medium tabular-nums">
+      <span className="flex-1 text-muted-foreground">{label}</span>
+      {total.toLocaleString()}
+      <ShareColumn>{total > 0 ? "100%" : "0%"}</ShareColumn>
+    </div>
+  )
+}

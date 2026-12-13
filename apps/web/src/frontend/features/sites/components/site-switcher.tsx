@@ -59,11 +59,9 @@ export function SiteSwitcher({
           type="button"
           variant="ghost"
           size="toolbar"
-          className="max-w-full font-semibold"
+          className="max-w-full font-medium"
         >
-          <span className="truncate" title={domain}>
-            {domain}
-          </span>
+          <span className="truncate">{domain}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

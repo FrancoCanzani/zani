@@ -12,7 +12,7 @@ import {
   deleteConversionDefinition,
 } from "../api"
 import { AddGoalDialog } from "./add-goal-dialog"
-import { SettingsSection } from "./settings-section"
+import { SettingsEmpty, SettingsSection } from "./settings-section"
 
 export function ConversionSettings({
   slug,
@@ -53,23 +53,22 @@ export function ConversionSettings({
     <SettingsSection
       id="goals"
       title="Goals"
-      description="A signup, a purchase, or a thank-you page. They show on Traffic."
-      action={
-        canManage ? <AddGoalDialog slug={slug} siteId={siteId} /> : null
-      }
+      action={canManage ? <AddGoalDialog slug={slug} siteId={siteId} /> : null}
     >
       {data.definitions.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">No goals yet.</p>
+        <SettingsEmpty>
+          Track signups, purchases, or visits to a page.
+        </SettingsEmpty>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="mt-3 divide-y divide-border/50">
           {data.definitions.map((row) => (
             <li
               key={row.id}
-              className="flex items-center justify-between gap-3 py-2.5 text-[13px] first:pt-0 last:pb-0"
+              className="flex items-center justify-between gap-3 py-2 text-base first:pt-0 last:pb-0"
             >
               <div className="min-w-0">
                 <div className="truncate font-medium">{row.label}</div>
-                <div className="truncate text-[12px] text-muted-foreground">
+                <div className="truncate text-sm text-muted-foreground">
                   {row.kind === "page"
                     ? `Page · ${row.pathPattern}`
                     : `Event · ${row.eventName}`}
@@ -78,8 +77,8 @@ export function ConversionSettings({
               {canManage ? (
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
+                  variant="destructive"
+                  size="xs"
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(row.id)}
                 >

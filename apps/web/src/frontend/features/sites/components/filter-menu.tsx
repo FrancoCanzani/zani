@@ -214,7 +214,7 @@ export function FilterMenu({
         >
           Filter
           {activeCount > 0 ? (
-            <span className="font-mono tabular-nums">{activeCount}</span>
+            <span className="tabular-nums">{activeCount}</span>
           ) : null}
         </Button>
       </DropdownMenuTrigger>
@@ -473,7 +473,7 @@ function FilterValueCommand({
                         value={row.value}
                       />
                       <span className="min-w-0 flex-1 truncate">{label}</span>
-                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {row.visitors.toLocaleString()}
                       </span>
                     </CommandItem>

@@ -272,7 +272,7 @@ function SessionDrawer({
                       </span>
                       <time
                         dateTime={new Date(event.at).toISOString()}
-                        className="shrink-0 font-mono text-muted-foreground tabular-nums"
+                        className="shrink-0 text-muted-foreground tabular-nums"
                       >
                         {new Date(event.at).toLocaleTimeString([], {
                           hour: "2-digit",
@@ -365,7 +365,7 @@ function FeedList({
               <time
                 dateTime={new Date(item.at).toISOString()}
                 title={new Date(item.at).toLocaleString()}
-                className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums"
+                className="shrink-0 text-xs text-muted-foreground tabular-nums"
               >
                 {formatRelative(item.at, now)}
               </time>

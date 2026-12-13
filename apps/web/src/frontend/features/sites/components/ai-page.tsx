@@ -12,16 +12,8 @@ import { useMemo, useState } from "react"
 
 import { Segmented } from "@components/segmented"
 import { Button } from "@components/ui/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@components/ui/sheet"
-import { ShareColumn } from "./share-column"
-import { ExportSheetHeader } from "./export-sheet-header"
+import { BreakdownDialog } from "./breakdown-dialog"
+import { BreakdownTotal, ShareColumn } from "./share-column"
 import { formatRelative } from "@lib/utils"
 
 import { formatShare } from "../lib/metrics"
@@ -106,14 +98,14 @@ function SummaryStrip({ report }: { report: AiReport }) {
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span
                 className={cn(
-                  "font-mono text-xl font-medium tracking-tight tabular-nums",
+                  "text-xl font-medium tracking-tight tabular-nums",
                   item.tone
                 )}
               >
                 {item.value}
               </span>
               {item.badge ? (
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {item.badge}
                 </span>
               ) : null}
@@ -143,10 +135,12 @@ function PlatformsCard({
   slug,
   siteId,
   providers,
+  summary,
 }: {
   slug: string
   siteId: string
   providers: AiReport["providers"]
+  summary: AiReport["summary"]
 }) {
   const [mode, setMode] = useState<PlatformMode>("clicks")
 
@@ -160,7 +154,11 @@ function PlatformsCard({
   )
 
   const max = Math.max(1, ...rows.map((item) => item.count))
-  const total = rows.reduce((sum, item) => sum + item.count, 0)
+  const total = {
+    clicks: summary.aiReferrals,
+    citations: summary.liveCitations,
+    indexed: summary.searchIndexCrawls,
+  }[mode]
 
   return (
     <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
@@ -180,10 +178,13 @@ function PlatformsCard({
           No AI {platformModeLabels[mode].toLowerCase()} in this range.
         </p>
       ) : (
-        <div>
-          <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+        <div className="flex-1">
+          <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
             <span className="flex-1" />
-            <span className="text-right">{platformModeLabels[mode]}</span>
+            <span className="flex items-center">
+              {platformModeLabels[mode]}
+              <ShareColumn>Share</ShareColumn>
+            </span>
           </div>
           <ul className="space-y-0.5">
             {rows.map(({ row, count }) => (
@@ -215,7 +216,7 @@ function PlatformsCard({
                       />
                     ) : null}
                   </span>
-                  <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+                  <span className="relative flex shrink-0 items-center justify-end tabular-nums">
                     <span className="text-right text-muted-foreground">
                       {count.toLocaleString()}
                     </span>
@@ -227,6 +228,7 @@ function PlatformsCard({
           </ul>
         </div>
       )}
+      {rows.length > 0 && <BreakdownTotal total={total} />}
     </section>
   )
 }
@@ -272,9 +274,12 @@ function PageRows({
 }) {
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
-        <span className="text-right">{label}</span>
+        <span className="flex items-center">
+          {label}
+          <ShareColumn>Share</ShareColumn>
+        </span>
       </div>
       <ul className="space-y-0.5">
         {rows.map(({ row, count }) => (
@@ -297,7 +302,7 @@ function PageRows({
               <span className="relative min-w-0 flex-1 truncate">
                 {row.path || "/"}
               </span>
-              <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+              <span className="relative flex shrink-0 items-center justify-end tabular-nums">
                 <span className="text-right text-muted-foreground">
                   {count.toLocaleString()}
                 </span>
@@ -315,10 +320,12 @@ function PagesCard({
   slug,
   siteId,
   pages,
+  summary,
 }: {
   slug: string
   siteId: string
   pages: AiReport["pages"]
+  summary: AiReport["summary"]
 }) {
   const [mode, setMode] = useState<PageMode>("cited")
 
@@ -342,10 +349,15 @@ function PagesCard({
   }, [pages, mode])
 
   const max = Math.max(1, ...rows.map((item) => item.count))
-  const total = rows.reduce((sum, item) => sum + item.count, 0)
+  const total =
+    mode === "clicks"
+      ? summary.aiReferrals
+      : mode === "cited"
+        ? summary.liveCitations
+        : rows.reduce((sum, item) => sum + item.count, 0)
   const label = pageColumnLabel(mode)
 
-  function exportCsv() {
+  function exportCsv(items: typeof rows) {
     downloadCsv(
       `${siteId}-ai-pages-${mode}.csv`,
       [
@@ -358,7 +370,7 @@ function PagesCard({
         "errors",
         "human_visitors",
       ],
-      rows.map(({ row }) => [
+      items.map(({ row }) => [
         row.path,
         row.indexCrawls,
         row.liveCitations,
@@ -373,15 +385,38 @@ function PagesCard({
 
   return (
     <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-normal tracking-tight">Pages</h2>
-        <Segmented
-          label="Page metric"
-          options={pageModes}
-          value={mode}
-          labels={pageModeLabels}
-          onChange={setMode}
-        />
+      <div className="flex items-start">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 className="text-[15px] font-normal tracking-tight">Pages</h2>
+          <Segmented
+            label="Page metric"
+            options={pageModes}
+            value={mode}
+            labels={pageModeLabels}
+            onChange={setMode}
+          />
+        </div>
+        {rows.length > visibleRows && (
+          <BreakdownDialog
+            title={`Pages · ${pageModeLabels[mode]}`}
+            description={`${label} in the selected range.`}
+            rows={rows}
+            searchText={({ row }) => row.path || "/"}
+            total={total}
+            onExport={exportCsv}
+          >
+            {(matches) => (
+              <PageRows
+                slug={slug}
+                siteId={siteId}
+                rows={matches}
+                max={max}
+                total={total}
+                label={label}
+              />
+            )}
+          </BreakdownDialog>
+        )}
       </div>
 
       {rows.length === 0 ? (
@@ -393,7 +428,7 @@ function PagesCard({
               : "No data in this range."}
         </p>
       ) : (
-        <div className="space-y-1">
+        <div className="flex-1">
           <PageRows
             slug={slug}
             siteId={siteId}
@@ -402,42 +437,9 @@ function PagesCard({
             total={total}
             label={label}
           />
-          {rows.length > visibleRows ? (
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  className="w-full text-muted-foreground"
-                >
-                  View all {rows.length.toLocaleString()}
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                showCloseButton={false}
-                className="data-[side=right]:w-full overflow-y-auto data-[side=right]:sm:max-w-lg"
-              >
-                <ExportSheetHeader
-                  title={`Pages · ${pageModeLabels[mode]}`}
-                  description={`${label} in the selected range.`}
-                  onExport={exportCsv}
-                />
-                <div className="px-4 pb-6">
-                  <PageRows
-                    slug={slug}
-                    siteId={siteId}
-                    rows={rows}
-                    max={max}
-                    total={total}
-                    label={label}
-                  />
-                </div>
-              </SheetContent>
-            </Sheet>
-          ) : null}
         </div>
       )}
+      {rows.length > 0 && <BreakdownTotal total={total} />}
     </section>
   )
 }
@@ -455,7 +457,7 @@ function ErrorRows({
 }) {
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-2 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="w-9">Code</span>
         <span className="flex-1">Page</span>
         <span className="text-right">Hits</span>
@@ -477,7 +479,7 @@ function ErrorRows({
             >
               <span
                 className={cn(
-                  "w-9 shrink-0 font-mono text-xs font-medium tabular-nums",
+                  "w-9 shrink-0 text-xs font-medium tabular-nums",
                   statusClass(row.status)
                 )}
               >
@@ -489,7 +491,7 @@ function ErrorRows({
                   ? dimensionLabel("actor_provider", row.provider)
                   : "Bot"}
               </span>
-              <span className="w-8 shrink-0 text-right font-mono text-muted-foreground tabular-nums">
+              <span className="w-8 shrink-0 text-right text-muted-foreground tabular-nums">
                 {row.count.toLocaleString()}
               </span>
             </Link>
@@ -578,7 +580,7 @@ function RobotsPanel({ slug, siteId }: { slug: string; siteId: string }) {
                 <>
                   <CheckCircle2Icon className="size-3.5 text-[#5a9a7d]" />
                   Found{" "}
-                  <span className="font-mono text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground tabular-nums">
                     {data.robotsTxt.status}
                   </span>
                 </>
@@ -597,7 +599,7 @@ function RobotsPanel({ slug, siteId }: { slug: string; siteId: string }) {
                 <>
                   <CheckCircle2Icon className="size-3.5 text-[#5a9a7d]" />
                   Found{" "}
-                  <span className="font-mono text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground tabular-nums">
                     {Math.max(1, Math.round(data.llmsTxt.bytes / 1024))} KB
                   </span>
                 </>
@@ -695,13 +697,34 @@ function AccessCard({
     <section className="flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">Access</h2>
-        <Segmented
-          label="Access view"
-          options={accessModes}
-          value={mode}
-          labels={labels}
-          onChange={setMode}
-        />
+        <div className="flex min-w-0 items-center">
+          <Segmented
+            label="Access view"
+            options={accessModes}
+            value={mode}
+            labels={labels}
+            onChange={setMode}
+          />
+          {mode === "errors" && errors.length > visibleRows && (
+            <BreakdownDialog
+              title="Access · Errors"
+              description="Non-2xx responses returned to AI bots."
+              rows={errors}
+              searchText={({ status, path, provider }) =>
+                `${status} ${path} ${provider ? dimensionLabel("actor_provider", provider) : "Bot"}`
+              }
+            >
+              {(matches) => (
+                <ErrorRows
+                  slug={slug}
+                  siteId={siteId}
+                  errors={matches}
+                  now={now}
+                />
+              )}
+            </BreakdownDialog>
+          )}
+        </div>
       </div>
 
       {mode === "errors" ? (
@@ -710,44 +733,12 @@ function AccessCard({
             No 4xx/5xx responses to AI bots in this range.
           </p>
         ) : (
-          <div className="space-y-1">
-            <ErrorRows
-              slug={slug}
-              siteId={siteId}
-              errors={errors.slice(0, visibleRows)}
-              now={now}
-            />
-            {errors.length > visibleRows ? (
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    className="w-full text-muted-foreground"
-                  >
-                    View all {errors.length.toLocaleString()}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
-                  <SheetHeader>
-                    <SheetTitle>Access · Errors</SheetTitle>
-                    <SheetDescription>
-                      Non-2xx responses returned to AI bots.
-                    </SheetDescription>
-                  </SheetHeader>
-                  <div className="px-4 pb-6">
-                    <ErrorRows
-                      slug={slug}
-                      siteId={siteId}
-                      errors={errors}
-                      now={now}
-                    />
-                  </div>
-                </SheetContent>
-              </Sheet>
-            ) : null}
-          </div>
+          <ErrorRows
+            slug={slug}
+            siteId={siteId}
+            errors={errors.slice(0, visibleRows)}
+            now={now}
+          />
         )
       ) : (
         <RobotsPanel slug={slug} siteId={siteId} />
@@ -797,7 +788,7 @@ function RecentVisitsCard({
                 ) : null}
                 <time
                   dateTime={new Date(row.startedAt).toISOString()}
-                  className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums"
+                  className="shrink-0 text-xs text-muted-foreground tabular-nums"
                 >
                   {formatRelative(row.startedAt, now)}
                 </time>
@@ -829,8 +820,14 @@ export function AiPage() {
           slug={slug}
           siteId={siteId}
           providers={report.providers}
+          summary={report.summary}
         />
-        <PagesCard slug={slug} siteId={siteId} pages={report.pages} />
+        <PagesCard
+          slug={slug}
+          siteId={siteId}
+          pages={report.pages}
+          summary={report.summary}
+        />
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">

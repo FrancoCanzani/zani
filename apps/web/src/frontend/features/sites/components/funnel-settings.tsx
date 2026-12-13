@@ -26,7 +26,7 @@ import {
   deleteFunnel,
   siteFunnelsQueryOptions,
 } from "../api"
-import { SettingsSection } from "./settings-section"
+import { SettingsEmpty, SettingsSection } from "./settings-section"
 
 const maxSteps = 8
 
@@ -63,7 +63,6 @@ export function FunnelSettings({
     <SettingsSection
       id="funnels"
       title="Funnels"
-      description="Visitors who reach each goal, in order, within 24 hours. Other pageviews in between still count."
       action={
         canManage ? (
           <AddFunnelDialog
@@ -78,21 +77,21 @@ export function FunnelSettings({
       }
     >
       {data.funnels.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">
+        <SettingsEmpty>
           {goals.definitions.length < 2
-            ? "Add two goals, then build a funnel from them."
-            : "No funnels yet."}
-        </p>
+            ? "A funnel needs at least two goals."
+            : "See which visitors complete a sequence of goals within 24 hours."}
+        </SettingsEmpty>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="mt-3 divide-y divide-border/50">
           {data.funnels.map((funnel) => (
             <li
               key={funnel.id}
-              className="flex items-center justify-between gap-3 py-2.5 text-[13px] first:pt-0 last:pb-0"
+              className="flex items-center justify-between gap-3 py-2 text-base first:pt-0 last:pb-0"
             >
               <div className="min-w-0">
                 <div className="truncate font-medium">{funnel.name}</div>
-                <div className="truncate text-muted-foreground">
+                <div className="truncate text-sm text-muted-foreground">
                   {funnel.steps.map((step) => step.label).join(" → ") ||
                     "This funnel needs two goals."}
                 </div>
@@ -100,8 +99,8 @@ export function FunnelSettings({
               {canManage ? (
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
+                  variant="destructive"
+                  size="xs"
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(funnel.id)}
                 >
@@ -167,7 +166,12 @@ function AddFunnelDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" size="sm" disabled={goals.length < 2}>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          disabled={goals.length < 2}
+        >
           Add funnel
         </Button>
       </DialogTrigger>
@@ -218,9 +222,7 @@ function AddFunnelDialog({
                     <option
                       key={goal.id}
                       value={goal.id}
-                      disabled={
-                        stepIds.includes(goal.id) && goal.id !== stepId
-                      }
+                      disabled={stepIds.includes(goal.id) && goal.id !== stepId}
                     >
                       {goal.label}
                     </option>

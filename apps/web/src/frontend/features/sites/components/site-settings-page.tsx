@@ -5,7 +5,13 @@ import {
   useSuspenseQuery,
   type QueryClient,
 } from "@tanstack/react-query"
-import { getRouteApi, notFound } from "@tanstack/react-router"
+import {
+  getRouteApi,
+  Link,
+  notFound,
+  useLocation,
+} from "@tanstack/react-router"
+import { motion, useReducedMotion } from "motion/react"
 import { Suspense, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -14,7 +20,7 @@ import {
   InstallSnippet,
   ServerInstallSnippet,
 } from "@components/install-snippet"
-import { Separator } from "@components/ui/separator"
+import { HeaderBlurMask } from "@components/layout/header-blur-mask"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -33,7 +39,7 @@ import {
   canManageBusiness,
   parseWorkspaceRole,
 } from "@features/workspaces/lib/role"
-import { fieldErrors } from "@lib/utils"
+import { cn, fieldErrors } from "@lib/utils"
 
 import {
   deleteSite,
@@ -49,13 +55,11 @@ import { ConversionSettings } from "./conversion-settings"
 import { FunnelSettings } from "./funnel-settings"
 import { InstallStatus } from "./install-status"
 import { PropertySettings } from "./property-settings"
-import { SettingsSection } from "./settings-section"
+import { SettingsEmpty, SettingsSection } from "./settings-section"
 import { SiteNav } from "./site-nav"
+import { SiteSwitcher } from "./site-switcher"
 import { SettingsSectionSkeleton } from "./skeletons"
-import {
-  useRememberedServerKey,
-  useRememberedWriteKey,
-} from "../lib/write-key"
+import { useRememberedServerKey, useRememberedWriteKey } from "../lib/write-key"
 
 const routeApi = getRouteApi("/_authed/$slug/$siteId/settings")
 
@@ -88,6 +92,76 @@ async function refreshSite(
   await queryClient.invalidateQueries({
     queryKey: ["site-stats", slug, siteId],
   })
+}
+
+function SettingsNav({
+  canManage,
+  revoked,
+}: {
+  canManage: boolean
+  revoked: boolean
+}) {
+  const reduceMotion = useReducedMotion()
+  const [keyboard, setKeyboard] = useState(false)
+  const instant = reduceMotion || keyboard
+  const hash = useLocation({ select: (location) => location.hash })
+  const links = [
+    { id: "general", label: "General" },
+    ...(canManage && !revoked
+      ? [
+          { id: "install", label: "Browser script" },
+          { id: "server", label: "Server tracking" },
+        ]
+      : []),
+    { id: "goals", label: "Goals" },
+    { id: "funnels", label: "Funnels" },
+    { id: "properties", label: "Properties" },
+    ...(canManage ? [{ id: "danger", label: "Danger zone" }] : []),
+  ]
+  const selected = links.some((link) => link.id === hash) ? hash : "general"
+
+  return (
+    <motion.nav
+      layoutScroll
+      aria-label="Site settings"
+      onKeyDownCapture={() => setKeyboard(true)}
+      onPointerDownCapture={() => setKeyboard(false)}
+      className="no-scrollbar sticky top-11 z-10 flex gap-1 overflow-x-auto bg-background py-2 md:top-16 md:flex-col md:py-0"
+    >
+      {links.map(({ id, label }) => (
+        <Link
+          key={id}
+          to="."
+          hash={id}
+          hashScrollIntoView={{ behavior: instant ? "instant" : "smooth" }}
+          activeOptions={{ includeHash: true }}
+          aria-current={selected === id ? "location" : undefined}
+          className={cn(
+            "relative shrink-0 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            selected === id
+              ? "text-foreground"
+              : "text-muted-foreground can-hover:hover:bg-panel can-hover:hover:text-foreground",
+            id === "danger" && "md:mt-3"
+          )}
+        >
+          {selected === id && (
+            <motion.span
+              aria-hidden
+              layoutId="settings-selection"
+              initial={false}
+              className="pointer-events-none absolute inset-0 rounded-md bg-muted"
+              transition={{
+                duration: instant ? 0 : 0.25,
+                ease: [0.77, 0, 0.175, 1],
+                opacity: { duration: 0 },
+              }}
+            />
+          )}
+          <span className="relative z-10">{label}</span>
+        </Link>
+      ))}
+    </motion.nav>
+  )
 }
 
 export function SiteSettingsPage() {
@@ -222,286 +296,295 @@ export function SiteSettingsPage() {
     form.reset({ name: site.name, domain: site.domain })
   }, [form, site.domain, site.id, site.name])
 
-  const links = [
-    { id: "general", label: "General" },
-    { id: "goals", label: "Goals" },
-    { id: "funnels", label: "Funnels" },
-    { id: "properties", label: "Properties" },
-    ...(canManage
-      ? [
-          { id: "install", label: "Install" },
-          { id: "danger", label: "Danger" },
-        ]
-      : []),
-  ]
+  const revoked = site.revokedAt !== null
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-24">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-medium tracking-tight">Settings</h1>
-        <p className="truncate text-sm text-muted-foreground">{site.name}</p>
+    <div className="flex flex-col gap-4">
+      <div className="sticky top-0 z-20 -mx-4 px-4 pt-4 sm:-mx-6 sm:px-6">
+        <HeaderBlurMask />
+        <div className="flex items-center gap-4">
+          <div className="-mx-2 min-w-0">
+            <SiteSwitcher slug={slug} domain={site.domain} />
+          </div>
+          <h1 className="text-sm font-normal tracking-normal text-muted-foreground">
+            Settings
+          </h1>
+        </div>
       </div>
-
-      <div className="grid items-start gap-6 md:grid-cols-[10.5rem_minmax(0,1fr)]">
-        <nav className="flex gap-1 overflow-x-auto md:sticky md:top-24 md:flex-col">
-          {links.map((link) => (
-            <a
-              key={link.id}
-              href={`#${link.id}`}
-              className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex min-w-0 flex-col gap-4">
-      <SettingsSection
-        id="general"
-        title="General"
-        description="The name and domain for this site."
-      >
-        {canManage ? (
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              save.reset()
-              void form.handleSubmit()
-            }}
+      <div className="grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-9">
+        <SettingsNav canManage={canManage} revoked={revoked} />
+        <div className="grid min-w-0 grid-cols-1 gap-5 [&>[id]]:scroll-mt-24 md:[&>[id]]:scroll-mt-16">
+          <section
+            id="general"
+            aria-label="Site details"
+            className="rounded-xl bg-panel p-4 dark:border dark:shadow-card"
           >
-            <FieldGroup>
-              <form.Field name="name">
-                {(field) => (
-                  <Field data-invalid={field.state.meta.errors.length > 0}>
-                    <FieldLabel htmlFor={field.name}>Name</FieldLabel>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      autoComplete="off"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
-                      }
-                      maxLength={80}
-                    />
-                    <FieldError errors={fieldErrors(field.state.meta.errors)} />
-                  </Field>
-                )}
-              </form.Field>
-              <form.Field name="domain">
-                {(field) => (
-                  <Field data-invalid={field.state.meta.errors.length > 0}>
-                    <FieldLabel htmlFor={field.name}>Domain</FieldLabel>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
-                      }
-                      placeholder="example.com…"
-                      maxLength={253}
-                    />
-                    <FieldError errors={fieldErrors(field.state.meta.errors)} />
-                  </Field>
-                )}
-              </form.Field>
-            </FieldGroup>
-            <form.Subscribe
-              selector={(state) => [state.isSubmitting, state.values]}
-            >
-              {([isSubmitting, values]) => {
-                const current = values as { name: string; domain: string }
-                const unchanged =
-                  current.name.trim() === site.name &&
-                  normalizeDomain(current.domain) === site.domain
-                return (
-                  <Button
-                    type="submit"
-                    disabled={Boolean(isSubmitting) || unchanged}
-                  >
-                    {isSubmitting ? "Saving…" : "Save"}
-                  </Button>
-                )
-              }}
-            </form.Subscribe>
-          </form>
-        ) : (
-          <dl className="space-y-3">
-            <div className="space-y-1">
-              <dt className="text-sm text-muted-foreground">Name</dt>
-              <dd className="truncate">{site.name}</dd>
-            </div>
-            <div className="space-y-1">
-              <dt className="text-sm text-muted-foreground">Domain</dt>
-              <dd className="truncate">{site.domain}</dd>
-            </div>
-          </dl>
-        )}
-      </SettingsSection>
-
-      <Suspense fallback={<SettingsSectionSkeleton title="Goals" rows={3} />}>
-        <ConversionSettings
-          slug={slug}
-          siteId={siteId}
-          canManage={canManage}
-        />
-      </Suspense>
-
-      <Suspense fallback={<SettingsSectionSkeleton title="Funnels" rows={2} />}>
-        <FunnelSettings slug={slug} siteId={siteId} canManage={canManage} />
-      </Suspense>
-
-      <Suspense fallback={<SettingsSectionSkeleton title="Properties" rows={3} />}>
-        <PropertySettings slug={slug} siteId={siteId} />
-      </Suspense>
-
-      {canManage ? (
-        <SettingsSection
-          id="install"
-          title="Install"
-          description="Browser script for humans and browser agents, plus a server key for crawlers and non-JS agents."
-        >
-          {site.revokedAt !== null ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Collection is stopped, so the script and server key no longer
-              record events.
-            </p>
-          ) : (
-            <div className="space-y-5">
-              <div className="space-y-3">
-                <InstallStatus slug={slug} siteId={siteId} domain={site.domain} />
-                {writeKey ? (
-                  <InstallSnippet
-                    label="Write key"
-                    writeKey={writeKey}
-                    note={writeKeyNote}
-                  />
-                ) : (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    The write key is shown once, when you add the site or rotate
-                    it.
-                  </p>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={rotate.isPending}
-                  onClick={() => {
-                    rotate.reset()
-                    setRotateOpen(true)
-                  }}
-                >
-                  Rotate write key
-                </Button>
-              </div>
-
-              <Separator />
-
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-medium">Server ingestion</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Capture AI crawlers and agents that don&apos;t run
-                    JavaScript (GPTBot, ClaudeBot, ChatGPT-User, PerplexityBot).
-                  </p>
-                </div>
-                {serverKey ? (
-                  <ServerInstallSnippet
-                    serverKey={serverKey}
-                    note={serverKeyNote}
-                  />
-                ) : (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {site.hasServerKey
-                      ? "A server key is active. Shown once when created or rotated."
-                      : "No server key configured."}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={rotateServer.isPending}
-                    onClick={() => {
-                      rotateServer.reset()
-                      if (site.hasServerKey) {
-                        setRotateServerOpen(true)
-                      } else {
-                        rotateServer.mutate()
-                      }
-                    }}
-                  >
-                    {rotateServer.isPending
-                      ? "Generating…"
-                      : site.hasServerKey
-                        ? "Rotate server key"
-                        : "Generate server key"}
-                  </Button>
-                  {site.hasServerKey ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={removeServer.isPending}
-                      onClick={() => {
-                        removeServer.reset()
-                        setRevokeServerOpen(true)
-                      }}
-                    >
-                      Remove server key
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          )}
-        </SettingsSection>
-      ) : null}
-
-      {canManage ? (
-        <SettingsSection
-          id="danger"
-          title="Danger"
-          description="Revoke collection while keeping historical stats, or permanently delete this site and all of its data."
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {site.revokedAt !== null ? (
-              <p className="w-full text-sm leading-relaxed text-muted-foreground">
-                Collection is stopped. New pageviews are not recorded.
-              </p>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  revoke.reset()
-                  setRevokeConfirm("")
-                  setRevokeOpen(true)
+            {canManage ? (
+              <form
+                className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  save.reset()
+                  void form.handleSubmit()
                 }}
               >
-                Revoke site
-              </Button>
+                <FieldGroup className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
+                  <form.Field name="name">
+                    {(field) => (
+                      <Field
+                        className="min-w-0 gap-1.5"
+                        data-invalid={field.state.meta.errors.length > 0}
+                      >
+                        <FieldLabel htmlFor={field.name}>Site name</FieldLabel>
+                        <Input
+                          id={field.name}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                          disabled={save.isPending}
+                          name={field.name}
+                          autoComplete="off"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) =>
+                            field.handleChange(event.target.value)
+                          }
+                          maxLength={80}
+                        />
+                        <FieldError
+                          errors={fieldErrors(field.state.meta.errors)}
+                        />
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="domain">
+                    {(field) => (
+                      <Field
+                        className="min-w-0 gap-1.5"
+                        data-invalid={field.state.meta.errors.length > 0}
+                      >
+                        <FieldLabel htmlFor={field.name}>Domain</FieldLabel>
+                        <Input
+                          id={field.name}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                          disabled={save.isPending}
+                          name={field.name}
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) =>
+                            field.handleChange(event.target.value)
+                          }
+                          placeholder="example.com…"
+                          maxLength={253}
+                        />
+                        <FieldError
+                          errors={fieldErrors(field.state.meta.errors)}
+                        />
+                      </Field>
+                    )}
+                  </form.Field>
+                </FieldGroup>
+                <form.Subscribe
+                  selector={(state) => ({
+                    isSubmitting: state.isSubmitting,
+                    current: state.values,
+                  })}
+                >
+                  {({ isSubmitting, current }) => {
+                    const unchanged =
+                      current.name.trim() === site.name &&
+                      normalizeDomain(current.domain) === site.domain
+                    return (
+                      <Button
+                        type="submit"
+                        className="self-end sm:mt-[23px] sm:self-start"
+                        variant={unchanged ? "outline" : "default"}
+                        disabled={isSubmitting || unchanged}
+                      >
+                        {isSubmitting ? "Saving…" : "Save"}
+                      </Button>
+                    )
+                  }}
+                </form.Subscribe>
+              </form>
+            ) : (
+              <dl className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                <div className="space-y-1">
+                  <dt className="text-sm text-muted-foreground">Site name</dt>
+                  <dd className="text-base [overflow-wrap:anywhere]">
+                    {site.name}
+                  </dd>
+                </div>
+                <div className="space-y-1">
+                  <dt className="text-sm text-muted-foreground">Domain</dt>
+                  <dd className="text-base [overflow-wrap:anywhere]">
+                    {site.domain}
+                  </dd>
+                </div>
+              </dl>
             )}
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                remove.reset()
-                setDeleteConfirm("")
-                setDeleteOpen(true)
-              }}
+          </section>
+
+          {canManage && !revoked && (
+            <>
+              <SettingsSection
+                id="install"
+                title="Browser script"
+                action={
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={rotate.isPending}
+                    onClick={() => {
+                      rotate.reset()
+                      setRotateOpen(true)
+                    }}
+                  >
+                    Rotate write key
+                  </Button>
+                }
+              >
+                <InstallStatus
+                  slug={slug}
+                  siteId={siteId}
+                  domain={site.domain}
+                />
+                {writeKey && (
+                  <div className="mt-3">
+                    <InstallSnippet
+                      label="Write key"
+                      writeKey={writeKey}
+                      note={writeKeyNote}
+                    />
+                  </div>
+                )}
+              </SettingsSection>
+              <SettingsSection
+                id="server"
+                title="Server tracking"
+                action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={rotateServer.isPending}
+                      onClick={() => {
+                        rotateServer.reset()
+                        if (site.hasServerKey) {
+                          setRotateServerOpen(true)
+                        } else {
+                          rotateServer.mutate()
+                        }
+                      }}
+                    >
+                      {rotateServer.isPending
+                        ? "Generating…"
+                        : site.hasServerKey
+                          ? "Rotate server key"
+                          : "Generate server key"}
+                    </Button>
+                    {site.hasServerKey && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="destructive"
+                        disabled={removeServer.isPending}
+                        onClick={() => {
+                          removeServer.reset()
+                          setRevokeServerOpen(true)
+                        }}
+                      >
+                        Remove server key
+                      </Button>
+                    )}
+                  </div>
+                }
+              >
+                {serverKey ? (
+                  <div className="mt-3">
+                    <ServerInstallSnippet
+                      serverKey={serverKey}
+                      note={serverKeyNote}
+                    />
+                  </div>
+                ) : site.hasServerKey ? (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Server key active.
+                  </p>
+                ) : (
+                  <SettingsEmpty>
+                    Track crawlers and agents that don’t run JavaScript.
+                  </SettingsEmpty>
+                )}
+              </SettingsSection>
+            </>
+          )}
+          {canManage && revoked && (
+            <p
+              id="install"
+              className="col-span-full text-sm text-muted-foreground"
             >
-              Delete site
-            </Button>
-          </div>
-        </SettingsSection>
-      ) : null}
+              Collection is stopped. Your historical data is still available.
+            </p>
+          )}
+          <Suspense fallback={<SettingsSectionSkeleton title="Goals" />}>
+            <ConversionSettings
+              slug={slug}
+              siteId={siteId}
+              canManage={canManage}
+            />
+          </Suspense>
+
+          <Suspense fallback={<SettingsSectionSkeleton title="Funnels" />}>
+            <FunnelSettings slug={slug} siteId={siteId} canManage={canManage} />
+          </Suspense>
+
+          <Suspense fallback={<SettingsSectionSkeleton title="Properties" />}>
+            <PropertySettings slug={slug} siteId={siteId} />
+          </Suspense>
+
+          {canManage && (
+            <SettingsSection id="danger" title="Danger zone">
+              <div className="mt-3 space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  {!revoked &&
+                    "Revoking stops collection and keeps past data. "}
+                  Deleting removes all site data permanently.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {!revoked && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="destructive"
+                      onClick={() => {
+                        revoke.reset()
+                        setRevokeConfirm("")
+                        setRevokeOpen(true)
+                      }}
+                    >
+                      Revoke site
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="destructive"
+                    onClick={() => {
+                      remove.reset()
+                      setDeleteConfirm("")
+                      setDeleteOpen(true)
+                    }}
+                  >
+                    Delete site
+                  </Button>
+                </div>
+              </div>
+            </SettingsSection>
+          )}
         </div>
       </div>
 

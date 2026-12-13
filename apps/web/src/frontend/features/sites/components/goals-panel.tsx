@@ -1,21 +1,12 @@
-import { formatRate } from "../lib/metrics"
 import { useSuspenseQuery } from "@tanstack/react-query"
-
-import { Button } from "@components/ui/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@components/ui/sheet"
 
 import {
   siteStatsQueryOptions,
   type StatsFilters,
   type StatsRange,
 } from "../api"
+import { formatRate } from "../lib/metrics"
+import { BreakdownDialog } from "./breakdown-dialog"
 import { AddGoalDialog } from "./add-goal-dialog"
 
 const visibleRows = 8
@@ -50,49 +41,36 @@ export function GoalsPanel({
     <section className="group/panel flex min-w-0 flex-col rounded-xl bg-panel dark:border dark:border-border p-4 dark:shadow-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-normal tracking-tight">Goals</h2>
-        <AddGoalDialog slug={slug} siteId={siteId} />
+        <div className="flex items-center">
+          <AddGoalDialog slug={slug} siteId={siteId} />
+          {rows.length > visibleRows && (
+            <BreakdownDialog
+              title="Goals"
+              description="Visitors who reached each goal in the selected range."
+              rows={rows}
+              searchText={(goal) => goal.label}
+            >
+              {(matches) => (
+                <GoalList
+                  rows={matches}
+                  activeGoalId={activeGoalId}
+                  onSelect={onSelect}
+                />
+              )}
+            </BreakdownDialog>
+          )}
+        </div>
       </div>
       {rows.length === 0 ? (
         <p className="flex flex-1 items-center justify-center py-8 text-center text-xs text-muted-foreground">
           Goals measure actions like signups or visits to a thank-you page.
         </p>
       ) : (
-        <div className="space-y-1">
-          <GoalList
-            rows={rows.slice(0, visibleRows)}
-            activeGoalId={activeGoalId}
-            onSelect={onSelect}
-          />
-          {rows.length > visibleRows ? (
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  className="w-full text-muted-foreground"
-                >
-                  View all {rows.length.toLocaleString()}
-                </Button>
-              </SheetTrigger>
-              <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg">
-                <SheetHeader>
-                  <SheetTitle>Goals</SheetTitle>
-                  <SheetDescription>
-                    Visitors who reached each goal in the selected range.
-                  </SheetDescription>
-                </SheetHeader>
-                <div className="px-4 pb-6">
-                  <GoalList
-                    rows={rows}
-                    activeGoalId={activeGoalId}
-                    onSelect={onSelect}
-                  />
-                </div>
-              </SheetContent>
-            </Sheet>
-          ) : null}
-        </div>
+        <GoalList
+          rows={rows.slice(0, visibleRows)}
+          activeGoalId={activeGoalId}
+          onSelect={onSelect}
+        />
       )}
     </section>
   )
@@ -116,7 +94,7 @@ function GoalList({
 
   return (
     <div>
-      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border px-2 pb-1 text-xs text-muted-foreground">
+      <div className="mt-3 mb-1 flex h-6 items-center gap-3 border-b border-border/60 px-2 pb-1 text-xs text-muted-foreground">
         <span className="flex-1" />
         <span className="text-right">Visitors</span>
         <span className="w-16 text-right">Rate</span>
@@ -139,7 +117,7 @@ function GoalList({
                 <span className="relative min-w-0 flex-1 truncate font-medium">
                   {row.label}
                 </span>
-                <span className="relative flex shrink-0 items-center justify-end font-mono tabular-nums">
+                <span className="relative flex shrink-0 items-center justify-end tabular-nums">
                   <span className="text-right text-muted-foreground">
                     {row.visitors.toLocaleString()}
                   </span>

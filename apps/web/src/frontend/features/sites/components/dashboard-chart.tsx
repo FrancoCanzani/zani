@@ -324,7 +324,7 @@ export function DashboardChart({
       ) : null}
       <ChartContainer
         config={chartConfig}
-        className="aspect-auto h-60 w-full [&_.recharts-yAxis_.recharts-cartesian-axis-tick_text]:font-mono"
+        className="aspect-auto h-60 w-full"
         initialDimension={{ width: 960, height: 240 }}
       >
         <ComposedChart
@@ -441,7 +441,7 @@ export function DashboardChart({
                             />
                             {item.label}
                           </dt>
-                          <dd className="flex items-center gap-2 font-mono text-muted-foreground tabular-nums">
+                          <dd className="flex items-center gap-2 text-muted-foreground tabular-nums">
                             <span>{item.count.toLocaleString()}</span>
                             <span className="w-10 text-right text-tertiary-foreground">
                               {formatShare(item.count, bucketActorSum)}
@@ -546,7 +546,7 @@ function TooltipRow({
     <div className="flex items-center justify-between gap-4">
       <dt className="text-muted-foreground">{label}</dt>
       <dd
-        className={`font-mono tabular-nums ${
+        className={`tabular-nums ${
           muted ? "text-muted-foreground" : "text-foreground"
         }`}
       >

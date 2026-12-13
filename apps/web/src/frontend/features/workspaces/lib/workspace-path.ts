@@ -33,5 +33,5 @@ export function isSitePath(pathname: string) {
   const parts = pathname.split("/").filter(Boolean)
   if (parts.length < 2 || !parts[0] || reserved.has(parts[0])) return false
   if (parts[1] === "new" || parts[1] === "settings") return false
-  return !pathname.endsWith("/settings")
+  return true
 }

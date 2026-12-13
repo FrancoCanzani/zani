@@ -51,7 +51,7 @@ export function Step({
   return (
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center gap-2">
-        <span className="flex size-5 items-center justify-center rounded-full bg-muted font-mono text-[11px] text-muted-foreground">
+        <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[11px] text-muted-foreground">
           {index}
         </span>
         <h3 className="text-[15px] font-medium tracking-tight">{title}</h3>
@@ -77,7 +77,7 @@ export function CodeBlock({
         <span className="text-xs text-muted-foreground">{language}</span>
         <CopyButton value={code} label={label} className="ml-auto" />
       </div>
-      <pre className="no-scrollbar overflow-x-auto px-3 pb-3 font-mono text-xs leading-relaxed">
+      <pre className="no-scrollbar overflow-x-auto px-3 pb-3 text-xs leading-relaxed">
         <code>{code}</code>
       </pre>
     </div>

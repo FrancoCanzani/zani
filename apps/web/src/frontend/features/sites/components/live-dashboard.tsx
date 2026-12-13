@@ -53,7 +53,7 @@ export function LivePill({
       }`}
     >
       <PulseDot active={online > 0 || active} />
-      <span className="font-mono tabular-nums">
+      <span className="tabular-nums">
         {data ? online.toLocaleString() : "–"}
       </span>
       {online === 1 ? "current visitor" : "current visitors"}
@@ -65,7 +65,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="min-w-0 rounded-xl bg-panel dark:border dark:border-border px-3 py-3 dark:shadow-card">
       <div className="text-[13px] text-muted-foreground">{label}</div>
-      <div className="mt-1 font-mono text-2xl font-medium tracking-tight tabular-nums">
+      <div className="mt-1 text-2xl font-medium tracking-tight tabular-nums">
         {value.toLocaleString()}
       </div>
     </div>

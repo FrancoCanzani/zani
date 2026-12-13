@@ -147,11 +147,11 @@ export function CountriesMap({
               <span>{hover.name}</span>
             </div>
             <div className="mt-0.5 text-[12px] text-muted-foreground">
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {formatCount(hover.views)}
               </span>{" "}
               {valueLabel} ·{" "}
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {(hover.share * 100).toFixed(1)}%
               </span>
             </div>

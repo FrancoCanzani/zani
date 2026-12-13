@@ -80,7 +80,7 @@ export function BrowserSetup({
           This prompt includes only the browser script. Review the changes
           before publishing.
         </p>
-        <pre className="mt-2 whitespace-pre-wrap font-mono text-sm [overflow-wrap:anywhere]">
+        <pre className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
           {prompt}
         </pre>
         <CopyButton
@@ -134,7 +134,7 @@ export function InstallSnippet({ label, writeKey, note }: InstallSnippetProps) {
           ? "Paste this before the closing body tag. For Vite, Astro, or any static site, it goes in the main HTML file."
           : "Add this once in the root layout so every page records views."}{" "}
         Track signups with{" "}
-        <code className="font-mono text-xs">
+        <code className="text-xs">
           zani.track(&quot;signup&quot;)
         </code>{" "}
         or a custom event.
@@ -375,7 +375,7 @@ export function ServerInstallSnippet({
         ) : (
           <>
             Accepts a single event or a batch via{" "}
-            <code className="font-mono text-xs">{`{ events: [...] }`}</code> (up
+            <code className="text-xs">{`{ events: [...] }`}</code> (up
             to 50 per request). {note}
           </>
         )}
@@ -393,7 +393,7 @@ function WriteKeyLine({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs">
+      <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto py-1 text-xs">
         <span className="whitespace-nowrap">{value}</span>
       </div>
       <CopyButton value={value} label={label} />
@@ -413,7 +413,7 @@ function ScriptBlock({ source }: { source: string }) {
           className="ml-auto"
         />
       </div>
-      <pre className="whitespace-pre-wrap px-3 pb-3 font-mono text-sm leading-relaxed [overflow-wrap:anywhere]">
+      <pre className="whitespace-pre-wrap px-3 pb-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
         <code>
           {highlightHtml(source).map((token, index) => (
             <span key={index} className={tokenClass(token.kind)}>
@@ -444,7 +444,7 @@ function PlainBlock({
           className="ml-auto"
         />
       </div>
-      <pre className="overflow-x-auto px-3 pb-3 font-mono text-sm leading-relaxed">
+      <pre className="overflow-x-auto px-3 pb-3 text-sm leading-relaxed">
         <code>{source}</code>
       </pre>
     </div>
